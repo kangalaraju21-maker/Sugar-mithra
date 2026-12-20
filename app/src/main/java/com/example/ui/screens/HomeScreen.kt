@@ -76,9 +76,13 @@ import com.example.ui.theme.WarmPaperBg
 fun HomeScreen(
     emergencyNumber: String,
     dueTests: List<TestReminderEntity>,
+    lowRefillCount: Int = 0,
+    language: com.example.utils.AppLanguage = com.example.utils.AppLanguage.TE,
+    onSelectLanguage: (com.example.utils.AppLanguage) -> Unit = {},
     onNavigate: (AppScreen) -> Unit,
     onLock: () -> Unit
 ) {
+    val strings = com.example.utils.AppStrings.of(language)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -101,7 +105,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -110,18 +114,18 @@ fun HomeScreen(
                     ) {
                         Column {
                             Text(
-                                text = "సహాయం / Sahayam",
+                                text = "${strings.appTitle} / Sahayam",
                                 fontFamily = NotoTeluguFont,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 27.sp,
-                                lineHeight = 33.sp,
+                                fontSize = 26.sp,
+                                lineHeight = 32.sp,
                                 color = SugarRed
                             )
                             Text(
                                 text = "100% Offline • No Internet Needed",
                                 fontFamily = JakartaFont,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 color = InkSecondary
                             )
                         }
@@ -131,7 +135,7 @@ fun HomeScreen(
                             color = WarmPaperBg,
                             border = BorderStroke(1.5.dp, BorderStone),
                             modifier = Modifier
-                                .heightIn(min = 50.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("home_lock_button")
                         ) {
                             Row(
@@ -146,7 +150,7 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "లాక్ / Lock",
+                                    text = strings.lockLabel,
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
@@ -156,14 +160,52 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    // 1-Tap Emergency Medical Card Banner (always reachable in 1 tap from Home)
+                    // 6-Language Selector Strip (horizontal scrollable rows of 3 for elderly tap size)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_language_bar"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        com.example.utils.AppLanguage.entries.forEach { lang ->
+                            val selected = language == lang
+                            Surface(
+                                onClick = { onSelectLanguage(lang) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("home_lang_${lang.code.lowercase()}"),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MedGreen else WarmPaperBg,
+                                border = BorderStroke(1.5.dp, if (selected) MedGreenDark else BorderStone)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 2.dp)) {
+                                    Text(
+                                        text = when (lang) {
+                                            com.example.utils.AppLanguage.EN -> "Eng"
+                                            com.example.utils.AppLanguage.ES -> "Esp"
+                                            else -> lang.chipLabel
+                                        },
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.5.sp,
+                                        color = if (selected) Color.White else InkPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // 1-Tap Emergency Medical Card Banner
                     Surface(
                         onClick = { onNavigate(AppScreen.EmergencyCard) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 60.dp)
+                            .heightIn(min = 56.dp)
                             .testTag("home_emergency_card_chip"),
                         shape = RoundedCornerShape(16.dp),
                         color = CardTealTint,
@@ -172,30 +214,30 @@ fun HomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MedicalInformation,
                                 contentDescription = stringResource(R.string.cd_emergency_card),
                                 tint = CardTeal,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(28.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "అత్యవసర కార్డు",
+                                    text = strings.emergencyCardTitle,
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 20.sp,
-                                    lineHeight = 24.sp,
+                                    fontSize = 19.sp,
+                                    lineHeight = 23.sp,
                                     color = Color(0xFF0A4D48)
                                 )
                                 Text(
                                     text = "Emergency Card • Blood Group & Family",
                                     fontFamily = JakartaFont,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     color = Color(0xFF0F766E)
                                 )
                             }
@@ -204,34 +246,34 @@ fun HomeScreen(
                 }
             }
 
-            // Main scrollable body with greeting and EXACTLY 4 big buttons
+            // Main scrollable body with greeting, 4 big buttons, alerts, and 2 rows of 3 medium buttons
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                     Text(
-                        text = stringResource(R.string.home_greeting_te),
+                        text = strings.greeting,
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 27.sp,
-                        lineHeight = 34.sp,
+                        fontSize = 26.sp,
+                        lineHeight = 32.sp,
                         color = InkPrimary
                     )
                     Text(
                         text = stringResource(R.string.home_greeting_en),
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         color = InkSecondary
                     )
                 }
 
                 BigHomeActionButton(
-                    titleTe = "షుగర్ నమోదు",
+                    titleTe = strings.sugarTitle,
                     titleEn = "Sugar Log",
                     icon = Icons.Rounded.Bloodtype,
                     backgroundColor = SugarRed,
@@ -241,7 +283,7 @@ fun HomeScreen(
                 )
 
                 BigHomeActionButton(
-                    titleTe = "బీపీ నమోదు",
+                    titleTe = strings.bpTitle,
                     titleEn = "BP Log",
                     icon = Icons.Rounded.Favorite,
                     backgroundColor = BpBlue,
@@ -251,7 +293,7 @@ fun HomeScreen(
                 )
 
                 BigHomeActionButton(
-                    titleTe = "నా మందులు",
+                    titleTe = strings.medicinesTitle,
                     titleEn = "My Medicines",
                     icon = Icons.Rounded.Medication,
                     backgroundColor = MedGreen,
@@ -261,7 +303,7 @@ fun HomeScreen(
                 )
 
                 BigHomeActionButton(
-                    titleTe = "నా గ్రాఫ్",
+                    titleTe = strings.graphTitle,
                     titleEn = "My Graph & PDF Report",
                     icon = Icons.Rounded.BarChart,
                     backgroundColor = GraphOrange,
@@ -270,6 +312,43 @@ fun HomeScreen(
                     onClick = { onNavigate(AppScreen.Graph) }
                 )
 
+                // Yellow alert banner for low refill medicines (tabletsLeft <= 5)
+                if (lowRefillCount > 0) {
+                    Surface(
+                        onClick = { onNavigate(AppScreen.Medicines) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 58.dp)
+                            .testTag("home_refill_alert"),
+                        shape = RoundedCornerShape(16.dp),
+                        color = CautionAmberTint,
+                        border = BorderStroke(2.dp, CautionAmber)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = "💊", fontSize = 24.sp)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "${strings.refillSoonAlert} ($lowRefillCount)",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = InkPrimary
+                                )
+                                Text(
+                                    text = "5 or fewer tablets left • Tap to Order Refill",
+                                    fontFamily = JakartaFont,
+                                    fontSize = 12.sp,
+                                    color = InkSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Yellow alert banner if any enabled lab test is due within 7 days
                 if (dueTests.isNotEmpty()) {
                     val names = dueTests.joinToString(", ") { TestType.fromCode(it.testType).titleTe }
@@ -277,7 +356,7 @@ fun HomeScreen(
                         onClick = { onNavigate(AppScreen.Tests) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 60.dp)
+                            .heightIn(min = 58.dp)
                             .testTag("home_due_tests_alert"),
                         shape = RoundedCornerShape(16.dp),
                         color = CautionAmberTint,
@@ -296,16 +375,16 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "టెస్ట్ గడువు దగ్గరపడింది: $names",
+                                    text = "${strings.testDueAlert}: $names",
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
+                                    fontSize = 16.sp,
                                     color = InkPrimary
                                 )
                                 Text(
                                     text = "Test due within 7 days • Tap to view Tests",
                                     fontFamily = JakartaFont,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     color = InkSecondary
                                 )
                             }
@@ -313,14 +392,14 @@ fun HomeScreen(
                     }
                 }
 
-                // Phase 2: 3 medium buttons row below the 4 big buttons
+                // Phase 2 Row 1: Family, Food, Tests
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     MediumPhase2Tile(
                         emoji = "👨‍👩‍👧",
-                        labelTe = "కుటుంబం",
+                        labelTe = strings.familyTitle,
                         labelEn = "Family",
                         bgColor = CardTeal,
                         testTag = "home_family_button",
@@ -329,7 +408,7 @@ fun HomeScreen(
                     )
                     MediumPhase2Tile(
                         emoji = "🍚",
-                        labelTe = "భోజనం",
+                        labelTe = strings.foodTitle,
                         labelEn = "Food",
                         bgColor = Color(0xFFB45309),
                         testTag = "home_food_button",
@@ -338,7 +417,7 @@ fun HomeScreen(
                     )
                     MediumPhase2Tile(
                         emoji = "🧪",
-                        labelTe = "టెస్టులు",
+                        labelTe = strings.testsTitle,
                         labelEn = "Tests",
                         bgColor = InsulinPurple,
                         testTag = "home_tests_button",
@@ -347,10 +426,44 @@ fun HomeScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                // Phase 3 Row 2: Walking, Doctor Call, Settings
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MediumPhase2Tile(
+                        emoji = "🚶",
+                        labelTe = strings.walkingTitle,
+                        labelEn = "Walking",
+                        bgColor = MedGreenDark,
+                        testTag = "home_walking_button",
+                        onClick = { onNavigate(AppScreen.Walking) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediumPhase2Tile(
+                        emoji = "📞",
+                        labelTe = strings.doctorCallTitle,
+                        labelEn = "Doctor Call",
+                        bgColor = BpBlueDark,
+                        testTag = "home_doctor_button",
+                        onClick = { onNavigate(AppScreen.Telemedicine) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediumPhase2Tile(
+                        emoji = "⚙️",
+                        labelTe = strings.settingsTitle,
+                        labelEn = "Settings",
+                        bgColor = Color(0xFF475569),
+                        testTag = "home_settings_button",
+                        onClick = { onNavigate(AppScreen.Settings) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(76.dp))
             }
 
-            // Fixed Bottom Emergency 108 Button + Disclaimer
+            // Fixed Bottom Emergency 108/911 Button + Disclaimer
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -360,7 +473,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 EmergencyDialButton(emergencyNumber = emergencyNumber)
-                DisclaimerFooter()
+                DisclaimerFooter(language = language)
             }
         }
     }

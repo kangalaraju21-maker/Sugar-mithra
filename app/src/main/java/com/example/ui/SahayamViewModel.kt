@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppScreen
+import com.example.data.AshaNoteEntity
 import com.example.data.BpLogEntity
 import com.example.data.DangerAlertState
 import com.example.data.EmergencyCardEntity
@@ -16,11 +17,20 @@ import com.example.data.SahayamDatabase
 import com.example.data.SahayamRepository
 import com.example.data.SugarLogEntity
 import com.example.data.SugarMealType
+import com.example.data.TelemedicineBookingEntity
 import com.example.data.TestReminderEntity
 import com.example.data.TestType
+import com.example.data.WalkLogEntity
 import com.example.data.WeightLogEntity
+import com.example.utils.AppLanguage
+import com.example.utils.BackupManager
+import com.example.utils.CountryMode
 import com.example.utils.DateCalcUtils
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.SahayamBackupPayload
+import com.example.utils.UserRole
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,11 +41,13 @@ import kotlinx.coroutines.launch
 
 class SahayamViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: SahayamRepository
+    private var lockoutJob: Job? = null
 
     init {
         val db = SahayamDatabase.getInstance(application)
         val pinPrefs = PinPreferences(application)
         repository = SahayamRepository(db.sahayamDao(), pinPrefs)
+        resumeLockoutCountdownIfNeeded()
     }
 
     val sugarLogs: StateFlow<List<SugarLogEntity>> = repository.sugarLogs
@@ -47,8 +59,21 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     val weightLogs: StateFlow<List<WeightLogEntity>> = repository.weightLogs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val walkLogs: StateFlow<List<WalkLogEntity>> = repository.walkLogs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val ashaNotes: StateFlow<List<AshaNoteEntity>> = repository.ashaNotes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val bookings: StateFlow<List<TelemedicineBookingEntity>> = repository.telemedicineBookings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val medicines: StateFlow<List<MedicineEntity>> = repository.medicines
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val lowRefillCount: StateFlow<Int> = medicines
+        .map { list -> list.count { it.tabletsLeft <= 5 } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val emergencyCard: StateFlow<EmergencyCardEntity> = repository.emergencyCard
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EmergencyCardEntity())
@@ -73,6 +98,21 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     private val _familyCode = MutableStateFlow(repository.getOrCreateFamilyCode())
     val familyCode: StateFlow<String> = _familyCode.asStateFlow()
 
+    private val _dpdpAgreed = MutableStateFlow(repository.isDpdpAgreed())
+    val dpdpAgreed: StateFlow<Boolean> = _dpdpAgreed.asStateFlow()
+
+    private val _userRole = MutableStateFlow(repository.getUserRole())
+    val userRole: StateFlow<UserRole?> = _userRole.asStateFlow()
+
+    private val _language = MutableStateFlow(repository.getLanguage())
+    val language: StateFlow<AppLanguage> = _language.asStateFlow()
+
+    private val _countryMode = MutableStateFlow(repository.getCountryMode())
+    val countryMode: StateFlow<CountryMode> = _countryMode.asStateFlow()
+
+    private val _useWeightLbs = MutableStateFlow(repository.isWeightUnitLbs())
+    val useWeightLbs: StateFlow<Boolean> = _useWeightLbs.asStateFlow()
+
     private val _pinStage = MutableStateFlow(
         if (repository.hasPin()) PinStage.UNLOCK else PinStage.CREATE_NEW
     )
@@ -81,6 +121,9 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     private val _pendingPin = MutableStateFlow("")
     private val _pinError = MutableStateFlow<String?>(null)
     val pinError: StateFlow<String?> = _pinError.asStateFlow()
+
+    private val _lockoutSeconds = MutableStateFlow(0)
+    val lockoutSeconds: StateFlow<Int> = _lockoutSeconds.asStateFlow()
 
     private val _currentScreen = MutableStateFlow<AppScreen>(AppScreen.Home)
     val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
@@ -91,17 +134,68 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     private val _feedbackMessage = MutableStateFlow<String?>(null)
     val feedbackMessage: StateFlow<String?> = _feedbackMessage.asStateFlow()
 
+    fun agreeDpdp() {
+        repository.setDpdpAgreed(true)
+        _dpdpAgreed.value = true
+    }
+
+    fun selectRole(role: UserRole) {
+        repository.setUserRole(role)
+        _userRole.value = role
+        _currentScreen.value = if (role == UserRole.ASHA) AppScreen.AshaDashboard else AppScreen.Home
+    }
+
+    fun clearRoleForSwitch() {
+        repository.setUserRole(null)
+        _userRole.value = null
+    }
+
+    fun selectLanguage(lang: AppLanguage) {
+        repository.setLanguage(lang)
+        _language.value = lang
+    }
+
+    fun selectCountryMode(mode: CountryMode) {
+        repository.setCountryMode(mode)
+        _countryMode.value = mode
+        // Sync default emergency number and weight unit nicely
+        repository.setWeightUnitLbs(mode.defaultWeightLbs)
+        _useWeightLbs.value = mode.defaultWeightLbs
+        viewModelScope.launch {
+            val current = emergencyCard.value
+            repository.saveEmergencyCard(current.copy(emergencyNumber = mode.emergencyNumber))
+        }
+        if (mode == CountryMode.USA && _language.value == AppLanguage.TE) {
+            selectLanguage(AppLanguage.EN)
+        } else if (mode == CountryMode.INDIA && _language.value == AppLanguage.ES) {
+            selectLanguage(AppLanguage.TE)
+        }
+        _feedbackMessage.value = "${mode.labelPrimary} / ${mode.labelSecondary}"
+    }
+
+    fun selectWeightUnitLbs(useLbs: Boolean) {
+        repository.setWeightUnitLbs(useLbs)
+        _useWeightLbs.value = useLbs
+    }
+
     fun navigateTo(screen: AppScreen) {
         _currentScreen.value = screen
     }
 
     fun navigateBackHome() {
-        _currentScreen.value = AppScreen.Home
+        _currentScreen.value = if (_userRole.value == UserRole.ASHA) AppScreen.AshaDashboard else AppScreen.Home
     }
 
     fun lockApp() {
         _pinError.value = null
         _pinStage.value = if (repository.hasPin()) PinStage.UNLOCK else PinStage.CREATE_NEW
+        resumeLockoutCountdownIfNeeded()
+    }
+
+    fun startChangePin() {
+        _pendingPin.value = ""
+        _pinError.value = null
+        _pinStage.value = PinStage.CREATE_NEW
     }
 
     fun regenerateFamilyCode() {
@@ -109,8 +203,32 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         _feedbackMessage.value = "కొత్త కుటుంబ కోడ్ తయారైంది / New family code generated"
     }
 
+    private fun resumeLockoutCountdownIfNeeded() {
+        lockoutJob?.cancel()
+        val until = repository.getPinLockoutUntil()
+        val now = System.currentTimeMillis()
+        if (until <= now) {
+            _lockoutSeconds.value = 0
+            return
+        }
+        lockoutJob = viewModelScope.launch {
+            while (true) {
+                val remMs = repository.getPinLockoutUntil() - System.currentTimeMillis()
+                if (remMs <= 0L) {
+                    _lockoutSeconds.value = 0
+                    repository.resetPinLockout()
+                    break
+                }
+                _lockoutSeconds.value = ((remMs + 999L) / 1000L).toInt()
+                delay(500L)
+            }
+        }
+    }
+
     fun submitPin(digits: String) {
         if (digits.length != 4) return
+        if (_lockoutSeconds.value > 0) return
+
         when (_pinStage.value) {
             PinStage.CREATE_NEW -> {
                 _pendingPin.value = digits
@@ -122,7 +240,9 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
                     repository.savePin(digits)
                     _pendingPin.value = ""
                     _pinError.value = null
+                    _lockoutSeconds.value = 0
                     _pinStage.value = PinStage.UNLOCKED
+                    _feedbackMessage.value = "పిన్ భద్రపరచబడింది / PIN saved"
                 } else {
                     _pendingPin.value = ""
                     _pinError.value = "పిన్ సరిపోలలేదు. మళ్లీ సెట్ చేయండి / PIN did not match. Try again."
@@ -131,15 +251,34 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
             }
             PinStage.UNLOCK -> {
                 if (repository.verifyPin(digits)) {
+                    repository.resetPinLockout()
+                    _lockoutSeconds.value = 0
                     _pinError.value = null
                     _pinStage.value = PinStage.UNLOCKED
+                    if (_userRole.value == UserRole.ASHA) {
+                        _currentScreen.value = AppScreen.AshaDashboard
+                    } else {
+                        _currentScreen.value = AppScreen.Home
+                    }
                 } else {
-                    _pinError.value = "తప్పు పిన్. మళ్లీ ప్రయత్నించండి / Wrong PIN. Try again."
+                    val nextFailed = repository.getPinFailedCount() + 1
+                    if (nextFailed >= 3) {
+                        repository.setPinFailedCount(0)
+                        repository.setPinLockoutUntil(System.currentTimeMillis() + 30_000L)
+                        _pinError.value = null
+                        resumeLockoutCountdownIfNeeded()
+                    } else {
+                        repository.setPinFailedCount(nextFailed)
+                        val left = 3 - nextFailed
+                        _pinError.value = "తప్పు పిన్ ($left ప్రయత్నాలు మిగిలాయి) / Wrong PIN ($left tries left)"
+                    }
                 }
             }
             else -> Unit
         }
     }
+
+    fun verifyPinRaw(pin: String): Boolean = repository.verifyPin(pin)
 
     fun clearPinError() {
         _pinError.value = null
@@ -196,12 +335,41 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     fun saveWeightLog(weightKg: Double) {
         viewModelScope.launch {
             repository.addWeightLog(weightKg)
-            _feedbackMessage.value = "బరువు భద్రపరచబడింది / Saved: ${weightKg} kg"
+            _feedbackMessage.value = "బరువు భద్రపరచబడింది / Saved: $weightKg kg"
         }
     }
 
     fun deleteWeightLog(id: Long) {
         viewModelScope.launch { repository.deleteWeightLog(id) }
+    }
+
+    fun saveWalkLog(minutes: Int, steps: Int) {
+        viewModelScope.launch {
+            repository.addWalkLog(minutes, steps)
+            _feedbackMessage.value = "నడక భద్రపరచబడింది / Saved: $minutes min"
+        }
+    }
+
+    fun deleteWalkLog(id: Long) {
+        viewModelScope.launch { repository.deleteWalkLog(id) }
+    }
+
+    fun saveAshaNote(patientId: String, note: String) {
+        viewModelScope.launch {
+            repository.saveAshaNote(patientId, note)
+            _feedbackMessage.value = "నోట్ భద్రపరచబడింది / Note saved"
+        }
+    }
+
+    fun addBooking(doctorName: String, speciality: String, dateLabel: String, timeSlot: String) {
+        viewModelScope.launch {
+            repository.addTelemedicineBooking(doctorName, speciality, dateLabel, timeSlot)
+            _feedbackMessage.value = "బుకింగ్ సేవ్ అయింది / Demo booking saved"
+        }
+    }
+
+    fun deleteBooking(id: Long) {
+        viewModelScope.launch { repository.deleteTelemedicineBooking(id) }
     }
 
     fun saveTestReminder(reminder: TestReminderEntity) {
@@ -221,7 +389,7 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         brandHint: String
     ) {
         viewModelScope.launch {
-            repository.addMedicine(name, timeLabel, photoPath, category, dose, whenToTake, brandHint)
+            repository.addMedicine(name, timeLabel, photoPath, category, dose, whenToTake, brandHint, tabletsLeft = 30)
             _feedbackMessage.value = "మందు జోడించబడింది / Medicine added"
         }
     }
@@ -230,7 +398,13 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         val today = HealthSafetyUtils.todayDateKey()
         val alreadyTaken = medicine.lastTakenDate == today
         viewModelScope.launch {
-            repository.toggleMedicineTaken(medicine.id, today, !alreadyTaken)
+            repository.toggleMedicineTakenWithRefill(medicine, today, !alreadyTaken)
+        }
+    }
+
+    fun updateMedicineTabletsLeft(medicine: MedicineEntity, count: Int) {
+        viewModelScope.launch {
+            repository.updateMedicineTabletsLeft(medicine.id, count)
         }
     }
 
@@ -246,6 +420,56 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
             repository.saveEmergencyCard(card)
             _feedbackMessage.value = "అత్యవసర కార్డు భద్రపరచబడింది / Emergency card saved"
         }
+    }
+
+    fun buildBackupJson(): String {
+        val payload = SahayamBackupPayload(
+            sugarLogs = sugarLogs.value,
+            bpLogs = bpLogs.value,
+            weightLogs = weightLogs.value,
+            medicines = medicines.value,
+            testReminders = testReminders.value,
+            emergencyCard = emergencyCard.value,
+            walkLogs = walkLogs.value,
+            ashaNotes = ashaNotes.value,
+            bookings = bookings.value
+        )
+        return BackupManager.exportToJson(payload)
+    }
+
+    fun restoreBackupJson(rawJson: String) {
+        viewModelScope.launch {
+            try {
+                val payload = BackupManager.parseFromJson(rawJson)
+                repository.clearAllUserData()
+                payload.sugarLogs.forEach { repository.insertRawSugarLog(it) }
+                payload.bpLogs.forEach { repository.insertRawBpLog(it) }
+                payload.weightLogs.forEach { repository.insertRawWeightLog(it) }
+                payload.medicines.forEach { repository.insertRawMedicine(it) }
+                payload.testReminders.forEach { repository.saveTestReminder(it) }
+                repository.saveEmergencyCard(payload.emergencyCard)
+                payload.walkLogs.forEach { repository.insertRawWalkLog(it) }
+                payload.ashaNotes.forEach { repository.insertRawAshaNote(it) }
+                payload.bookings.forEach {
+                    repository.addTelemedicineBooking(it.doctorName, it.speciality, it.dateLabel, it.timeSlot)
+                }
+                _feedbackMessage.value = "డేటా రిస్టోర్ అయింది / Backup restored"
+            } catch (_: Throwable) {
+                _feedbackMessage.value = "చెల్లని బ్యాకప్ ఫైల్ / Invalid backup JSON"
+            }
+        }
+    }
+
+    fun deleteAllUserData() {
+        viewModelScope.launch {
+            repository.clearAllUserData()
+            _feedbackMessage.value = "మొత్తం డేటా తుడిచివేయబడింది / All data deleted"
+            _currentScreen.value = AppScreen.Home
+        }
+    }
+
+    fun notify(message: String) {
+        _feedbackMessage.value = message
     }
 
     fun dismissDangerAlert() {

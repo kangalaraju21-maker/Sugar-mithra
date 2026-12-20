@@ -1,5 +1,8 @@
 package com.example.data
 
+import com.example.utils.AppLanguage
+import com.example.utils.CountryMode
+import com.example.utils.UserRole
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -14,6 +17,9 @@ class SahayamRepository(
         .map { it ?: EmergencyCardEntity() }
     val weightLogs: Flow<List<WeightLogEntity>> = dao.observeWeightLogs()
     val testReminders: Flow<List<TestReminderEntity>> = dao.observeTestReminders()
+    val walkLogs: Flow<List<WalkLogEntity>> = dao.observeWalkLogs()
+    val ashaNotes: Flow<List<AshaNoteEntity>> = dao.observeAshaNotes()
+    val telemedicineBookings: Flow<List<TelemedicineBookingEntity>> = dao.observeTelemedicineBookings()
 
     suspend fun addSugarLog(value: Int, mealType: SugarMealType) {
         dao.insertSugarLog(
@@ -25,6 +31,7 @@ class SahayamRepository(
         )
     }
 
+    suspend fun insertRawSugarLog(entry: SugarLogEntity) = dao.insertSugarLog(entry)
     suspend fun deleteSugarLog(id: Long) = dao.deleteSugarLog(id)
 
     suspend fun addBpLog(systolic: Int, diastolic: Int) {
@@ -37,6 +44,7 @@ class SahayamRepository(
         )
     }
 
+    suspend fun insertRawBpLog(entry: BpLogEntity) = dao.insertBpLog(entry)
     suspend fun deleteBpLog(id: Long) = dao.deleteBpLog(id)
 
     suspend fun addWeightLog(weightKg: Double) {
@@ -48,6 +56,7 @@ class SahayamRepository(
         )
     }
 
+    suspend fun insertRawWeightLog(entry: WeightLogEntity) = dao.insertWeightLog(entry)
     suspend fun deleteWeightLog(id: Long) = dao.deleteWeightLog(id)
 
     suspend fun saveTestReminder(reminder: TestReminderEntity) {
@@ -61,7 +70,8 @@ class SahayamRepository(
         category: MedicineCategory,
         dose: String,
         whenToTake: String,
-        brandHint: String
+        brandHint: String,
+        tabletsLeft: Int = 30
     ) {
         dao.insertMedicine(
             MedicineEntity(
@@ -71,13 +81,33 @@ class SahayamRepository(
                 category = category.code,
                 dose = dose.trim(),
                 whenToTake = whenToTake.trim(),
-                brandHint = brandHint.trim()
+                brandHint = brandHint.trim(),
+                tabletsLeft = tabletsLeft.coerceAtLeast(0)
             )
         )
     }
 
-    suspend fun toggleMedicineTaken(id: Long, dateKey: String, markTaken: Boolean) {
-        dao.updateMedicineTakenDate(id, if (markTaken) dateKey else null)
+    suspend fun insertRawMedicine(medicine: MedicineEntity) = dao.insertMedicine(medicine)
+
+    suspend fun toggleMedicineTakenWithRefill(
+        medicine: MedicineEntity,
+        dateKey: String,
+        markTaken: Boolean
+    ) {
+        val nextCount = if (markTaken) {
+            (medicine.tabletsLeft - 1).coerceAtLeast(0)
+        } else {
+            medicine.tabletsLeft + 1
+        }
+        dao.updateMedicineTakenAndRefill(
+            id = medicine.id,
+            date = if (markTaken) dateKey else null,
+            tabletsLeft = nextCount
+        )
+    }
+
+    suspend fun updateMedicineTabletsLeft(id: Long, tabletsLeft: Int) {
+        dao.updateMedicineTabletsLeft(id, tabletsLeft.coerceAtLeast(0))
     }
 
     suspend fun deleteMedicine(id: Long) = dao.deleteMedicine(id)
@@ -86,9 +116,79 @@ class SahayamRepository(
         dao.saveEmergencyCard(card.copy(id = 1))
     }
 
+    suspend fun addWalkLog(minutes: Int, steps: Int) {
+        dao.insertWalkLog(
+            WalkLogEntity(
+                minutes = minutes.coerceAtLeast(1),
+                steps = steps.coerceAtLeast(0),
+                timestamp = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun insertRawWalkLog(entry: WalkLogEntity) = dao.insertWalkLog(entry)
+    suspend fun deleteWalkLog(id: Long) = dao.deleteWalkLog(id)
+
+    suspend fun saveAshaNote(patientId: String, note: String) {
+        dao.saveAshaNote(AshaNoteEntity(patientId = patientId, note = note.trim()))
+    }
+
+    suspend fun insertRawAshaNote(note: AshaNoteEntity) = dao.saveAshaNote(note)
+
+    suspend fun addTelemedicineBooking(
+        doctorName: String,
+        speciality: String,
+        dateLabel: String,
+        timeSlot: String
+    ) {
+        dao.insertTelemedicineBooking(
+            TelemedicineBookingEntity(
+                doctorName = doctorName,
+                speciality = speciality,
+                dateLabel = dateLabel,
+                timeSlot = timeSlot
+            )
+        )
+    }
+
+    suspend fun deleteTelemedicineBooking(id: Long) = dao.deleteTelemedicineBooking(id)
+
+    suspend fun clearAllUserData() {
+        dao.clearSugarLogs()
+        dao.clearBpLogs()
+        dao.clearWeightLogs()
+        dao.clearMedicines()
+        dao.clearTestReminders()
+        dao.clearEmergencyCard()
+        dao.clearWalkLogs()
+        dao.clearAshaNotes()
+        dao.clearTelemedicineBookings()
+    }
+
     fun hasPin(): Boolean = pinPreferences.hasPin()
     fun savePin(pin: String) = pinPreferences.savePin(pin)
     fun verifyPin(pin: String): Boolean = pinPreferences.verifyPin(pin)
+    fun getPinFailedCount(): Int = pinPreferences.getPinFailedCount()
+    fun setPinFailedCount(count: Int) = pinPreferences.setPinFailedCount(count)
+    fun getPinLockoutUntil(): Long = pinPreferences.getPinLockoutUntil()
+    fun setPinLockoutUntil(epochMillis: Long) = pinPreferences.setPinLockoutUntil(epochMillis)
+    fun resetPinLockout() = pinPreferences.resetPinLockout()
+
     fun getOrCreateFamilyCode(): String = pinPreferences.getOrCreateFamilyCode()
     fun regenerateFamilyCode(): String = pinPreferences.regenerateFamilyCode()
+
+    fun isDpdpAgreed(): Boolean = pinPreferences.isDpdpAgreed()
+    fun setDpdpAgreed(agreed: Boolean) = pinPreferences.setDpdpAgreed(agreed)
+
+    fun getUserRole(): UserRole? = pinPreferences.getUserRole()
+    fun setUserRole(role: UserRole?) = pinPreferences.setUserRole(role)
+
+    fun getLanguage(): AppLanguage = pinPreferences.getLanguage()
+    fun setLanguage(language: AppLanguage) = pinPreferences.setLanguage(language)
+
+    fun getCountryMode(): CountryMode = pinPreferences.getCountryMode()
+    fun setCountryMode(mode: CountryMode) = pinPreferences.setCountryMode(mode)
+
+    fun isWeightUnitLbs(): Boolean = pinPreferences.isWeightUnitLbs()
+    fun setWeightUnitLbs(useLbs: Boolean) = pinPreferences.setWeightUnitLbs(useLbs)
 }

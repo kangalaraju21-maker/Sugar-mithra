@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,8 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,8 @@ import com.example.data.PinStage
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.LargeNumberPad
 import com.example.ui.theme.BorderStone
+import com.example.ui.theme.CautionAmber
+import com.example.ui.theme.CautionAmberTint
 import com.example.ui.theme.EmergencyCrimson
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
@@ -57,19 +60,23 @@ import com.example.ui.theme.SugarRed
 import com.example.ui.theme.SugarRedTint
 import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.WarmPaperBg
+import com.example.utils.AppLanguage
 import kotlinx.coroutines.delay
 
 @Composable
 fun PinLockScreen(
     stage: PinStage,
     errorMessage: String?,
+    lockoutSecondsRemaining: Int = 0,
+    language: AppLanguage = AppLanguage.TE,
     onPinComplete: (String) -> Unit,
     onClearError: () -> Unit
 ) {
     var digits by remember(stage) { mutableStateOf("") }
+    val isLockedOut = lockoutSecondsRemaining > 0
 
-    LaunchedEffect(digits) {
-        if (digits.length == 4) {
+    LaunchedEffect(digits, isLockedOut) {
+        if (digits.length == 4 && !isLockedOut) {
             delay(140)
             val entered = digits
             digits = ""
@@ -159,7 +166,6 @@ fun PinLockScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // 4 big PIN dots
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -187,7 +193,38 @@ fun PinLockScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                if (!errorMessage.isNullOrBlank()) {
+                if (isLockedOut) {
+                    Surface(
+                        color = CautionAmberTint,
+                        border = BorderStroke(2.dp, CautionAmber),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pin_lockout_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = "Lockout timer",
+                                tint = CautionAmber,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = "  3 తప్పు ప్రయత్నాలు! $lockoutSecondsRemaining సెకన్లు ఆగండి\n  Locked — wait ${lockoutSecondsRemaining}s",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                lineHeight = 22.sp,
+                                color = CautionAmber,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else if (!errorMessage.isNullOrBlank()) {
                     Surface(
                         color = SugarRedTint,
                         border = BorderStroke(1.5.dp, EmergencyCrimson),
@@ -213,25 +250,29 @@ fun PinLockScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                LargeNumberPad(
-                    accentColor = SugarRed,
-                    keyHeight = 68.dp,
-                    onDigit = { d ->
-                        if (digits.length < 4) {
-                            onClearError()
-                            digits += d
+                Box(modifier = Modifier.alpha(if (isLockedOut) 0.45f else 1f)) {
+                    LargeNumberPad(
+                        accentColor = SugarRed,
+                        keyHeight = 68.dp,
+                        onDigit = { d ->
+                            if (!isLockedOut && digits.length < 4) {
+                                onClearError()
+                                digits += d
+                            }
+                        },
+                        onBackspace = {
+                            if (!isLockedOut && digits.isNotEmpty()) digits = digits.dropLast(1)
+                        },
+                        onClear = {
+                            if (!isLockedOut) {
+                                digits = ""
+                                onClearError()
+                            }
                         }
-                    },
-                    onBackspace = {
-                        if (digits.isNotEmpty()) digits = digits.dropLast(1)
-                    },
-                    onClear = {
-                        digits = ""
-                        onClearError()
-                    }
-                )
+                    )
+                }
 
-                DisclaimerFooter()
+                DisclaimerFooter(language = language)
             }
         }
     }

@@ -14,9 +14,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MedicineEntity::class,
         EmergencyCardEntity::class,
         WeightLogEntity::class,
-        TestReminderEntity::class
+        TestReminderEntity::class,
+        WalkLogEntity::class,
+        AshaNoteEntity::class,
+        TelemedicineBookingEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class SahayamDatabase : RoomDatabase() {
@@ -61,6 +64,43 @@ abstract class SahayamDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medicines ADD COLUMN tabletsLeft INTEGER NOT NULL DEFAULT 30")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS walk_logs (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        minutes INTEGER NOT NULL,
+                        steps INTEGER NOT NULL,
+                        timestamp INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS asha_notes (
+                        patientId TEXT NOT NULL PRIMARY KEY,
+                        note TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS telemedicine_bookings (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        doctorName TEXT NOT NULL,
+                        speciality TEXT NOT NULL,
+                        dateLabel TEXT NOT NULL,
+                        timeSlot TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): SahayamDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -68,7 +108,7 @@ abstract class SahayamDatabase : RoomDatabase() {
                     SahayamDatabase::class.java,
                     "sahayam_offline.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                 INSTANCE = instance
                 instance

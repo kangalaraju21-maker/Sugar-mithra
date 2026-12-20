@@ -101,6 +101,7 @@ fun MedicinesScreen(
         brandHint: String
     ) -> Unit,
     onToggleTaken: (MedicineEntity) -> Unit,
+    onUpdateTabletsLeft: (MedicineEntity, Int) -> Unit = { _, _ -> },
     onDeleteMedicine: (MedicineEntity) -> Unit,
     onBack: () -> Unit
 ) {
@@ -110,6 +111,7 @@ fun MedicinesScreen(
     var scannedOption by remember { mutableStateOf<MedicineOption?>(null) }
     var scannedPhotoPath by remember { mutableStateOf<String?>(null) }
     var deleteCandidate by remember { mutableStateOf<MedicineEntity?>(null) }
+    var refillCandidate by remember { mutableStateOf<MedicineEntity?>(null) }
 
     val todayKey = HealthSafetyUtils.todayDateKey()
     val takenCount = medicines.count { it.lastTakenDate == todayKey }
@@ -261,15 +263,24 @@ fun MedicinesScreen(
                             medicine = medicine,
                             isTakenToday = medicine.lastTakenDate == todayKey,
                             onToggleTaken = { onToggleTaken(medicine) },
+                            onUpdateTabletsLeft = { newCount -> onUpdateTabletsLeft(medicine, newCount) },
+                            onOrderRefill = { refillCandidate = medicine },
                             onDeleteClick = { deleteCandidate = medicine }
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(76.dp))
                 DisclaimerFooter()
             }
         }
+    }
+
+    refillCandidate?.let { med ->
+        com.example.ui.components.PharmacyRefillDialog(
+            medicine = med,
+            onDismiss = { refillCandidate = null }
+        )
     }
 
     deleteCandidate?.let { med ->
@@ -800,6 +811,8 @@ private fun MedicineCard(
     medicine: MedicineEntity,
     isTakenToday: Boolean,
     onToggleTaken: () -> Unit,
+    onUpdateTabletsLeft: (Int) -> Unit,
+    onOrderRefill: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val category = MedicineCategory.fromCode(medicine.category)
@@ -954,6 +967,97 @@ private fun MedicineCard(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 )
+            }
+
+            // Pharmacy Refill Counter (tablets left) + Order Refill button
+            val isLowStock = medicine.tabletsLeft <= 5
+            Surface(
+                color = if (isLowStock) com.example.ui.theme.CautionAmberTint else SoftCreamSurface,
+                border = BorderStroke(1.5.dp, if (isLowStock) com.example.ui.theme.CautionAmber else BorderStone),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ఎన్ని మాత్రలు మిగిలాయి? / Tablets left",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                color = InkPrimary
+                            )
+                            if (isLowStock) {
+                                Text(
+                                    text = "💊 మందు అయిపోతోంది / Refill soon",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    color = com.example.ui.theme.CautionAmber
+                                )
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                onClick = { if (medicine.tabletsLeft > 0) onUpdateTabletsLeft(medicine.tabletsLeft - 1) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = SurfaceWhite,
+                                border = BorderStroke(1.5.dp, BorderStone),
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("-", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = InkPrimary)
+                                }
+                            }
+                            Text(
+                                text = "${medicine.tabletsLeft}",
+                                fontFamily = JakartaFont,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 20.sp,
+                                color = if (isLowStock) com.example.ui.theme.CautionAmber else InkPrimary
+                            )
+                            Surface(
+                                onClick = { onUpdateTabletsLeft(medicine.tabletsLeft + 1) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = SurfaceWhite,
+                                border = BorderStroke(1.5.dp, BorderStone),
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("+", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = InkPrimary)
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onOrderRefill,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("medicine_refill_button_${medicine.id}"),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.5.dp, if (isLowStock) com.example.ui.theme.CautionAmber else MedGreen)
+                    ) {
+                        Text(
+                            text = "🏪 రీఫిల్ ఆర్డర్ / Order Refill",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = if (isLowStock) com.example.ui.theme.CautionAmber else MedGreenDark
+                        )
+                    }
+                }
             }
 
             Row(

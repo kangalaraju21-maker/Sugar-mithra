@@ -64,4 +64,66 @@ interface SahayamDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveTestReminder(reminder: TestReminderEntity)
+
+    // Medicine Refill
+    @Query("UPDATE medicines SET tabletsLeft = :tabletsLeft WHERE id = :id")
+    suspend fun updateMedicineTabletsLeft(id: Long, tabletsLeft: Int)
+
+    @Query("UPDATE medicines SET lastTakenDate = :date, tabletsLeft = :tabletsLeft WHERE id = :id")
+    suspend fun updateMedicineTakenAndRefill(id: Long, date: String?, tabletsLeft: Int)
+
+    // Walk Logs
+    @Query("SELECT * FROM walk_logs ORDER BY timestamp DESC")
+    fun observeWalkLogs(): Flow<List<WalkLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWalkLog(entry: WalkLogEntity)
+
+    @Query("DELETE FROM walk_logs WHERE id = :id")
+    suspend fun deleteWalkLog(id: Long)
+
+    // ASHA Notes
+    @Query("SELECT * FROM asha_notes")
+    fun observeAshaNotes(): Flow<List<AshaNoteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAshaNote(note: AshaNoteEntity)
+
+    // Telemedicine Bookings
+    @Query("SELECT * FROM telemedicine_bookings ORDER BY createdAt DESC")
+    fun observeTelemedicineBookings(): Flow<List<TelemedicineBookingEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTelemedicineBooking(booking: TelemedicineBookingEntity)
+
+    @Query("DELETE FROM telemedicine_bookings WHERE id = :id")
+    suspend fun deleteTelemedicineBooking(id: Long)
+
+    // Clear all user data (DPDP / HIPAA delete request)
+    @Query("DELETE FROM sugar_logs")
+    suspend fun clearSugarLogs()
+
+    @Query("DELETE FROM bp_logs")
+    suspend fun clearBpLogs()
+
+    @Query("DELETE FROM weight_logs")
+    suspend fun clearWeightLogs()
+
+    @Query("DELETE FROM medicines")
+    suspend fun clearMedicines()
+
+    @Query("DELETE FROM test_reminders")
+    suspend fun clearTestReminders()
+
+    @Query("DELETE FROM emergency_card")
+    suspend fun clearEmergencyCard()
+
+    @Query("DELETE FROM walk_logs")
+    suspend fun clearWalkLogs()
+
+    @Query("DELETE FROM asha_notes")
+    suspend fun clearAshaNotes()
+
+    @Query("DELETE FROM telemedicine_bookings")
+    suspend fun clearTelemedicineBookings()
 }

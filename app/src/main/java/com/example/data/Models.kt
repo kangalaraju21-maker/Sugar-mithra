@@ -72,7 +72,33 @@ data class MedicineEntity(
     val category: String = "SUGAR", // "SUGAR", "BP", "INSULIN"
     val dose: String = "", // e.g., "500mg" or "12 Units"
     val whenToTake: String = "", // e.g., "ఉదయం తిన్న తర్వాత / After Breakfast"
-    val brandHint: String = "" // e.g., "Glycomet, Glucophage"
+    val brandHint: String = "", // e.g., "Glycomet, Glucophage"
+    val tabletsLeft: Int = 30
+)
+
+@Entity(tableName = "walk_logs")
+data class WalkLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val minutes: Int,
+    val steps: Int = 0,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "asha_notes")
+data class AshaNoteEntity(
+    @PrimaryKey val patientId: String,
+    val note: String,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "telemedicine_bookings")
+data class TelemedicineBookingEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val doctorName: String,
+    val speciality: String,
+    val dateLabel: String,
+    val timeSlot: String,
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "emergency_card")
@@ -100,6 +126,11 @@ sealed class AppScreen(val route: String) {
     data object Family : AppScreen("family")
     data object Food : AppScreen("food")
     data object Tests : AppScreen("tests")
+    data object AshaDashboard : AppScreen("asha_dashboard")
+    data object Walking : AppScreen("walking")
+    data object Telemedicine : AppScreen("telemedicine")
+    data object Settings : AppScreen("settings")
+    data object Privacy : AppScreen("privacy")
 }
 
 enum class GraphPeriod(val days: Int, val labelTe: String, val labelEn: String) {
@@ -110,7 +141,8 @@ enum class GraphPeriod(val days: Int, val labelTe: String, val labelEn: String) 
 enum class GraphMetricTab(val labelTe: String, val labelEn: String) {
     SUGAR("షుగర్", "Sugar"),
     BP("బీపీ", "BP"),
-    WEIGHT("బరువు", "Weight")
+    WEIGHT("బరువు", "Weight"),
+    WALK("నడక", "Walk")
 }
 
 data class DangerAlertState(

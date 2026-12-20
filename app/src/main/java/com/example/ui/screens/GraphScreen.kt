@@ -91,9 +91,12 @@ fun GraphScreen(
     sugarLogs: List<SugarLogEntity>,
     bpLogs: List<BpLogEntity>,
     weightLogs: List<WeightLogEntity>,
+    walkLogs: List<com.example.data.WalkLogEntity> = emptyList(),
     medicines: List<MedicineEntity>,
     testReminders: List<TestReminderEntity>,
     emergencyCard: EmergencyCardEntity,
+    useWeightLbs: Boolean = false,
+    countryMode: com.example.utils.CountryMode = com.example.utils.CountryMode.INDIA,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -112,6 +115,10 @@ fun GraphScreen(
     val filteredWeight = remember(weightLogs, period) {
         val cutoff = System.currentTimeMillis() - period.days.toLong() * 24L * 60L * 60L * 1000L
         weightLogs.filter { it.timestamp >= cutoff }.sortedBy { it.timestamp }
+    }
+    val filteredWalks = remember(walkLogs, period) {
+        val cutoff = System.currentTimeMillis() - period.days.toLong() * 24L * 60L * 60L * 1000L
+        walkLogs.filter { it.timestamp >= cutoff }.sortedBy { it.timestamp }
     }
 
     val sugar30 = remember(sugarLogs) { HealthSafetyUtils.filterSugarByDays(sugarLogs, 30) }
@@ -195,19 +202,20 @@ fun GraphScreen(
                                 GraphMetricTab.SUGAR -> SugarRed
                                 GraphMetricTab.BP -> BpBlue
                                 GraphMetricTab.WEIGHT -> CardTeal
+                                GraphMetricTab.WALK -> MedGreen
                             }
                             Surface(
                                 onClick = { metricTab = tab },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 60.dp)
+                                    .heightIn(min = 58.dp)
                                     .testTag("graph_tab_${tab.name.lowercase()}"),
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (selected) tabColor else SurfaceWhite,
                                 border = BorderStroke(2.dp, tabColor)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(6.dp),
+                                    modifier = Modifier.padding(4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -215,13 +223,13 @@ fun GraphScreen(
                                         text = tab.labelTe,
                                         fontFamily = NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 19.sp,
+                                        fontSize = 15.sp,
                                         color = if (selected) Color.White else tabColor
                                     )
                                     Text(
                                         text = tab.labelEn,
                                         fontFamily = JakartaFont,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.sp,
                                         color = if (selected) Color.White.copy(alpha = 0.9f) else InkSecondary
                                     )
                                 }
@@ -276,8 +284,10 @@ fun GraphScreen(
                         GraphMetricTab.WEIGHT -> WeightTrendCard(
                             logs = filteredWeight,
                             heightCm = emergencyCard.heightCm,
-                            period = period
+                            period = period,
+                            useWeightLbs = useWeightLbs
                         )
+                        GraphMetricTab.WALK -> WalkTrendCard(logs = filteredWalks, period = period, countryMode = countryMode)
                     }
 
                     // Big Green Doctor Report Button
@@ -324,7 +334,12 @@ fun GraphScreen(
 }
 
 @Composable
-private fun WeightTrendCard(logs: List<WeightLogEntity>, heightCm: String, period: GraphPeriod) {
+private fun WeightTrendCard(
+    logs: List<WeightLogEntity>,
+    heightCm: String,
+    period: GraphPeriod,
+    useWeightLbs: Boolean = false
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -336,7 +351,7 @@ private fun WeightTrendCard(logs: List<WeightLogEntity>, heightCm: String, perio
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "⚖️ బరువు గ్రాఫ్ / Weight (kg)",
+                text = "⚖️ బరువు గ్రాఫ్ / Weight (${if (useWeightLbs) "lbs" else "kg"})",
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 21.sp,
@@ -355,8 +370,8 @@ private fun WeightTrendCard(logs: List<WeightLogEntity>, heightCm: String, perio
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    StatMiniTile("చివరి / Latest", String.format(Locale.US, "%.0f kg", latest), CardTeal, Modifier.weight(1f))
-                    StatMiniTile("సగటు / Avg", String.format(Locale.US, "%.1f", avg), BpBlue, Modifier.weight(1f))
+                    StatMiniTile("చివరి / Latest", com.example.utils.AppStrings.formatWeight(latest, useWeightLbs), CardTeal, Modifier.weight(1f))
+                    StatMiniTile("సగటు / Avg", com.example.utils.AppStrings.formatWeight(avg, useWeightLbs), BpBlue, Modifier.weight(1f))
                     if (bmi != null) {
                         StatMiniTile("BMI", String.format(Locale.US, "%.1f", bmi), MedGreen, Modifier.weight(1f))
                     }
@@ -724,6 +739,78 @@ private fun StatMiniTile(label: String, value: String, color: Color, modifier: M
         Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(text = value, fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = color)
             Text(text = label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = InkSecondary, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun WalkTrendCard(
+    logs: List<com.example.data.WalkLogEntity>,
+    period: GraphPeriod,
+    countryMode: com.example.utils.CountryMode
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = SurfaceWhite,
+        border = BorderStroke(2.dp, MedGreen.copy(alpha = 0.65f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "🚶 నడక గ్రాఫ్ / Walking (min)",
+                fontFamily = NotoTeluguFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 21.sp,
+                color = MedGreenDark
+            )
+            if (logs.isEmpty()) {
+                EmptyChartBox(
+                    textTe = "ఈ ${period.labelTe}లో నడక నమోదులు లేవు",
+                    textEn = "No walk entries in the last ${period.days} days."
+                )
+            } else {
+                val totalMin = logs.sumOf { it.minutes }
+                val totalSteps = logs.sumOf { it.steps }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StatMiniTile("మొత్తం / Total", "$totalMin min", MedGreenDark, Modifier.weight(1f))
+                    StatMiniTile("అడుగులు / Steps", "$totalSteps", CardTeal, Modifier.weight(1f))
+                }
+                val maxMin = (logs.maxOfOrNull { it.minutes } ?: 30).coerceAtLeast(30).toFloat()
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                        .background(WarmPaperBg, RoundedCornerShape(14.dp))
+                        .padding(12.dp)
+                ) {
+                    val barCount = logs.size.coerceAtLeast(1)
+                    val gap = 12f
+                    val barWidth = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(14f)
+                    logs.forEachIndexed { idx, entry ->
+                        val h = (entry.minutes.toFloat() / maxMin) * size.height
+                        val x = idx * (barWidth + gap)
+                        drawRect(
+                            color = if (entry.minutes >= 30) MedGreen else CardTeal,
+                            topLeft = Offset(x, size.height - h),
+                            size = androidx.compose.ui.geometry.Size(barWidth, h)
+                        )
+                    }
+                }
+                logs.takeLast(5).reversed().forEach { e ->
+                    Text(
+                        text = "• ${com.example.utils.AppStrings.formatDate(e.timestamp, countryMode)}: ${e.minutes} min" + if (e.steps > 0) " (${e.steps} steps)" else "",
+                        fontFamily = JakartaFont,
+                        fontSize = 13.5.sp,
+                        color = InkPrimary
+                    )
+                }
+            }
         }
     }
 }

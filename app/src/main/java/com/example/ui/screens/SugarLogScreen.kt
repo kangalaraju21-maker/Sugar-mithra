@@ -81,6 +81,7 @@ fun SugarLogScreen(
     var digits by remember { mutableStateOf("") }
     var mealType by remember { mutableStateOf(SugarMealType.FASTING) }
     var helperMessage by remember { mutableStateOf<String?>(null) }
+    var showMachineDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -192,6 +193,28 @@ fun SugarLogScreen(
                     },
                     onError = { msg -> helperMessage = msg }
                 )
+
+                // Bluetooth Glucometer / Demo Mode button
+                Button(
+                    onClick = { showMachineDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 58.dp)
+                        .testTag("sugar_machine_button"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF1D4ED8),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        text = "🔵 మెషిన్ నుంచి తీసుకో / Get from Machine",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = Color.White
+                    )
+                }
 
                 if (!helperMessage.isNullOrBlank()) {
                     Surface(
@@ -386,9 +409,20 @@ fun SugarLogScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(76.dp))
                 DisclaimerFooter()
             }
         }
+    }
+
+    if (showMachineDialog) {
+        com.example.ui.components.BluetoothMachineDialog(
+            isSugarMode = true,
+            onDismiss = { showMachineDialog = false },
+            onSimulatedSugar = { sample ->
+                digits = sample.toString()
+                helperMessage = "Demo Machine Value: $sample mg/dL. Save నొక్కే ముందు నిర్ధారించండి / Confirm before Save."
+            }
+        )
     }
 }

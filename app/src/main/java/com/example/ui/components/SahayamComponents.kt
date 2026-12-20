@@ -66,10 +66,16 @@ import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.ui.theme.SoftCreamSurface
 import com.example.ui.theme.SurfaceWhite
+import com.example.utils.AppLanguage
+import com.example.utils.AppStrings
 import com.example.utils.HealthSafetyUtils
 
 @Composable
-fun DisclaimerFooter(modifier: Modifier = Modifier) {
+fun DisclaimerFooter(
+    modifier: Modifier = Modifier,
+    language: AppLanguage = AppLanguage.TE
+) {
+    val strings = AppStrings.of(language)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -85,7 +91,7 @@ fun DisclaimerFooter(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "⚠️ ${stringResource(R.string.disclaimer_te)}",
+                text = "⚠️ ${strings.disclaimerPrimary}",
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
@@ -94,13 +100,57 @@ fun DisclaimerFooter(modifier: Modifier = Modifier) {
                 textAlign = TextAlign.Center
             )
             Text(
-                text = stringResource(R.string.disclaimer_en),
+                text = strings.disclaimerSecondary,
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
                 lineHeight = 17.sp,
                 color = DisclaimerInk,
                 textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+fun FloatingEmergencyButton(
+    emergencyNumber: String,
+    language: AppLanguage = AppLanguage.TE,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val strings = AppStrings.of(language)
+    Surface(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            HealthSafetyUtils.dialPhone(context, emergencyNumber)
+        },
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .testTag("floating_emergency_button"),
+        shape = RoundedCornerShape(28.dp),
+        color = EmergencyCrimson,
+        border = BorderStroke(2.5.dp, Color.White),
+        shadowElevation = 8.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Call,
+                contentDescription = "${strings.emergencyPrefix} $emergencyNumber",
+                tint = Color.White,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "🚨 $emergencyNumber",
+                fontFamily = JakartaFont,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 19.sp,
+                color = Color.White
             )
         }
     }
@@ -479,10 +529,12 @@ fun DangerAlertOverlay(
     alert: DangerAlertState,
     familyPhone: String,
     emergencyNumber: String,
+    language: AppLanguage = AppLanguage.TE,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val speak = rememberEmergencySpeaker()
+    val strings = AppStrings.of(language)
 
     LaunchedEffect(alert) {
         speak(alert.voiceTextTe, alert.voiceTextEn)
@@ -527,7 +579,7 @@ fun DangerAlertOverlay(
             }
 
             Text(
-                text = alert.titleTe,
+                text = strings.dangerTitle,
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 32.sp,
@@ -536,7 +588,7 @@ fun DangerAlertOverlay(
                 textAlign = TextAlign.Center
             )
             Text(
-                text = alert.titleEn,
+                text = strings.dangerSub,
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp,
@@ -683,7 +735,7 @@ fun DangerAlertOverlay(
                 )
             }
 
-            DisclaimerFooter()
+            DisclaimerFooter(language = language)
         }
     }
 }

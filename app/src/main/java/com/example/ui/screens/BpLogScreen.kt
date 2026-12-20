@@ -88,6 +88,7 @@ fun BpLogScreen(
     var diastolic by remember { mutableStateOf("") }
     var editingSystolic by remember { mutableStateOf(true) }
     var helperMessage by remember { mutableStateOf<String?>(null) }
+    var showMachineDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -236,6 +237,28 @@ fun BpLogScreen(
                     },
                     onError = { msg -> helperMessage = msg }
                 )
+
+                // Bluetooth BP Machine / Demo Mode button
+                Button(
+                    onClick = { showMachineDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 58.dp)
+                        .testTag("bp_machine_button"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BpBlue,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        text = "🔵 మెషిన్ నుంచి తీసుకో / Get from Machine",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = Color.White
+                    )
+                }
 
                 if (!helperMessage.isNullOrBlank()) {
                     Surface(
@@ -437,10 +460,22 @@ fun BpLogScreen(
                 }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(76.dp))
                 DisclaimerFooter()
             }
         }
+    }
+
+    if (showMachineDialog) {
+        com.example.ui.components.BluetoothMachineDialog(
+            isSugarMode = false,
+            onDismiss = { showMachineDialog = false },
+            onSimulatedBp = { sys, dia ->
+                systolic = sys.toString()
+                diastolic = dia.toString()
+                helperMessage = "Demo Machine Value: $sys/$dia mmHg. Save నొక్కే ముందు నిర్ధారించండి / Confirm before Save."
+            }
+        )
     }
 }
 
