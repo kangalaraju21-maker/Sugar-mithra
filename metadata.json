@@ -1,0 +1,6 @@
+{
+  "name": "Sahayam",
+  "description": "Offline-first Telugu and English health tracker for elderly users to log sugar, blood pressure, medicines, trends, and an emergency medical card.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
