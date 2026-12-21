@@ -81,10 +81,15 @@ import com.example.ui.theme.SoftCreamSurface
 import com.example.ui.theme.SugarRed
 import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.WarmPaperBg
+import com.example.ui.components.CandleColorLegend
+import com.example.ui.components.CandlePoint
+import com.example.ui.components.CandleStickChart
+import com.example.utils.BadgeLevel
 import com.example.utils.DateCalcUtils
 import com.example.utils.HealthSafetyUtils
 import com.example.utils.PdfReportGenerator
 import java.util.Locale
+import kotlin.math.abs
 
 @Composable
 fun GraphScreen(
@@ -351,12 +356,13 @@ private fun WeightTrendCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "⚖️ బరువు గ్రాఫ్ / Weight (${if (useWeightLbs) "lbs" else "kg"})",
+                text = "⚖️ బరువు కాండిల్ గ్రాఫ్ / Weight (${if (useWeightLbs) "lbs" else "kg"})",
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
+                fontSize = 20.sp,
                 color = CardTeal
             )
+            CandleColorLegend()
             if (logs.isEmpty()) {
                 EmptyChartBox(
                     textTe = "ఈ ${period.labelTe}లో బరువు నమోదులు లేవు",
@@ -385,36 +391,38 @@ private fun WeightTrendCard(
                     )
                 }
 
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .background(WarmPaperBg, RoundedCornerShape(14.dp))
-                        .padding(12.dp)
-                ) {
-                    val values = logs.map { it.weightKg.toFloat() }
-                    val minY = (values.minOrNull() ?: 50f) - 5f
-                    val maxY = (values.maxOrNull() ?: 80f) + 5f
-                    val span = (maxY - minY).coerceAtLeast(1f)
-                    fun yFor(v: Float): Float = size.height - ((v - minY) / span) * size.height
-
-                    val points = values.mapIndexed { idx, v ->
-                        val x = if (values.size == 1) size.width / 2f
-                        else idx.toFloat() / (values.size - 1).toFloat() * size.width
-                        Offset(x, yFor(v))
-                    }
-                    if (points.size > 1) {
-                        val path = Path().apply {
-                            moveTo(points.first().x, points.first().y)
-                            points.drop(1).forEach { lineTo(it.x, it.y) }
+                val factor = if (useWeightLbs) 2.20462 else 1.0
+                val unit = if (useWeightLbs) "lb" else "kg"
+                val candles = remember(logs, useWeightLbs) {
+                    logs.mapIndexed { idx, entry ->
+                        val prevKg = if (idx > 0) logs[idx - 1].weightKg else entry.weightKg
+                        val curr = (entry.weightKg * factor).toFloat()
+                        val prev = (prevKg * factor).toFloat()
+                        val diffKg = abs(entry.weightKg - prevKg)
+                        val level = when {
+                            diffKg > 2.5 -> BadgeLevel.DANGER
+                            diffKg > 1.0 -> BadgeLevel.CAUTION
+                            else -> BadgeLevel.OK
                         }
-                        drawPath(path, CardTeal, style = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
-                    points.forEach { pt ->
-                        drawCircle(Color.White, 11f, pt)
-                        drawCircle(CardTeal, 7.5f, pt)
+                        CandlePoint(
+                            label = HealthSafetyUtils.formatShortDate(entry.timestamp),
+                            low = minOf(curr, prev) - (0.5f * factor.toFloat()),
+                            high = maxOf(curr, prev) + (0.5f * factor.toFloat()),
+                            bodyLow = minOf(curr, prev),
+                            bodyHigh = maxOf(curr, prev),
+                            valueText = String.format(Locale.US, "%.0f%s", curr, unit),
+                            level = level
+                        )
                     }
                 }
+                val minY = (candles.minOf { it.low } - 3f).coerceAtLeast(0f)
+                val maxY = candles.maxOf { it.high } + 3f
+                CandleStickChart(
+                    candles = candles,
+                    minY = minY,
+                    maxY = maxY,
+                    testTag = "weight_candle_chart"
+                )
             }
         }
     }
@@ -433,12 +441,13 @@ private fun SugarTrendCard(logs: List<SugarLogEntity>, period: GraphPeriod) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "🩸 షుగర్ గ్రాఫ్ / Sugar (mg/dL)",
+                text = "🩸 షుగర్ కాండిల్ గ్రాఫ్ / Sugar (mg/dL)",
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
+                fontSize = 20.sp,
                 color = SugarRed
             )
+            CandleColorLegend()
             if (logs.isEmpty()) {
                 EmptyChartBox(
                     textTe = "ఈ ${period.labelTe}లో షుగర్ నమోదులు లేవు",
@@ -457,51 +466,41 @@ private fun SugarTrendCard(logs: List<SugarLogEntity>, period: GraphPeriod) {
                     StatMiniTile("ఎక్కువ / Max", "$max", GraphOrange, Modifier.weight(1f))
                 }
 
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .background(WarmPaperBg, RoundedCornerShape(14.dp))
-                        .padding(12.dp)
-                ) {
-                    val values = logs.map { it.value.toFloat() }
-                    val minY = minOf(50f, (values.minOrNull() ?: 70f) - 20f)
-                    val maxY = maxOf(320f, (values.maxOrNull() ?: 180f) + 20f)
-                    val span = (maxY - minY).coerceAtLeast(1f)
-                    fun yFor(v: Float): Float = size.height - ((v - minY) / span) * size.height
-
-                    val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-                    listOf(70f, 300f).forEach { threshold ->
-                        if (threshold in minY..maxY) {
-                            val y = yFor(threshold)
-                            drawLine(
-                                color = EmergencyCrimson.copy(alpha = 0.45f),
-                                start = Offset(0f, y),
-                                end = Offset(size.width, y),
-                                strokeWidth = 2.5f,
-                                pathEffect = dash
-                            )
-                        }
-                    }
-
-                    val points = values.mapIndexed { index, v ->
-                        val x = if (values.size == 1) size.width / 2f
-                        else index.toFloat() / (values.size - 1).toFloat() * size.width
-                        Offset(x, yFor(v))
-                    }
-                    if (points.size > 1) {
-                        val path = Path().apply {
-                            moveTo(points.first().x, points.first().y)
-                            points.drop(1).forEach { lineTo(it.x, it.y) }
-                        }
-                        drawPath(path, SugarRed, style = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
-                    points.forEachIndexed { i, pt ->
-                        val ptColor = if (HealthSafetyUtils.isSugarDanger(logs[i].value)) EmergencyCrimson else SugarRed
-                        drawCircle(Color.White, 11f, pt)
-                        drawCircle(ptColor, 7.5f, pt)
+                val candles = remember(logs) {
+                    // Group readings by short date so multiple entries in a day form a true candlestick (Low-High-Open-Close)
+                    val grouped = logs.groupBy { HealthSafetyUtils.formatShortDate(it.timestamp) }
+                    grouped.entries.map { (dateLabel, entries) ->
+                        val values = entries.map { it.value.toFloat() }
+                        val low = values.minOrNull() ?: 0f
+                        val high = values.maxOrNull() ?: 0f
+                        val open = values.first()
+                        val close = values.last()
+                        val worstLevel = entries.map { HealthSafetyUtils.sugarBadge(it.value).level }
+                            .maxByOrNull { it.ordinal } ?: BadgeLevel.OK
+                        CandlePoint(
+                            label = dateLabel,
+                            low = if (entries.size == 1) low - 12f else low,
+                            high = if (entries.size == 1) high + 12f else high,
+                            bodyLow = minOf(open, close),
+                            bodyHigh = maxOf(open, close),
+                            valueText = "${entries.last().value}",
+                            level = worstLevel
+                        )
                     }
                 }
+                val minY = minOf(50f, (candles.minOf { it.low }) - 20f).coerceAtLeast(20f)
+                val maxY = maxOf(320f, (candles.maxOf { it.high }) + 20f)
+                CandleStickChart(
+                    candles = candles,
+                    minY = minY,
+                    maxY = maxY,
+                    thresholdLines = listOf(
+                        70f to EmergencyCrimson,
+                        180f to com.example.ui.theme.CautionAmber,
+                        300f to EmergencyCrimson
+                    ),
+                    testTag = "sugar_candle_chart"
+                )
             }
         }
     }
@@ -520,12 +519,13 @@ private fun BpTrendCard(logs: List<BpLogEntity>, period: GraphPeriod) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "❤️ బీపీ గ్రాఫ్ / Blood Pressure (mmHg)",
+                text = "❤️ బీపీ కాండిల్ గ్రాఫ్ / Blood Pressure (mmHg)",
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
+                fontSize = 20.sp,
                 color = BpBlue
             )
+            CandleColorLegend()
             if (logs.isEmpty()) {
                 EmptyChartBox(
                     textTe = "ఈ ${period.labelTe}లో బీపీ నమోదులు లేవు",
@@ -542,41 +542,33 @@ private fun BpTrendCard(logs: List<BpLogEntity>, period: GraphPeriod) {
                     StatMiniTile("కింది సగటు / Dia", "$avgDia", CardTeal, Modifier.weight(1f))
                 }
 
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .background(WarmPaperBg, RoundedCornerShape(14.dp))
-                        .padding(12.dp)
-                ) {
-                    val minY = 40f
-                    val maxY = maxOf(200f, (logs.maxOfOrNull { it.systolic } ?: 160).toFloat() + 20f)
-                    val span = (maxY - minY).coerceAtLeast(1f)
-                    fun yFor(v: Float): Float = size.height - ((v - minY) / span) * size.height
-
-                    val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-                    drawLine(EmergencyCrimson.copy(alpha = 0.45f), Offset(0f, yFor(180f)), Offset(size.width, yFor(180f)), 2.5f, pathEffect = dash)
-                    drawLine(EmergencyCrimson.copy(alpha = 0.35f), Offset(0f, yFor(110f)), Offset(size.width, yFor(110f)), 2f, pathEffect = dash)
-
-                    val sysPoints = logs.mapIndexed { idx, e ->
-                        val x = if (logs.size == 1) size.width / 2f
-                        else idx.toFloat() / (logs.size - 1).toFloat() * size.width
-                        Offset(x, yFor(e.systolic.toFloat()))
+                val candles = remember(logs) {
+                    logs.map { e ->
+                        val badge = HealthSafetyUtils.bpBadge(e.systolic, e.diastolic)
+                        CandlePoint(
+                            label = HealthSafetyUtils.formatShortDate(e.timestamp),
+                            low = (e.diastolic - 6).toFloat(),
+                            high = (e.systolic + 6).toFloat(),
+                            bodyLow = e.diastolic.toFloat(),
+                            bodyHigh = e.systolic.toFloat(),
+                            valueText = "${e.systolic}/${e.diastolic}",
+                            level = badge.level
+                        )
                     }
-                    val diaPoints = logs.mapIndexed { idx, e ->
-                        val x = if (logs.size == 1) size.width / 2f
-                        else idx.toFloat() / (logs.size - 1).toFloat() * size.width
-                        Offset(x, yFor(e.diastolic.toFloat()))
-                    }
-                    if (logs.size > 1) {
-                        val sysPath = Path().apply { moveTo(sysPoints.first().x, sysPoints.first().y); sysPoints.drop(1).forEach { lineTo(it.x, it.y) } }
-                        val diaPath = Path().apply { moveTo(diaPoints.first().x, diaPoints.first().y); diaPoints.drop(1).forEach { lineTo(it.x, it.y) } }
-                        drawPath(sysPath, BpBlue, style = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        drawPath(diaPath, CardTeal, style = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
-                    sysPoints.forEach { pt -> drawCircle(Color.White, 10f, pt); drawCircle(BpBlue, 7f, pt) }
-                    diaPoints.forEach { pt -> drawCircle(Color.White, 10f, pt); drawCircle(CardTeal, 7f, pt) }
                 }
+                val minY = minOf(40f, candles.minOf { it.low } - 10f).coerceAtLeast(20f)
+                val maxY = maxOf(200f, candles.maxOf { it.high } + 15f)
+                CandleStickChart(
+                    candles = candles,
+                    minY = minY,
+                    maxY = maxY,
+                    thresholdLines = listOf(
+                        110f to EmergencyCrimson,
+                        140f to com.example.ui.theme.CautionAmber,
+                        180f to EmergencyCrimson
+                    ),
+                    testTag = "bp_candle_chart"
+                )
             }
         }
     }
@@ -760,12 +752,13 @@ private fun WalkTrendCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "🚶 నడక గ్రాఫ్ / Walking (min)",
+                text = "🚶 నడక కాండిల్ గ్రాఫ్ / Walking (min)",
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
+                fontSize = 20.sp,
                 color = MedGreenDark
             )
+            CandleColorLegend()
             if (logs.isEmpty()) {
                 EmptyChartBox(
                     textTe = "ఈ ${period.labelTe}లో నడక నమోదులు లేవు",
@@ -781,27 +774,37 @@ private fun WalkTrendCard(
                     StatMiniTile("మొత్తం / Total", "$totalMin min", MedGreenDark, Modifier.weight(1f))
                     StatMiniTile("అడుగులు / Steps", "$totalSteps", CardTeal, Modifier.weight(1f))
                 }
-                val maxMin = (logs.maxOfOrNull { it.minutes } ?: 30).coerceAtLeast(30).toFloat()
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(170.dp)
-                        .background(WarmPaperBg, RoundedCornerShape(14.dp))
-                        .padding(12.dp)
-                ) {
-                    val barCount = logs.size.coerceAtLeast(1)
-                    val gap = 12f
-                    val barWidth = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(14f)
-                    logs.forEachIndexed { idx, entry ->
-                        val h = (entry.minutes.toFloat() / maxMin) * size.height
-                        val x = idx * (barWidth + gap)
-                        drawRect(
-                            color = if (entry.minutes >= 30) MedGreen else CardTeal,
-                            topLeft = Offset(x, size.height - h),
-                            size = androidx.compose.ui.geometry.Size(barWidth, h)
+                val candles = remember(logs) {
+                    val grouped = logs.groupBy { HealthSafetyUtils.formatShortDate(it.timestamp) }
+                    grouped.entries.map { (dateLabel, entries) ->
+                        val mins = entries.sumOf { it.minutes }
+                        val level = when {
+                            mins >= 30 -> BadgeLevel.OK
+                            mins >= 15 -> BadgeLevel.CAUTION
+                            else -> BadgeLevel.DANGER
+                        }
+                        CandlePoint(
+                            label = dateLabel,
+                            low = 0f,
+                            high = (mins + 2).toFloat(),
+                            bodyLow = 0f,
+                            bodyHigh = mins.toFloat(),
+                            valueText = "${mins}m",
+                            level = level
                         )
                     }
                 }
+                val maxY = (candles.maxOf { it.high } + 5f).coerceAtLeast(35f)
+                CandleStickChart(
+                    candles = candles,
+                    minY = 0f,
+                    maxY = maxY,
+                    thresholdLines = listOf(
+                        15f to com.example.ui.theme.CautionAmber,
+                        30f to MedGreen
+                    ),
+                    testTag = "walk_candle_chart"
+                )
                 logs.takeLast(5).reversed().forEach { e ->
                     Text(
                         text = "• ${com.example.utils.AppStrings.formatDate(e.timestamp, countryMode)}: ${e.minutes} min" + if (e.steps > 0) " (${e.steps} steps)" else "",

@@ -78,6 +78,12 @@ fun AshaDashboardScreen(
     notes: List<AshaNoteEntity>,
     language: AppLanguage,
     useWeightLbs: Boolean,
+    deviceFamilyCode: String = "",
+    deviceSugarLatest: String = "—",
+    deviceBpLatest: String = "—",
+    deviceWeightLatest: String = "—",
+    deviceMedicinesTakenSummary: String = "0/0",
+    deviceLastSymptomResult: String = "—",
     onSaveNote: (String, String) -> Unit,
     onSwitchToPatient: () -> Unit
 ) {
@@ -269,6 +275,47 @@ fun AshaDashboardScreen(
                                 fontSize = 15.sp,
                                 color = CautionAmber
                             )
+                        }
+                    }
+                }
+
+                if (deviceFamilyCode.isNotBlank() &&
+                    (searchQuery.isBlank() || deviceFamilyCode.contains(searchQuery.trim()))
+                ) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MedGreenTint,
+                            border = BorderStroke(2.dp, MedGreen),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("asha_device_family_sync_card")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "🟢 ఈ ఫోన్ Sync రికార్డు / Code: $deviceFamilyCode",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = MedGreenDark
+                                )
+                                Text(
+                                    text = "Sugar: $deviceSugarLatest • BP: $deviceBpLatest • Wt: $deviceWeightLatest",
+                                    fontFamily = JakartaFont,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = InkPrimary
+                                )
+                                Text(
+                                    text = "Medicines Today: $deviceMedicinesTakenSummary • Symptom: $deviceLastSymptomResult",
+                                    fontFamily = JakartaFont,
+                                    fontSize = 13.sp,
+                                    color = InkSecondary
+                                )
+                            }
                         }
                     }
                 }

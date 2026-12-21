@@ -157,6 +157,65 @@ fun FloatingEmergencyButton(
 }
 
 @Composable
+fun SahayamBrandLogo(
+    size: Dp = 84.dp,
+    inverted: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = if (inverted) Color.White.copy(alpha = 0.18f) else com.example.ui.theme.PrimaryTeal
+    val ringColor = if (inverted) Color.White.copy(alpha = 0.45f) else com.example.ui.theme.TealTint
+    Surface(
+        modifier = modifier.size(size),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = bgColor,
+        border = BorderStroke(3.dp, ringColor),
+        shadowElevation = if (inverted) 0.dp else 6.dp
+    ) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize().padding(size * 0.18f)) {
+            val w = this.size.width
+            val h = this.size.height
+            // Heart in hands emblem
+            val heartPath = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.5f, h * 0.72f)
+                cubicTo(w * 0.12f, h * 0.46f, w * 0.14f, h * 0.10f, w * 0.5f, h * 0.28f)
+                cubicTo(w * 0.86f, h * 0.10f, w * 0.88f, h * 0.46f, w * 0.5f, h * 0.72f)
+                close()
+            }
+            drawPath(heartPath, color = Color(0xFFEF4444))
+            // White medical cross inside heart
+            val cx = w * 0.5f
+            val cy = h * 0.42f
+            val barLen = w * 0.20f
+            val barThick = w * 0.068f
+            drawRect(
+                color = Color.White,
+                topLeft = androidx.compose.ui.geometry.Offset(cx - barThick / 2f, cy - barLen / 2f),
+                size = androidx.compose.ui.geometry.Size(barThick, barLen)
+            )
+            drawRect(
+                color = Color.White,
+                topLeft = androidx.compose.ui.geometry.Offset(cx - barLen / 2f, cy - barThick / 2f),
+                size = androidx.compose.ui.geometry.Size(barLen, barThick)
+            )
+            // Supportive caring hands cradle under heart
+            val strokeW = w * 0.075f
+            drawArc(
+                color = Color.White,
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.34f),
+                size = androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.56f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = strokeW,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
+            )
+        }
+    }
+}
+
+@Composable
 fun SahayamTopBar(
     titleTe: String,
     titleEn: String,
@@ -164,60 +223,44 @@ fun SahayamTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = accentColor,
-        tonalElevation = 4.dp
+    // Locked design system: Teal gradient curved bottom header + white circle back button on every screen
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(com.example.ui.theme.PrimaryTeal, com.example.ui.theme.TealGradientDark)
+                )
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
                 onClick = onBack,
-                shape = RoundedCornerShape(14.dp),
-                color = Color.White.copy(alpha = 0.22f),
-                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f)),
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = Color.White,
+                shadowElevation = 4.dp,
                 modifier = Modifier
-                    .heightIn(min = 52.dp)
+                    .size(48.dp)
                     .testTag("back_button")
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
-                        tint = Color.White,
+                        tint = com.example.ui.theme.PrimaryTeal,
                         modifier = Modifier.size(26.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column {
-                        Text(
-                            text = "వెనుకకు",
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            lineHeight = 18.sp,
-                            color = Color.White
-                        )
-                        Text(
-                            text = "Back",
-                            fontFamily = JakartaFont,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
-                            lineHeight = 14.sp,
-                            color = Color.White.copy(alpha = 0.9f)
-                        )
-                    }
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -225,17 +268,85 @@ fun SahayamTopBar(
                     fontFamily = NotoTeluguFont,
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
-                    lineHeight = 29.sp,
+                    lineHeight = 30.sp,
                     color = Color.White
                 )
                 Text(
                     text = titleEn,
                     fontFamily = JakartaFont,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
                     lineHeight = 18.sp,
-                    color = Color.White.copy(alpha = 0.92f)
+                    color = Color.White.copy(alpha = 0.88f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun SahayamBottomNav(
+    currentScreen: com.example.data.AppScreen,
+    onNavigate: (com.example.data.AppScreen) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    data class NavTab(
+        val screen: com.example.data.AppScreen,
+        val emoji: String,
+        val labelTe: String,
+        val labelEn: String,
+        val testTag: String
+    )
+    val tabs = listOf(
+        NavTab(com.example.data.AppScreen.Home, "🏠", "హోమ్", "Home", "nav_home"),
+        NavTab(com.example.data.AppScreen.Graph, "📊", "గ్రాఫ్", "Graph", "nav_graph"),
+        NavTab(com.example.data.AppScreen.Medicines, "💊", "మందులు", "Medicines", "nav_medicines"),
+        NavTab(com.example.data.AppScreen.Settings, "👤", "ప్రొఫైల్", "Profile", "nav_profile")
+    )
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .testTag("sahayam_bottom_nav"),
+        shape = RoundedCornerShape(24.dp),
+        color = SurfaceWhite,
+        border = BorderStroke(1.dp, BorderStone),
+        shadowElevation = 10.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                val selected = currentScreen == tab.screen ||
+                    (tab.screen == com.example.data.AppScreen.Settings && currentScreen == com.example.data.AppScreen.Privacy)
+                Surface(
+                    onClick = { onNavigate(tab.screen) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (selected) com.example.ui.theme.TealTint else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp)
+                        .testTag(tab.testTag)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    ) {
+                        Text(text = tab.emoji, fontSize = 18.sp)
+                        Text(
+                            text = tab.labelTe,
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            color = if (selected) com.example.ui.theme.PrimaryTeal else InkSecondary
+                        )
+                    }
+                }
             }
         }
     }
@@ -530,14 +641,32 @@ fun DangerAlertOverlay(
     familyPhone: String,
     emergencyNumber: String,
     language: AppLanguage = AppLanguage.TE,
+    onFindHospital: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val speak = rememberEmergencySpeaker()
+    val speakLocalized = rememberLocalizedSpeaker(language)
     val strings = AppStrings.of(language)
 
-    LaunchedEffect(alert) {
-        speak(alert.voiceTextTe, alert.voiceTextEn)
+    val headingPrimary = if (alert.isSymptomEmergency) {
+        when (language) {
+            AppLanguage.HI -> "🚨 यह तुरंत अस्पताल जाने वाला मामला है"
+            AppLanguage.ES -> "🚨 Esta es una emergencia. Vaya al hospital ahora."
+            else -> "🚨 ఇది వెంటనే ఆసుపత్రికి వెళ్లాల్సిన కేసు"
+        }
+    } else {
+        strings.dangerTitle
+    }
+    val headingSecondary = if (alert.isSymptomEmergency) {
+        "This is an emergency. Go to hospital immediately."
+    } else {
+        strings.dangerSub
+    }
+    val repeatSpeechPrimary = if (alert.isSymptomEmergency) alert.voiceTextTe else alert.voiceTextTe
+    val repeatSpeechFallback = if (alert.isSymptomEmergency) alert.voiceTextEn else alert.voiceTextEn
+
+    LaunchedEffect(alert, language) {
+        speakLocalized(repeatSpeechPrimary, repeatSpeechFallback, 2)
     }
 
     Box(
@@ -579,20 +708,20 @@ fun DangerAlertOverlay(
             }
 
             Text(
-                text = strings.dangerTitle,
+                text = headingPrimary,
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                lineHeight = 40.sp,
+                fontSize = 30.sp,
+                lineHeight = 38.sp,
                 color = Color.White,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = strings.dangerSub,
+                text = headingSecondary,
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
-                lineHeight = 28.sp,
+                fontSize = 20.sp,
+                lineHeight = 26.sp,
                 color = Color(0xFFFFF2B2),
                 textAlign = TextAlign.Center
             )
@@ -610,8 +739,8 @@ fun DangerAlertOverlay(
                         text = alert.readingTe,
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        lineHeight = 31.sp,
+                        fontSize = 23.sp,
+                        lineHeight = 30.sp,
                         color = EmergencyDarkRed,
                         textAlign = TextAlign.Center
                     )
@@ -620,7 +749,7 @@ fun DangerAlertOverlay(
                         text = alert.readingEn,
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         color = InkPrimary,
                         textAlign = TextAlign.Center
                     )
@@ -628,7 +757,7 @@ fun DangerAlertOverlay(
             }
 
             Button(
-                onClick = { speak(alert.voiceTextTe, alert.voiceTextEn) },
+                onClick = { speakLocalized(repeatSpeechPrimary, repeatSpeechFallback, 2) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 66.dp)
@@ -643,11 +772,41 @@ fun DangerAlertOverlay(
                 Icon(Icons.Rounded.VolumeUp, contentDescription = "మళ్లీ వినండి", modifier = Modifier.size(28.dp))
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "మళ్లీ వినండి / Speak Again",
+                    text = "మళ్లీ వినండి / Speak Again (2x)",
                     fontFamily = NotoTeluguFont,
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp
                 )
+            }
+
+            Button(
+                onClick = { HealthSafetyUtils.dialPhone(context, emergencyNumber) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 82.dp)
+                    .testTag("danger_call_108_button"),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = EmergencyDarkRed
+                )
+            ) {
+                Icon(Icons.Rounded.Call, contentDescription = "కాల్ $emergencyNumber", modifier = Modifier.size(32.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(horizontalAlignment = Alignment.Start) {
+                    Text(
+                        text = "📞 $emergencyNumber కి కాల్ చేయండి",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp
+                    )
+                    Text(
+                        text = "Call $emergencyNumber Emergency",
+                        fontFamily = JakartaFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
             }
 
             Button(
@@ -656,7 +815,7 @@ fun DangerAlertOverlay(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 84.dp)
+                    .heightIn(min = 82.dp)
                     .testTag("danger_send_sms_button"),
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -668,7 +827,7 @@ fun DangerAlertOverlay(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(horizontalAlignment = Alignment.Start) {
                     Text(
-                        text = "కుటుంబానికి SMS పంపు",
+                        text = "👨‍👩‍👧 కుటుంబానికి SMS",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 22.sp
@@ -682,32 +841,28 @@ fun DangerAlertOverlay(
                 }
             }
 
-            Button(
-                onClick = { HealthSafetyUtils.dialPhone(context, emergencyNumber) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 80.dp)
-                    .testTag("danger_call_108_button"),
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = EmergencyDarkRed
-                )
-            ) {
-                Icon(Icons.Rounded.Call, contentDescription = "కాల్ $emergencyNumber", modifier = Modifier.size(32.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(horizontalAlignment = Alignment.Start) {
+            if (onFindHospital != null) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onFindHospital()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 74.dp)
+                        .testTag("danger_find_hospital_button"),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF0F766E),
+                        contentColor = Color.White
+                    ),
+                    border = BorderStroke(2.dp, Color.White)
+                ) {
                     Text(
-                        text = "$emergencyNumber కి కాల్ చేయండి",
+                        text = "🏥 దగ్గరి ఆసుపత్రి చూపించు",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp
-                    )
-                    Text(
-                        text = "Call $emergencyNumber Emergency",
-                        fontFamily = JakartaFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        fontSize = 21.sp
                     )
                 }
             }

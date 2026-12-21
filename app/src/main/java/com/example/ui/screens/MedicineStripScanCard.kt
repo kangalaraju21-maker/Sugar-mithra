@@ -201,10 +201,10 @@ fun MedicineStripScanCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(horizontalAlignment = Alignment.Start) {
                     Text(
-                        text = "📷 స్ట్రిప్ ఫోటో తీయండి",
+                        text = "📷 Tablet Strip Scan చేయండి",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
+                        fontSize = 19.sp
                     )
                     Text(
                         text = "Scan Strip with Camera (Offline OCR)",

@@ -1,7 +1,10 @@
 package com.example
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.ui.SahayamViewModel
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,5 +20,12 @@ class ExampleRobolectricTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
     assertTrue("Expected non-blank app_name", appName.isNotBlank())
+  }
+
+  @Test
+  fun `SahayamViewModel initializes without crashing`() {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    val vm = SahayamViewModel(app)
+    assertEquals(0, vm.lockoutSeconds.value)
   }
 }

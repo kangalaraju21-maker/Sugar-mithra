@@ -5,7 +5,8 @@ import androidx.room.PrimaryKey
 
 enum class SugarMealType(val code: String, val labelTe: String, val labelEn: String) {
     FASTING("FASTING", "ఖాళీ కడుపుతో", "Fasting"),
-    AFTER_FOOD("AFTER_FOOD", "తిన్న తర్వాత", "After Food");
+    AFTER_FOOD("AFTER_FOOD", "తిన్న తర్వాత", "After Food"),
+    NIGHT("NIGHT", "రాత్రి", "Night");
 
     companion object {
         fun fromCode(code: String): SugarMealType =
@@ -116,6 +117,26 @@ data class EmergencyCardEntity(
     val heightCm: String = ""
 )
 
+@Entity(tableName = "symptom_checks")
+data class SymptomCheckEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val resultLevel: String, // "RED", "YELLOW", "GREEN"
+    val yesSummary: String,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "custom_clinics")
+data class CustomClinicEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val type: String, // "PHC", "GOVT", "PRIVATE"
+    val village: String,
+    val phone: String,
+    val open24Hours: Boolean = false,
+    val distanceKm: Double = 1.0,
+    val address: String = ""
+)
+
 sealed class AppScreen(val route: String) {
     data object Home : AppScreen("home")
     data object SugarLog : AppScreen("sugar_log")
@@ -131,6 +152,9 @@ sealed class AppScreen(val route: String) {
     data object Telemedicine : AppScreen("telemedicine")
     data object Settings : AppScreen("settings")
     data object Privacy : AppScreen("privacy")
+    data object SymptomChecker : AppScreen("symptom_checker")
+    data object FirstAid : AppScreen("first_aid")
+    data object NearestClinics : AppScreen("nearest_clinics")
 }
 
 enum class GraphPeriod(val days: Int, val labelTe: String, val labelEn: String) {
@@ -152,7 +176,8 @@ data class DangerAlertState(
     val readingEn: String,
     val smsBody: String,
     val voiceTextTe: String,
-    val voiceTextEn: String
+    val voiceTextEn: String,
+    val isSymptomEmergency: Boolean = false
 )
 
 enum class PinStage {

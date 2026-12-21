@@ -87,10 +87,22 @@ class PinPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_DPDP_AGREED, agreed).apply()
     }
 
+    fun isLanguageChosen(): Boolean = prefs.getBoolean(KEY_LANGUAGE_CHOSEN, false)
+
+    fun setLanguageChosen(chosen: Boolean) {
+        prefs.edit().putBoolean(KEY_LANGUAGE_CHOSEN, chosen).apply()
+    }
+
     fun getUserRole(): UserRole? = UserRole.fromCode(prefs.getString(KEY_USER_ROLE, null))
 
     fun setUserRole(role: UserRole?) {
         prefs.edit().putString(KEY_USER_ROLE, role?.code).apply()
+    }
+
+    fun getUserName(): String = prefs.getString(KEY_USER_NAME, "").orEmpty()
+
+    fun setUserName(name: String) {
+        prefs.edit().putString(KEY_USER_NAME, name.trim()).apply()
     }
 
     fun getLanguage(): AppLanguage = AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, null))
@@ -117,6 +129,18 @@ class PinPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_WEIGHT_LBS, useLbs).apply()
     }
 
+    fun getLastSyncMillis(): Long = prefs.getLong(KEY_LAST_SYNC_MILLIS, 0L)
+
+    fun setLastSyncMillis(epochMillis: Long) {
+        prefs.edit().putLong(KEY_LAST_SYNC_MILLIS, epochMillis).apply()
+    }
+
+    fun getPendingSyncCount(): Int = prefs.getInt(KEY_PENDING_SYNC_COUNT, 0)
+
+    fun setPendingSyncCount(count: Int) {
+        prefs.edit().putInt(KEY_PENDING_SYNC_COUNT, count.coerceAtLeast(0)).apply()
+    }
+
     fun resetAllPreferencesExceptPin() {
         val salt = prefs.getString(KEY_PIN_SALT, null)
         val hash = prefs.getString(KEY_PIN_HASH, null)
@@ -135,11 +159,15 @@ class PinPreferences(context: Context) {
         private const val KEY_PIN_SALT = "pin_salt_v1"
         private const val KEY_FAMILY_CODE = "family_code_v1"
         private const val KEY_DPDP_AGREED = "dpdp_agreed_v1"
+        private const val KEY_LANGUAGE_CHOSEN = "language_chosen_v1"
         private const val KEY_USER_ROLE = "user_role_v1"
+        private const val KEY_USER_NAME = "user_name_v1"
         private const val KEY_LANGUAGE = "app_language_v1"
         private const val KEY_COUNTRY_MODE = "country_mode_v1"
         private const val KEY_WEIGHT_LBS = "weight_unit_lbs_v1"
         private const val KEY_PIN_FAILED_COUNT = "pin_failed_count_v1"
         private const val KEY_PIN_LOCKOUT_UNTIL = "pin_lockout_until_v1"
+        private const val KEY_LAST_SYNC_MILLIS = "last_sync_millis_v1"
+        private const val KEY_PENDING_SYNC_COUNT = "pending_sync_count_v1"
     }
 }

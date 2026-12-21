@@ -99,6 +99,26 @@ interface SahayamDao {
     @Query("DELETE FROM telemedicine_bookings WHERE id = :id")
     suspend fun deleteTelemedicineBooking(id: Long)
 
+    // Symptom Checks
+    @Query("SELECT * FROM symptom_checks ORDER BY timestamp DESC")
+    fun observeSymptomChecks(): Flow<List<SymptomCheckEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSymptomCheck(check: SymptomCheckEntity)
+
+    @Query("DELETE FROM symptom_checks WHERE id = :id")
+    suspend fun deleteSymptomCheck(id: Long)
+
+    // Custom Clinics
+    @Query("SELECT * FROM custom_clinics ORDER BY distanceKm ASC")
+    fun observeCustomClinics(): Flow<List<CustomClinicEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCustomClinic(clinic: CustomClinicEntity)
+
+    @Query("DELETE FROM custom_clinics WHERE id = :id")
+    suspend fun deleteCustomClinic(id: Long)
+
     // Clear all user data (DPDP / HIPAA delete request)
     @Query("DELETE FROM sugar_logs")
     suspend fun clearSugarLogs()
@@ -126,4 +146,10 @@ interface SahayamDao {
 
     @Query("DELETE FROM telemedicine_bookings")
     suspend fun clearTelemedicineBookings()
+
+    @Query("DELETE FROM symptom_checks")
+    suspend fun clearSymptomChecks()
+
+    @Query("DELETE FROM custom_clinics")
+    suspend fun clearCustomClinics()
 }

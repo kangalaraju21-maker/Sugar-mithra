@@ -17,9 +17,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TestReminderEntity::class,
         WalkLogEntity::class,
         AshaNoteEntity::class,
-        TelemedicineBookingEntity::class
+        TelemedicineBookingEntity::class,
+        SymptomCheckEntity::class,
+        CustomClinicEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class SahayamDatabase : RoomDatabase() {
@@ -101,6 +103,35 @@ abstract class SahayamDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS symptom_checks (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        resultLevel TEXT NOT NULL,
+                        yesSummary TEXT NOT NULL,
+                        timestamp INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS custom_clinics (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        type TEXT NOT NULL,
+                        village TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        open24Hours INTEGER NOT NULL,
+                        distanceKm REAL NOT NULL,
+                        address TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): SahayamDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -108,7 +139,7 @@ abstract class SahayamDatabase : RoomDatabase() {
                     SahayamDatabase::class.java,
                     "sahayam_offline.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                 INSTANCE = instance
                 instance

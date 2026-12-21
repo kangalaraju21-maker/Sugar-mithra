@@ -2,9 +2,11 @@ package com.example.utils
 
 import com.example.data.AshaNoteEntity
 import com.example.data.BpLogEntity
+import com.example.data.CustomClinicEntity
 import com.example.data.EmergencyCardEntity
 import com.example.data.MedicineEntity
 import com.example.data.SugarLogEntity
+import com.example.data.SymptomCheckEntity
 import com.example.data.TelemedicineBookingEntity
 import com.example.data.TestReminderEntity
 import com.example.data.WalkLogEntity
@@ -21,7 +23,9 @@ data class SahayamBackupPayload(
     val emergencyCard: EmergencyCardEntity,
     val walkLogs: List<WalkLogEntity>,
     val ashaNotes: List<AshaNoteEntity>,
-    val bookings: List<TelemedicineBookingEntity>
+    val bookings: List<TelemedicineBookingEntity>,
+    val symptomChecks: List<SymptomCheckEntity> = emptyList(),
+    val customClinics: List<CustomClinicEntity> = emptyList()
 )
 
 object BackupManager {
@@ -129,6 +133,30 @@ object BackupManager {
                     put("dateLabel", it.dateLabel)
                     put("timeSlot", it.timeSlot)
                     put("createdAt", it.createdAt)
+                })
+            }
+        })
+
+        root.put("symptomChecks", JSONArray().apply {
+            payload.symptomChecks.forEach {
+                put(JSONObject().apply {
+                    put("resultLevel", it.resultLevel)
+                    put("yesSummary", it.yesSummary)
+                    put("timestamp", it.timestamp)
+                })
+            }
+        })
+
+        root.put("customClinics", JSONArray().apply {
+            payload.customClinics.forEach {
+                put(JSONObject().apply {
+                    put("name", it.name)
+                    put("type", it.type)
+                    put("village", it.village)
+                    put("phone", it.phone)
+                    put("open24Hours", it.open24Hours)
+                    put("distanceKm", it.distanceKm)
+                    put("address", it.address)
                 })
             }
         })
@@ -280,6 +308,38 @@ object BackupManager {
             }
         }
 
+        val symptomChecks = buildList {
+            val arr = root.optJSONArray("symptomChecks") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                add(
+                    SymptomCheckEntity(
+                        resultLevel = o.optString("resultLevel", "GREEN"),
+                        yesSummary = o.optString("yesSummary", "None"),
+                        timestamp = o.optLong("timestamp", System.currentTimeMillis())
+                    )
+                )
+            }
+        }
+
+        val customClinics = buildList {
+            val arr = root.optJSONArray("customClinics") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                add(
+                    CustomClinicEntity(
+                        name = o.optString("name", ""),
+                        type = o.optString("type", "PHC"),
+                        village = o.optString("village", ""),
+                        phone = o.optString("phone", ""),
+                        open24Hours = o.optBoolean("open24Hours", false),
+                        distanceKm = o.optDouble("distanceKm", 1.0),
+                        address = o.optString("address", "")
+                    )
+                )
+            }
+        }
+
         return SahayamBackupPayload(
             sugarLogs = sugarLogs,
             bpLogs = bpLogs,
@@ -289,7 +349,9 @@ object BackupManager {
             emergencyCard = card,
             walkLogs = walkLogs,
             ashaNotes = ashaNotes,
-            bookings = bookings
+            bookings = bookings,
+            symptomChecks = symptomChecks,
+            customClinics = customClinics
         )
     }
 }

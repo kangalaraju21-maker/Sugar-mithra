@@ -1,18 +1,18 @@
 package com.example.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-// Intentionally high-contrast warm light theme optimized for elderly legibility and outdoor glare
+// Locked Sahayam Teal light theme optimized for elderly legibility and clarity
 private val SahayamColorScheme = lightColorScheme(
-    primary = SugarRed,
+    primary = PrimaryTeal,
     onPrimary = SurfaceWhite,
-    primaryContainer = SugarRedTint,
-    onPrimaryContainer = SugarRedDark,
+    primaryContainer = TealTint,
+    onPrimaryContainer = TealGradientDark,
     secondary = BpBlue,
     onSecondary = SurfaceWhite,
     secondaryContainer = BpBlueTint,

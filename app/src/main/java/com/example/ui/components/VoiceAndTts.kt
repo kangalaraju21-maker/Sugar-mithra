@@ -217,6 +217,53 @@ fun rememberEmergencySpeaker(): (teText: String, enText: String) -> Unit {
 }
 
 @Composable
+fun rememberLocalizedSpeaker(
+    language: com.example.utils.AppLanguage
+): (primaryText: String, fallbackEnText: String, repeatCount: Int) -> Unit {
+    val context = LocalContext.current
+    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+
+    DisposableEffect(Unit) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                engine?.setSpeechRate(0.88f)
+            }
+        }
+        tts = engine
+        onDispose {
+            runCatching {
+                tts?.stop()
+                tts?.shutdown()
+            }
+        }
+    }
+
+    return remember(tts, language) {
+        { primaryText, fallbackEnText, repeatCount ->
+            val engine = tts
+            if (engine != null) {
+                val targetLocale = Locale.forLanguageTag(language.localeTag)
+                val targetAvailable = engine.isLanguageAvailable(targetLocale) >= TextToSpeech.LANG_AVAILABLE
+                val textToSpeak: String
+                if (targetAvailable) {
+                    engine.language = targetLocale
+                    textToSpeak = primaryText
+                } else {
+                    engine.language = Locale.US
+                    textToSpeak = fallbackEnText
+                }
+                val safeRepeats = repeatCount.coerceIn(1, 3)
+                for (i in 0 until safeRepeats) {
+                    val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                    engine.speak(textToSpeak, mode, null, "sahayam_loc_${i}_${System.currentTimeMillis()}")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun BilingualTinyNote(textTe: String, textEn: String, color: Color) {
     Text(
         text = textTe,

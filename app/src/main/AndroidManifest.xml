@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Microphone for optional Telugu voice entry; Camera for medicine strip OCR scan; strictly 100% offline (no INTERNET) -->
+    <!-- Microphone for optional Telugu voice entry; Camera for medicine strip OCR scan; network state only for sync badge; strictly 100% offline (no INTERNET) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
@@ -25,6 +26,10 @@
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
         </intent>
     </queries>
 

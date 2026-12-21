@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,24 +28,33 @@ import com.example.data.PinStage
 import com.example.ui.SahayamViewModel
 import com.example.ui.components.DangerAlertOverlay
 import com.example.ui.components.FloatingEmergencyButton
+import com.example.ui.components.SahayamBottomNav
 import com.example.ui.screens.AshaDashboardScreen
 import com.example.ui.screens.BpLogScreen
 import com.example.ui.screens.DpdpConsentScreen
 import com.example.ui.screens.EmergencyCardScreen
 import com.example.ui.screens.FamilyScreen
+import com.example.ui.screens.FirstAidScreen
 import com.example.ui.screens.FoodScreen
 import com.example.ui.screens.GraphScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LanguageSelectScreen
 import com.example.ui.screens.MedicinesScreen
+import com.example.ui.screens.NearestClinicsScreen
 import com.example.ui.screens.PinLockScreen
 import com.example.ui.screens.PrivacyScreen
 import com.example.ui.screens.RoleSelectScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.SugarLogScreen
+import com.example.ui.screens.SymptomCheckerScreen
 import com.example.ui.screens.TelemedicineScreen
 import com.example.ui.screens.TestsScreen
 import com.example.ui.screens.WalkingScreen
 import com.example.ui.theme.SahayamTheme
+import com.example.utils.AppStrings
+import com.example.utils.HealthSafetyUtils
+import com.example.utils.NetworkUtils
 import com.example.utils.UserRole
 
 class MainActivity : ComponentActivity() {
@@ -64,7 +76,12 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
     val context = LocalContext.current
 
     val dpdpAgreed by viewModel.dpdpAgreed.collectAsStateWithLifecycle()
+    val languageChosen by viewModel.languageChosen.collectAsStateWithLifecycle()
+    var showSplash by remember { mutableStateOf(true) }
+    var editingLanguageOverlay by remember { mutableStateOf(false) }
+    var showRolePickerFromSettings by remember { mutableStateOf(false) }
     val userRole by viewModel.userRole.collectAsStateWithLifecycle()
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
     val language by viewModel.language.collectAsStateWithLifecycle()
     val countryMode by viewModel.countryMode.collectAsStateWithLifecycle()
     val useWeightLbs by viewModel.useWeightLbs.collectAsStateWithLifecycle()
@@ -79,6 +96,11 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
     val walkLogs by viewModel.walkLogs.collectAsStateWithLifecycle()
     val ashaNotes by viewModel.ashaNotes.collectAsStateWithLifecycle()
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
+    val symptomChecks by viewModel.symptomChecks.collectAsStateWithLifecycle()
+    val customClinics by viewModel.customClinics.collectAsStateWithLifecycle()
+    val lastSyncMillis by viewModel.lastSyncMillis.collectAsStateWithLifecycle()
+    val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
+    val snoozedUntilMap by viewModel.snoozedUntilMap.collectAsStateWithLifecycle()
     val medicines by viewModel.medicines.collectAsStateWithLifecycle()
     val lowRefillCount by viewModel.lowRefillCount.collectAsStateWithLifecycle()
     val testReminders by viewModel.testReminders.collectAsStateWithLifecycle()
@@ -87,6 +109,7 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
     val emergencyCard by viewModel.emergencyCard.collectAsStateWithLifecycle()
     val dangerAlert by viewModel.dangerAlert.collectAsStateWithLifecycle()
     val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+    val isOnline = NetworkUtils.isDeviceOnline(context)
 
     LaunchedEffect(feedback) {
         feedback?.let { msg ->
@@ -96,36 +119,68 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
     }
 
     val emergencyNumber = emergencyCard.emergencyNumber.ifBlank { countryMode.emergencyNumber }
+    val todayDateKey = HealthSafetyUtils.todayDateKey()
+    val todayMedsTaken = medicines.count { it.lastTakenDate == todayDateKey }
+    val latestSugarText = sugarLogs.firstOrNull()?.value?.toString() ?: "--"
+    val latestBpText = bpLogs.firstOrNull()?.let { "${it.systolic}/${it.diastolic}" } ?: "--/--"
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
-            // 1. Mandatory DPDP Privacy Consent Gate on first launch
+            // 0. Branded Teal Splash Screen
+            showSplash -> {
+                SplashScreen(onFinished = { showSplash = false })
+            }
+
+            // 1. Language Selection Screen (first launch or triggered from Home header)
+            !languageChosen || editingLanguageOverlay -> {
+                LanguageSelectScreen(
+                    selectedLanguage = language,
+                    onSelectLanguage = viewModel::selectLanguage,
+                    onContinue = {
+                        viewModel.confirmLanguageSelection()
+                        editingLanguageOverlay = false
+                    }
+                )
+            }
+
+            // 2. Mandatory DPDP/HIPAA Privacy Consent Gate
             !dpdpAgreed -> {
                 DpdpConsentScreen(onAgree = viewModel::agreeDpdp)
             }
 
-            // 2. 4-digit PIN Lock Gate (with 30-second lockout after 3 wrong tries)
+            // 3. 4-digit PIN Lock Gate (with 30-second lockout after 3 wrong tries)
             pinStage != PinStage.UNLOCKED -> {
                 PinLockScreen(
                     stage = pinStage,
                     errorMessage = pinError,
                     lockoutSecondsRemaining = lockoutSeconds,
                     language = language,
+                    userName = userName,
+                    onNameChange = viewModel::updateUserName,
                     onPinComplete = viewModel::submitPin,
                     onClearError = viewModel::clearPinError
                 )
             }
 
-            // 3. Role Selection Gate (Patient vs ASHA Worker)
-            userRole == null -> {
+            // 4. Role Selection Gate ONLY when requested from Settings (elders go straight to Home as Patient)
+            showRolePickerFromSettings -> {
                 RoleSelectScreen(
                     language = language,
-                    onSelectRole = viewModel::selectRole
+                    onSelectRole = { role ->
+                        showRolePickerFromSettings = false
+                        viewModel.selectRole(role)
+                    }
                 )
             }
 
-            // 4. Unlocked App Screens
+            // 5. Unlocked App Screens
             else -> {
+                val activeRole = userRole ?: UserRole.PATIENT
+                LaunchedEffect(userRole) {
+                    if (userRole == null) {
+                        viewModel.selectRole(UserRole.PATIENT)
+                    }
+                }
                 Crossfade(
                     targetState = currentScreen,
                     animationSpec = tween(durationMillis = 200),
@@ -136,8 +191,18 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             emergencyNumber = emergencyNumber,
                             dueTests = dueTests,
                             lowRefillCount = lowRefillCount,
+                            userName = userName,
                             language = language,
+                            isOnline = isOnline,
+                            pendingSyncCount = pendingSyncCount,
+                            lastSyncMillis = lastSyncMillis,
+                            latestSugarText = latestSugarText,
+                            latestBpText = latestBpText,
+                            medsTakenToday = todayMedsTaken,
+                            medsTotalCount = medicines.size,
+                            onSyncNow = { viewModel.syncNow(NetworkUtils.isDeviceOnline(context)) },
                             onSelectLanguage = viewModel::selectLanguage,
+                            onOpenLanguageSelect = { editingLanguageOverlay = true },
                             onNavigate = viewModel::navigateTo,
                             onLock = viewModel::lockApp
                         )
@@ -163,7 +228,9 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             onToggleTaken = viewModel::toggleMedicineTaken,
                             onUpdateTabletsLeft = viewModel::updateMedicineTabletsLeft,
                             onDeleteMedicine = viewModel::deleteMedicine,
-                            onBack = viewModel::navigateBackHome
+                            onBack = viewModel::navigateBackHome,
+                            snoozedUntilMap = snoozedUntilMap,
+                            onSnoozeMedicine = viewModel::snoozeMedicine
                         )
                         AppScreen.Graph -> GraphScreen(
                             sugarLogs = sugarLogs,
@@ -199,15 +266,31 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             onSaveReminder = viewModel::saveTestReminder,
                             onBack = viewModel::navigateBackHome
                         )
-                        AppScreen.AshaDashboard -> AshaDashboardScreen(
-                            notes = ashaNotes,
-                            language = language,
-                            useWeightLbs = useWeightLbs,
-                            onSaveNote = viewModel::saveAshaNote,
-                            onSwitchToPatient = {
-                                viewModel.selectRole(UserRole.PATIENT)
-                            }
-                        )
+                        AppScreen.AshaDashboard -> {
+                            val todayKey = HealthSafetyUtils.todayDateKey()
+                            val takenToday = medicines.count { it.lastTakenDate == todayKey }
+                            val latestSugar = sugarLogs.firstOrNull()?.let { "${it.value} mg/dL" } ?: "—"
+                            val latestBp = bpLogs.firstOrNull()?.let { "${it.systolic}/${it.diastolic}" } ?: "—"
+                            val latestWeight = weightLogs.firstOrNull()?.let {
+                                AppStrings.formatWeight(it.weightKg, useWeightLbs)
+                            } ?: "—"
+                            val latestSymptom = symptomChecks.firstOrNull()?.resultLevel ?: "—"
+                            AshaDashboardScreen(
+                                notes = ashaNotes,
+                                language = language,
+                                useWeightLbs = useWeightLbs,
+                                deviceFamilyCode = familyCode,
+                                deviceSugarLatest = latestSugar,
+                                deviceBpLatest = latestBp,
+                                deviceWeightLatest = latestWeight,
+                                deviceMedicinesTakenSummary = "$takenToday/${medicines.size}",
+                                deviceLastSymptomResult = latestSymptom,
+                                onSaveNote = viewModel::saveAshaNote,
+                                onSwitchToPatient = {
+                                    viewModel.selectRole(UserRole.PATIENT)
+                                }
+                            )
+                        }
                         AppScreen.Walking -> WalkingScreen(
                             walkLogs = walkLogs,
                             language = language,
@@ -234,7 +317,7 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             onSelectCountryMode = viewModel::selectCountryMode,
                             onSelectWeightLbs = viewModel::selectWeightUnitLbs,
                             onChangePin = viewModel::startChangePin,
-                            onSwitchRole = viewModel::clearRoleForSwitch,
+                            onSwitchRole = { showRolePickerFromSettings = true },
                             onOpenPrivacy = { viewModel.navigateTo(AppScreen.Privacy) },
                             onBuildBackupJson = viewModel::buildBackupJson,
                             onRestoreBackupJson = viewModel::restoreBackupJson,
@@ -249,18 +332,59 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             onNotify = viewModel::notify,
                             onBack = { viewModel.navigateTo(AppScreen.Settings) }
                         )
+                        AppScreen.SymptomChecker -> SymptomCheckerScreen(
+                            language = language,
+                            history = symptomChecks,
+                            onSaveCheck = viewModel::saveSymptomCheck,
+                            onFindHospital = { viewModel.navigateTo(AppScreen.NearestClinics) },
+                            onBack = viewModel::navigateBackHome
+                        )
+                        AppScreen.FirstAid -> FirstAidScreen(
+                            emergencyNumber = emergencyNumber,
+                            language = language,
+                            onBack = viewModel::navigateBackHome
+                        )
+                        AppScreen.NearestClinics -> NearestClinicsScreen(
+                            customClinics = customClinics,
+                            language = language,
+                            onAddCustomClinic = viewModel::addCustomClinic,
+                            onDeleteCustomClinic = viewModel::deleteCustomClinic,
+                            onBack = viewModel::navigateBackHome
+                        )
                     }
                 }
 
-                // Floating 1-touch Red Emergency Button (108 / 911) on every unlocked screen
-                FloatingEmergencyButton(
-                    emergencyNumber = emergencyNumber,
-                    language = language,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 14.dp, bottom = if (currentScreen == AppScreen.Home) 158.dp else 72.dp)
-                )
+                val showBottomNav = activeRole == UserRole.PATIENT &&
+                    currentScreen in listOf(
+                        AppScreen.Home,
+                        AppScreen.Graph,
+                        AppScreen.Medicines,
+                        AppScreen.Settings,
+                        AppScreen.Privacy
+                    )
+
+                // Show Floating 108/911 pill ONLY on secondary screens (Home already has the big clear red Emergency button!)
+                if (currentScreen != AppScreen.Home) {
+                    FloatingEmergencyButton(
+                        emergencyNumber = emergencyNumber,
+                        language = language,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .padding(end = 14.dp, bottom = if (showBottomNav) 86.dp else 72.dp)
+                    )
+                }
+
+                // Floating White Bottom Nav (Home, Graph, Medicines, Profile) on core tabs
+                if (showBottomNav) {
+                    SahayamBottomNav(
+                        currentScreen = currentScreen,
+                        onNavigate = viewModel::navigateTo,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                    )
+                }
             }
         }
 
@@ -270,6 +394,7 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                 familyPhone = emergencyCard.familyPhone,
                 emergencyNumber = emergencyNumber,
                 language = language,
+                onFindHospital = { viewModel.navigateTo(AppScreen.NearestClinics) },
                 onDismiss = viewModel::dismissDangerAlert
             )
         }

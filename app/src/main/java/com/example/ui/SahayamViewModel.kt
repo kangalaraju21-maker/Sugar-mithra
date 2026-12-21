@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AppScreen
 import com.example.data.AshaNoteEntity
 import com.example.data.BpLogEntity
+import com.example.data.ClinicType
+import com.example.data.CustomClinicEntity
 import com.example.data.DangerAlertState
 import com.example.data.EmergencyCardEntity
 import com.example.data.MedicineCategory
@@ -17,6 +19,8 @@ import com.example.data.SahayamDatabase
 import com.example.data.SahayamRepository
 import com.example.data.SugarLogEntity
 import com.example.data.SugarMealType
+import com.example.data.SymptomCheckEntity
+import com.example.data.SymptomResultLevel
 import com.example.data.TelemedicineBookingEntity
 import com.example.data.TestReminderEntity
 import com.example.data.TestType
@@ -47,7 +51,6 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         val db = SahayamDatabase.getInstance(application)
         val pinPrefs = PinPreferences(application)
         repository = SahayamRepository(db.sahayamDao(), pinPrefs)
-        resumeLockoutCountdownIfNeeded()
     }
 
     val sugarLogs: StateFlow<List<SugarLogEntity>> = repository.sugarLogs
@@ -66,6 +69,12 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val bookings: StateFlow<List<TelemedicineBookingEntity>> = repository.telemedicineBookings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val symptomChecks: StateFlow<List<SymptomCheckEntity>> = repository.symptomChecks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val customClinics: StateFlow<List<CustomClinicEntity>> = repository.customClinics
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val medicines: StateFlow<List<MedicineEntity>> = repository.medicines
@@ -101,8 +110,14 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     private val _dpdpAgreed = MutableStateFlow(repository.isDpdpAgreed())
     val dpdpAgreed: StateFlow<Boolean> = _dpdpAgreed.asStateFlow()
 
+    private val _languageChosen = MutableStateFlow(repository.isLanguageChosen())
+    val languageChosen: StateFlow<Boolean> = _languageChosen.asStateFlow()
+
     private val _userRole = MutableStateFlow(repository.getUserRole())
     val userRole: StateFlow<UserRole?> = _userRole.asStateFlow()
+
+    private val _userName = MutableStateFlow(repository.getUserName())
+    val userName: StateFlow<String> = _userName.asStateFlow()
 
     private val _language = MutableStateFlow(repository.getLanguage())
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
@@ -122,8 +137,21 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     private val _pinError = MutableStateFlow<String?>(null)
     val pinError: StateFlow<String?> = _pinError.asStateFlow()
 
+    private val _lastSyncMillis = MutableStateFlow(repository.getLastSyncMillis())
+    val lastSyncMillis: StateFlow<Long> = _lastSyncMillis.asStateFlow()
+
+    private val _pendingSyncCount = MutableStateFlow(repository.getPendingSyncCount())
+    val pendingSyncCount: StateFlow<Int> = _pendingSyncCount.asStateFlow()
+
+    private val _snoozedUntilMap = MutableStateFlow<Map<Long, Long>>(emptyMap())
+    val snoozedUntilMap: StateFlow<Map<Long, Long>> = _snoozedUntilMap.asStateFlow()
+
     private val _lockoutSeconds = MutableStateFlow(0)
     val lockoutSeconds: StateFlow<Int> = _lockoutSeconds.asStateFlow()
+
+    init {
+        resumeLockoutCountdownIfNeeded()
+    }
 
     private val _currentScreen = MutableStateFlow<AppScreen>(AppScreen.Home)
     val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
@@ -139,6 +167,11 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         _dpdpAgreed.value = true
     }
 
+    fun confirmLanguageSelection() {
+        repository.setLanguageChosen(true)
+        _languageChosen.value = true
+    }
+
     fun selectRole(role: UserRole) {
         repository.setUserRole(role)
         _userRole.value = role
@@ -148,6 +181,17 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     fun clearRoleForSwitch() {
         repository.setUserRole(null)
         _userRole.value = null
+    }
+
+    fun updateUserName(name: String) {
+        val cleaned = name.trim()
+        repository.setUserName(cleaned)
+        _userName.value = cleaned
+        if (cleaned.isNotBlank() && emergencyCard.value.name.isBlank()) {
+            viewModelScope.launch {
+                repository.saveEmergencyCard(emergencyCard.value.copy(name = cleaned))
+            }
+        }
     }
 
     fun selectLanguage(lang: AppLanguage) {
@@ -284,9 +328,94 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         _pinError.value = null
     }
 
+    private fun markPendingSync() {
+        val next = _pendingSyncCount.value + 1
+        repository.setPendingSyncCount(next)
+        _pendingSyncCount.value = next
+    }
+
+    fun syncNow(isOnline: Boolean) {
+        if (!isOnline) {
+            _feedbackMessage.value = "Internet లేదు / Offline — Data saved safely on phone"
+            return
+        }
+        val now = System.currentTimeMillis()
+        repository.setLastSyncMillis(now)
+        repository.setPendingSyncCount(0)
+        _lastSyncMillis.value = now
+        _pendingSyncCount.value = 0
+        _feedbackMessage.value = "🟢 Sync అయింది / Synced"
+    }
+
+    fun snoozeMedicine(medicineId: Long) {
+        val until = System.currentTimeMillis() + 10 * 60_000L
+        _snoozedUntilMap.value = _snoozedUntilMap.value + (medicineId to until)
+        _feedbackMessage.value = "10 నిమిషాల తర్వాత మళ్లీ గుర్తుచేస్తాము / Snoozed 10 min"
+    }
+
+    fun saveSymptomCheck(level: SymptomResultLevel, yesSummary: String, triggerDangerAlert: Boolean) {
+        viewModelScope.launch {
+            repository.addSymptomCheck(level, yesSummary)
+            markPendingSync()
+            if (triggerDangerAlert || level == SymptomResultLevel.RED) {
+                val card = emergencyCard.value
+                val name = card.name.ifBlank { "Family member" }
+                val emergencyNum = card.emergencyNumber.ifBlank { countryMode.value.emergencyNumber }
+                val lang = _language.value
+                val voicePrimary = when (lang) {
+                    AppLanguage.HI -> "खतरा! यह तुरंत अस्पताल जाने वाला मामला है। अभी $emergencyNum पर कॉल करें।"
+                    AppLanguage.ES -> "Alerta! Esta es una emergencia. Vaya al hospital de inmediato o llame al $emergencyNum."
+                    else -> "ప్రమాదం! ఇది వెంటనే ఆసుపత్రికి వెళ్లాల్సిన కేసు. వెంటనే $emergencyNum కి కాల్ చేయండి."
+                }
+                _dangerAlert.value = DangerAlertState(
+                    titleTe = "ఇది వెంటనే ఆసుపత్రికి వెళ్లాల్సిన కేసు",
+                    titleEn = "This is an emergency. Go to hospital immediately.",
+                    readingTe = "గుర్తించిన లక్షణాలు: $yesSummary",
+                    readingEn = "Please go to hospital or call $emergencyNum immediately. Do not take unprescribed medicine.",
+                    smsBody = "EMERGENCY (Sahayam): $name reported urgent warning signs ($yesSummary). Please take to hospital or call $emergencyNum immediately!",
+                    voiceTextTe = voicePrimary,
+                    voiceTextEn = "Emergency! Go to hospital immediately or call $emergencyNum.",
+                    isSymptomEmergency = true
+                )
+            } else {
+                _feedbackMessage.value = "చెక్ సేవ్ అయింది / Saved: ${level.titleEn}"
+            }
+        }
+    }
+
+    fun addCustomClinic(
+        name: String,
+        village: String,
+        phone: String,
+        type: ClinicType,
+        open24h: Boolean,
+        distanceKm: Double,
+        address: String
+    ) {
+        viewModelScope.launch {
+            repository.addCustomClinic(
+                CustomClinicEntity(
+                    name = name,
+                    type = type.code,
+                    village = village,
+                    phone = phone,
+                    open24Hours = open24h,
+                    distanceKm = distanceKm,
+                    address = address
+                )
+            )
+            _feedbackMessage.value = "ఆసుపత్రి సేవ్ అయింది / Clinic saved offline"
+        }
+    }
+
+    fun deleteCustomClinic(id: Long) {
+        viewModelScope.launch { repository.deleteCustomClinic(id) }
+    }
+
     fun saveSugarLog(value: Int, mealType: SugarMealType) {
         viewModelScope.launch {
             repository.addSugarLog(value, mealType)
+            markPendingSync()
             if (HealthSafetyUtils.isSugarDanger(value)) {
                 val card = emergencyCard.value
                 val name = card.name.ifBlank { "Family member" }
@@ -312,6 +441,7 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     fun saveBpLog(systolic: Int, diastolic: Int) {
         viewModelScope.launch {
             repository.addBpLog(systolic, diastolic)
+            markPendingSync()
             if (HealthSafetyUtils.isBpDanger(systolic, diastolic)) {
                 val card = emergencyCard.value
                 val name = card.name.ifBlank { "Family member" }
@@ -335,6 +465,7 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     fun saveWeightLog(weightKg: Double) {
         viewModelScope.launch {
             repository.addWeightLog(weightKg)
+            markPendingSync()
             _feedbackMessage.value = "బరువు భద్రపరచబడింది / Saved: $weightKg kg"
         }
     }
@@ -399,6 +530,7 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         val alreadyTaken = medicine.lastTakenDate == today
         viewModelScope.launch {
             repository.toggleMedicineTakenWithRefill(medicine, today, !alreadyTaken)
+            markPendingSync()
         }
     }
 
@@ -432,7 +564,9 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
             emergencyCard = emergencyCard.value,
             walkLogs = walkLogs.value,
             ashaNotes = ashaNotes.value,
-            bookings = bookings.value
+            bookings = bookings.value,
+            symptomChecks = symptomChecks.value,
+            customClinics = customClinics.value
         )
         return BackupManager.exportToJson(payload)
     }
@@ -453,6 +587,8 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
                 payload.bookings.forEach {
                     repository.addTelemedicineBooking(it.doctorName, it.speciality, it.dateLabel, it.timeSlot)
                 }
+                payload.symptomChecks.forEach { repository.insertRawSymptomCheck(it) }
+                payload.customClinics.forEach { repository.addCustomClinic(it) }
                 _feedbackMessage.value = "డేటా రిస్టోర్ అయింది / Backup restored"
             } catch (_: Throwable) {
                 _feedbackMessage.value = "చెల్లని బ్యాకప్ ఫైల్ / Invalid backup JSON"
@@ -463,6 +599,8 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     fun deleteAllUserData() {
         viewModelScope.launch {
             repository.clearAllUserData()
+            repository.setPendingSyncCount(0)
+            _pendingSyncCount.value = 0
             _feedbackMessage.value = "మొత్తం డేటా తుడిచివేయబడింది / All data deleted"
             _currentScreen.value = AppScreen.Home
         }

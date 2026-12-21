@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -32,21 +32,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.SahayamBrandLogo
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.JakartaFont
-import com.example.ui.theme.MedGreen
-import com.example.ui.theme.MedGreenDark
 import com.example.ui.theme.NotoTeluguFont
+import com.example.ui.theme.PrimaryTeal
 import com.example.ui.theme.SoftCreamSurface
 import com.example.ui.theme.SurfaceWhite
+import com.example.ui.theme.TealGradientDark
+import com.example.ui.theme.TealTint
 import com.example.ui.theme.WarmPaperBg
 
 @Composable
@@ -57,146 +62,167 @@ fun DpdpConsentScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(WarmPaperBg)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .testTag("dpdp_consent_screen")
+            .testTag("dpdp_consent_screen"),
+        contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
+                .widthIn(max = 460.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MedGreen.copy(alpha = 0.14f),
-                border = BorderStroke(2.dp, MedGreen),
-                modifier = Modifier.size(88.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Security,
-                        contentDescription = "Privacy Security",
-                        tint = MedGreenDark,
-                        modifier = Modifier.size(48.dp)
-                    )
-                }
-            }
-
-            Text(
-                text = "సహాయం / Sahayam",
-                fontFamily = NotoTeluguFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 30.sp,
-                color = InkPrimary,
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = "గోప్యత అనుమతి / DPDP Privacy Consent",
-                fontFamily = NotoTeluguFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
-                lineHeight = 29.sp,
-                color = MedGreenDark,
-                textAlign = TextAlign.Center
-            )
-
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = SurfaceWhite,
-                border = BorderStroke(2.dp, BorderStone),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    ConsentBullet(
-                        icon = Icons.Rounded.Lock,
-                        te = "మీ షుగర్, బీపీ, మందుల వివరాలు అన్నీ మీ ఫోన్ లోనే భద్రంగా ఉంటాయి.",
-                        en = "All your Sugar, BP, and Medicine records stay strictly on your phone."
-                    )
-                    ConsentBullet(
-                        icon = Icons.Rounded.PrivacyTip,
-                        te = "మీ డేటా మీ అనుమతి లేకుండా ఎవరికీ పంపము. ఇంటర్నెట్ అవసరం లేదు.",
-                        en = "We do not share your data without your permission. Works 100% offline."
-                    )
-                    ConsentBullet(
-                        icon = Icons.Rounded.CheckCircle,
-                        te = "ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు. అత్యవసరంలో వెంటనే ఆసుపత్రికి వెళ్లండి.",
-                        en = "Not a substitute for doctor advice. Go to hospital immediately in emergencies."
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = SoftCreamSurface,
-                border = BorderStroke(1.5.dp, BorderStone),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "సెట్టింగ్స్‌లో ఎప్పుడైనా మీ డేటాను డౌన్‌లోడ్ చేసుకోవచ్చు లేదా పూర్తిగా తుడిచేయవచ్చు.",
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp,
-                        lineHeight = 24.sp,
-                        color = InkPrimary,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "You can download or permanently delete all your data anytime in Settings (DPDP / HIPAA).",
-                        fontFamily = JakartaFont,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        color = InkSecondary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Button(
-                onClick = onAgree,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 84.dp)
-                    .testTag("dpdp_agree_button"),
-                shape = RoundedCornerShape(22.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MedGreen,
-                    contentColor = Color.White
-                )
+                    .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+                    .background(Brush.verticalGradient(listOf(PrimaryTeal, TealGradientDark)))
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 22.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "I Agree",
-                    modifier = Modifier.size(32.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(horizontalAlignment = Alignment.Start) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    SahayamBrandLogo(size = 58.dp, inverted = true)
+                    Column {
+                        Text(
+                            text = "గోప్యత అనుమతి",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "DPDP / HIPAA Privacy Consent",
+                            fontFamily = JakartaFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 15.sp,
+                            color = Color.White.copy(alpha = 0.9f)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, BorderStone),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        ConsentBullet(
+                            icon = Icons.Rounded.Lock,
+                            te = "మీ షుగర్, బీపీ, మందుల వివరాలు అన్నీ మీ ఫోన్ లోనే భద్రంగా ఉంటాయి.",
+                            en = "All your Sugar, BP, and Medicine records stay strictly on your phone."
+                        )
+                        ConsentBullet(
+                            icon = Icons.Rounded.PrivacyTip,
+                            te = "మీ డేటా మీ అనుమతి లేకుండా ఎవరికీ పంపము. ఇంటర్నెట్ అవసరం లేదు.",
+                            en = "We do not share your data without permission. Works 100% offline."
+                        )
+                        ConsentBullet(
+                            icon = Icons.Rounded.CheckCircle,
+                            te = "ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు. అత్యవసరంలో వెంటనే ఆసుపత్రికి వెళ్లండి.",
+                            en = "Not a substitute for doctor advice. Go to hospital immediately in emergencies."
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = TealTint,
+                    border = BorderStroke(1.5.dp, PrimaryTeal.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "సెట్టింగ్స్‌లో ఎప్పుడైనా మీ డేటాను డౌన్‌లోడ్ చేసుకోవచ్చు లేదా పూర్తిగా తుడిచేయవచ్చు.",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                            lineHeight = 23.sp,
+                            color = TealGradientDark,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Download or permanently delete your data anytime in Settings.",
+                            fontFamily = JakartaFont,
+                            fontSize = 13.sp,
+                            color = InkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = SoftCreamSurface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(
-                        text = "నేను అంగీకరిస్తున్నాను",
+                        text = "⚠️ ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు / Not a substitute for doctor advice",
                         fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        color = Color.White
+                        fontSize = 13.sp,
+                        color = InkSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(12.dp)
                     )
-                    Text(
-                        text = "I Agree & Open Sahayam",
-                        fontFamily = JakartaFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = Color.White.copy(alpha = 0.92f)
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+            ) {
+                Button(
+                    onClick = onAgree,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 74.dp)
+                        .testTag("dpdp_agree_button"),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryTeal,
+                        contentColor = Color.White
                     )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "I Agree",
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(
+                            text = "నేను అంగీకరిస్తున్నాను",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "I Agree & Continue",
+                            fontFamily = JakartaFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            color = Color.White.copy(alpha = 0.9f)
+                        )
+                    }
                 }
             }
         }
@@ -205,35 +231,41 @@ fun DpdpConsentScreen(
 
 @Composable
 private fun ConsentBullet(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     te: String,
     en: String
 ) {
     Row(verticalAlignment = Alignment.Top) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MedGreenDark,
-            modifier = Modifier
-                .padding(top = 3.dp)
-                .size(26.dp)
-        )
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = TealTint,
+            modifier = Modifier.size(40.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = PrimaryTeal,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column {
             Text(
                 text = te,
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 19.sp,
-                lineHeight = 25.sp,
+                fontSize = 18.sp,
+                lineHeight = 24.sp,
                 color = InkPrimary
             )
             Text(
                 text = en,
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
                 color = InkSecondary
             )
         }

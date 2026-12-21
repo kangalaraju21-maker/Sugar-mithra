@@ -142,10 +142,10 @@ fun SugarLogScreen(
                     }
                 }
 
-                // Fasting / After Food big toggles
+                // Fasting / After Food / Night big toggles
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SugarMealType.entries.forEach { option ->
                         val selected = mealType == option
@@ -153,22 +153,23 @@ fun SugarLogScreen(
                             onClick = { mealType = option },
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 68.dp)
+                                .heightIn(min = 66.dp)
                                 .testTag("sugar_meal_${option.code.lowercase()}"),
                             shape = RoundedCornerShape(16.dp),
                             color = if (selected) SugarRed else SurfaceWhite,
-                            border = BorderStroke(2.5.dp, if (selected) SugarRedDark else BorderStone)
+                            border = BorderStroke(2.dp, if (selected) SugarRedDark else BorderStone)
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(8.dp)
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = option.labelTe,
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 20.sp,
+                                    fontSize = 14.5.sp,
+                                    lineHeight = 18.sp,
                                     color = if (selected) Color.White else InkPrimary,
                                     textAlign = TextAlign.Center
                                 )
@@ -176,8 +177,9 @@ fun SugarLogScreen(
                                     text = option.labelEn,
                                     fontFamily = JakartaFont,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    color = if (selected) Color.White.copy(alpha = 0.92f) else InkSecondary
+                                    fontSize = 12.sp,
+                                    color = if (selected) Color.White.copy(alpha = 0.92f) else InkSecondary,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }

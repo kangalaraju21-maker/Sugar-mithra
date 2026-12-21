@@ -103,7 +103,9 @@ fun MedicinesScreen(
     onToggleTaken: (MedicineEntity) -> Unit,
     onUpdateTabletsLeft: (MedicineEntity, Int) -> Unit = { _, _ -> },
     onDeleteMedicine: (MedicineEntity) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    snoozedUntilMap: Map<Long, Long> = emptyMap(),
+    onSnoozeMedicine: (Long) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -112,10 +114,25 @@ fun MedicinesScreen(
     var scannedPhotoPath by remember { mutableStateOf<String?>(null) }
     var deleteCandidate by remember { mutableStateOf<MedicineEntity?>(null) }
     var refillCandidate by remember { mutableStateOf<MedicineEntity?>(null) }
+    var activeReminderMed by remember { mutableStateOf<MedicineEntity?>(null) }
+    var autoPromptedThisVisit by remember { mutableStateOf(false) }
+    var showAddForm by remember(medicines.isEmpty()) { mutableStateOf(medicines.isEmpty()) }
+    val speakTe = com.example.ui.components.rememberLocalizedSpeaker(com.example.utils.AppLanguage.TE)
 
     val todayKey = HealthSafetyUtils.todayDateKey()
     val takenCount = medicines.count { it.lastTakenDate == todayKey }
     val catColors = categoryColors(selectedCategory)
+    val nowMs = System.currentTimeMillis()
+    val nextDueMed = medicines.firstOrNull { med ->
+        med.lastTakenDate != todayKey && (snoozedUntilMap[med.id] ?: 0L) <= nowMs
+    }
+
+    androidx.compose.runtime.LaunchedEffect(medicines.size, nextDueMed?.id) {
+        if (!autoPromptedThisVisit && nextDueMed != null) {
+            autoPromptedThisVisit = true
+            activeReminderMed = nextDueMed
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -146,45 +163,33 @@ fun MedicinesScreen(
                 // Prominent Red Safety Text
                 MedicineSafetyBanner()
 
-                // 3 Tabs on top: Sugar Tablets, BP Tablets, Insulin
-                MedicineCategoryTabs(
-                    selected = selectedCategory,
-                    onSelect = { selectedCategory = it }
-                )
-
-                // Offline OCR Strip Scan button (never auto-saves; pre-selects for confirmation)
-                MedicineStripScanCard(
-                    onMedicineMatched = { matchedCategory, matchedOption, savedPath ->
-                        selectedCategory = matchedCategory
-                        scannedOption = matchedOption
-                        scannedPhotoPath = savedPath
-                    }
-                )
-
-                // Dropdown Selector Card (select, not type!)
-                MedicineSelectorForm(
-                    category = selectedCategory,
-                    colors = catColors,
-                    preselectedOption = scannedOption,
-                    preselectedPhotoPath = scannedPhotoPath,
-                    onPreselectionConsumed = {
-                        scannedOption = null
-                        scannedPhotoPath = null
-                    },
-                    onSave = { name, timeLabel, photoPath, dose, whenToTake, brandHint ->
-                        onAddMedicine(
-                            name,
-                            timeLabel,
-                            photoPath,
-                            selectedCategory,
-                            dose,
-                            whenToTake,
-                            brandHint
+                // Quick Medicine Reminder Voice Check button
+                if (nextDueMed != null) {
+                    Button(
+                        onClick = {
+                            activeReminderMed = nextDueMed
+                            speakTe("మందు వేసుకునే సమయం అయింది. ${nextDueMed.name}", "Time to take your medicine", 1)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 60.dp)
+                            .testTag("medicine_reminder_check_button"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = com.example.ui.theme.CautionAmber,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(
+                            text = "🔔 రిమైండర్ చెక్ / Medicine Reminder Voice",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp
                         )
                     }
-                )
+                }
 
-                // Today's Saved Medicines Header
+                // Today's Saved Medicines FIRST (calm & fast for elderly users)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -199,7 +204,7 @@ fun MedicinesScreen(
                             color = InkPrimary
                         )
                         Text(
-                            text = "Saved Medicines (Red=Sugar, Blue=BP, Purple=Insulin)",
+                            text = "Today's Medicines • Tap Taken after taking",
                             fontFamily = JakartaFont,
                             fontSize = 12.5.sp,
                             color = InkSecondary
@@ -249,7 +254,7 @@ fun MedicinesScreen(
                                 color = InkPrimary
                             )
                             Text(
-                                text = "Select a tab above and pick a doctor-prescribed medicine from the dropdown list.",
+                                text = "Tap Add Medicine below to pick from the doctor-prescribed list or scan strip.",
                                 fontFamily = JakartaFont,
                                 fontSize = 14.sp,
                                 color = InkSecondary,
@@ -270,7 +275,70 @@ fun MedicinesScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(76.dp))
+                // Expandable Add Medicine section (keeps main screen super clean for elders!)
+                Button(
+                    onClick = { showAddForm = !showAddForm },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 68.dp)
+                        .testTag("medicine_toggle_add_button"),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (showAddForm) SoftCreamSurface else com.example.ui.theme.PrimaryTeal,
+                        contentColor = if (showAddForm) InkPrimary else Color.White
+                    ),
+                    border = if (showAddForm) BorderStroke(2.dp, com.example.ui.theme.PrimaryTeal) else null
+                ) {
+                    Text(
+                        text = if (showAddForm) "✕ ఫారమ్ మూసివేయి / Hide Add Form" else "➕ కొత్త మందు జోడించండి / Add Medicine",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp
+                    )
+                }
+
+                if (showAddForm) {
+                    // 3 Tabs on top: Sugar Tablets, BP Tablets, Insulin
+                    MedicineCategoryTabs(
+                        selected = selectedCategory,
+                        onSelect = { selectedCategory = it }
+                    )
+
+                    // Offline OCR Strip Scan button (never auto-saves; pre-selects for confirmation)
+                    MedicineStripScanCard(
+                        onMedicineMatched = { matchedCategory, matchedOption, savedPath ->
+                            selectedCategory = matchedCategory
+                            scannedOption = matchedOption
+                            scannedPhotoPath = savedPath
+                        }
+                    )
+
+                    // Dropdown Selector Card (select, not type!)
+                    MedicineSelectorForm(
+                        category = selectedCategory,
+                        colors = catColors,
+                        preselectedOption = scannedOption,
+                        preselectedPhotoPath = scannedPhotoPath,
+                        onPreselectionConsumed = {
+                            scannedOption = null
+                            scannedPhotoPath = null
+                        },
+                        onSave = { name, timeLabel, photoPath, dose, whenToTake, brandHint ->
+                            onAddMedicine(
+                                name,
+                                timeLabel,
+                                photoPath,
+                                selectedCategory,
+                                dose,
+                                whenToTake,
+                                brandHint
+                            )
+                            showAddForm = false
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(96.dp))
                 DisclaimerFooter()
             }
         }
@@ -280,6 +348,72 @@ fun MedicinesScreen(
         com.example.ui.components.PharmacyRefillDialog(
             medicine = med,
             onDismiss = { refillCandidate = null }
+        )
+    }
+
+    activeReminderMed?.let { med ->
+        androidx.compose.runtime.LaunchedEffect(med.id) {
+            speakTe("మందు వేసుకునే సమయం అయింది", "Time to take your medicine", 1)
+        }
+        AlertDialog(
+            onDismissRequest = { activeReminderMed = null },
+            title = {
+                Text(
+                    text = "🔔 మందు వేసుకునే సమయం అయింది",
+                    fontFamily = NotoTeluguFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 21.sp,
+                    color = MedGreenDark
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = med.name,
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp,
+                        color = InkPrimary
+                    )
+                    if (med.dose.isNotBlank() || med.timeLabel.isNotBlank()) {
+                        Text(
+                            text = "${med.dose} • ⏰ ${med.timeLabel}",
+                            fontFamily = JakartaFont,
+                            fontSize = 15.sp,
+                            color = InkSecondary
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { speakTe("మందు వేసుకునే సమయం అయింది", "Time to take your medicine", 1) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text("🔊 మళ్లీ వినండి / Speak", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onToggleTaken(med)
+                        activeReminderMed = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MedGreen),
+                    modifier = Modifier.heightIn(min = 52.dp).testTag("reminder_taken_button")
+                ) {
+                    Text("వేసుకున్నాను / Taken", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = {
+                        onSnoozeMedicine(med.id)
+                        activeReminderMed = null
+                    },
+                    modifier = Modifier.heightIn(min = 52.dp).testTag("reminder_snooze_button")
+                ) {
+                    Text("10 నిమిషాలు ఆగండి / Snooze", fontFamily = NotoTeluguFont, fontSize = 14.sp)
+                }
+            }
         )
     }
 
@@ -570,8 +704,8 @@ private fun MedicineSelectorForm(
                     }
                 }
 
-                // 3. TIME PICKER BIG
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // 3. TIME PICKER BIG + Quick Morning/Afternoon/Night slots
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "సమయం / Time",
                         fontFamily = NotoTeluguFont,
@@ -579,6 +713,38 @@ private fun MedicineSelectorForm(
                         fontSize = 18.sp,
                         color = InkPrimary
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "ఉదయం" to "ఉదయం 8:00 AM",
+                            "మధ్యాహ్నం" to "మధ్యాహ్నం 1:00 PM",
+                            "రాత్రి" to "రాత్రి 8:00 PM"
+                        ).forEach { (slotLabel, slotVal) ->
+                            val isSel = timeLabel.startsWith(slotLabel)
+                            Surface(
+                                onClick = { timeLabel = slotVal },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("medicine_slot_$slotLabel"),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSel) colors.primary else SoftCreamSurface,
+                                border = BorderStroke(1.5.dp, if (isSel) colors.dark else BorderStone)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = slotLabel,
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = if (isSel) Color.White else InkPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Surface(
                         onClick = {
                             TimePickerDialog(

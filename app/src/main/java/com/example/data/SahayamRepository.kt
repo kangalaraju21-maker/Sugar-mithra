@@ -20,6 +20,8 @@ class SahayamRepository(
     val walkLogs: Flow<List<WalkLogEntity>> = dao.observeWalkLogs()
     val ashaNotes: Flow<List<AshaNoteEntity>> = dao.observeAshaNotes()
     val telemedicineBookings: Flow<List<TelemedicineBookingEntity>> = dao.observeTelemedicineBookings()
+    val symptomChecks: Flow<List<SymptomCheckEntity>> = dao.observeSymptomChecks()
+    val customClinics: Flow<List<CustomClinicEntity>> = dao.observeCustomClinics()
 
     suspend fun addSugarLog(value: Int, mealType: SugarMealType) {
         dao.insertSugarLog(
@@ -153,6 +155,22 @@ class SahayamRepository(
 
     suspend fun deleteTelemedicineBooking(id: Long) = dao.deleteTelemedicineBooking(id)
 
+    suspend fun addSymptomCheck(resultLevel: SymptomResultLevel, yesSummary: String) {
+        dao.insertSymptomCheck(
+            SymptomCheckEntity(
+                resultLevel = resultLevel.code,
+                yesSummary = yesSummary,
+                timestamp = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun insertRawSymptomCheck(check: SymptomCheckEntity) = dao.insertSymptomCheck(check)
+    suspend fun deleteSymptomCheck(id: Long) = dao.deleteSymptomCheck(id)
+
+    suspend fun addCustomClinic(clinic: CustomClinicEntity) = dao.insertCustomClinic(clinic)
+    suspend fun deleteCustomClinic(id: Long) = dao.deleteCustomClinic(id)
+
     suspend fun clearAllUserData() {
         dao.clearSugarLogs()
         dao.clearBpLogs()
@@ -163,6 +181,8 @@ class SahayamRepository(
         dao.clearWalkLogs()
         dao.clearAshaNotes()
         dao.clearTelemedicineBookings()
+        dao.clearSymptomChecks()
+        dao.clearCustomClinics()
     }
 
     fun hasPin(): Boolean = pinPreferences.hasPin()
@@ -180,8 +200,14 @@ class SahayamRepository(
     fun isDpdpAgreed(): Boolean = pinPreferences.isDpdpAgreed()
     fun setDpdpAgreed(agreed: Boolean) = pinPreferences.setDpdpAgreed(agreed)
 
+    fun isLanguageChosen(): Boolean = pinPreferences.isLanguageChosen()
+    fun setLanguageChosen(chosen: Boolean) = pinPreferences.setLanguageChosen(chosen)
+
     fun getUserRole(): UserRole? = pinPreferences.getUserRole()
     fun setUserRole(role: UserRole?) = pinPreferences.setUserRole(role)
+
+    fun getUserName(): String = pinPreferences.getUserName()
+    fun setUserName(name: String) = pinPreferences.setUserName(name)
 
     fun getLanguage(): AppLanguage = pinPreferences.getLanguage()
     fun setLanguage(language: AppLanguage) = pinPreferences.setLanguage(language)
@@ -191,4 +217,9 @@ class SahayamRepository(
 
     fun isWeightUnitLbs(): Boolean = pinPreferences.isWeightUnitLbs()
     fun setWeightUnitLbs(useLbs: Boolean) = pinPreferences.setWeightUnitLbs(useLbs)
+
+    fun getLastSyncMillis(): Long = pinPreferences.getLastSyncMillis()
+    fun setLastSyncMillis(epochMillis: Long) = pinPreferences.setLastSyncMillis(epochMillis)
+    fun getPendingSyncCount(): Int = pinPreferences.getPendingSyncCount()
+    fun setPendingSyncCount(count: Int) = pinPreferences.setPendingSyncCount(count)
 }
