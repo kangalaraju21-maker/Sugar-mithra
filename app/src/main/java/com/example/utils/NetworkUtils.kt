@@ -52,4 +52,45 @@ object NetworkUtils {
         }
         return runCatching { context.startActivity(geoIntent) }.isSuccess
     }
+
+    /**
+     * Opens live Google Maps searching for nearby [categoryQuery] (e.g. hospitals, pharmacies, diagnostic labs).
+     * Works worldwide without requiring any Maps API key.
+     */
+    fun openNearbyOnMap(
+        context: Context,
+        categoryQuery: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        areaHint: String = ""
+    ): Boolean {
+        if (!isDeviceOnline(context)) return false
+        val cleanArea = areaHint.trim()
+        val addNewTask = context !is android.app.Activity
+
+        val encodedCategory = Uri.encode(categoryQuery)
+        val webUri = if (latitude != null && longitude != null) {
+            Uri.parse("https://www.google.com/maps/search/$encodedCategory/@$latitude,$longitude,14z")
+        } else {
+            val fullQuery = if (cleanArea.isNotBlank()) "$categoryQuery in $cleanArea" else "$categoryQuery near me"
+            Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode(fullQuery)}")
+        }
+        val webIntent = Intent(Intent.ACTION_VIEW, webUri).apply {
+            if (addNewTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (runCatching { context.startActivity(webIntent) }.isSuccess) {
+            return true
+        }
+
+        val geoUri = if (latitude != null && longitude != null) {
+            Uri.parse("geo:$latitude,$longitude?q=$encodedCategory")
+        } else {
+            val q = if (cleanArea.isNotBlank()) "$categoryQuery in $cleanArea" else categoryQuery
+            Uri.parse("geo:0,0?q=${Uri.encode(q)}")
+        }
+        val geoIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
+            if (addNewTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(geoIntent) }.isSuccess
+    }
 }

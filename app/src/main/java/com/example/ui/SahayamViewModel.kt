@@ -211,12 +211,7 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
             val current = emergencyCard.value
             repository.saveEmergencyCard(current.copy(emergencyNumber = mode.emergencyNumber))
         }
-        if (mode == CountryMode.USA && _language.value == AppLanguage.TE) {
-            selectLanguage(AppLanguage.EN)
-        } else if (mode == CountryMode.INDIA && _language.value == AppLanguage.ES) {
-            selectLanguage(AppLanguage.TE)
-        }
-        _feedbackMessage.value = "${mode.labelPrimary} / ${mode.labelSecondary}"
+        _feedbackMessage.value = "${mode.labelPrimary} • ${mode.labelSecondary}"
     }
 
     fun selectWeightUnitLbs(useLbs: Boolean) {

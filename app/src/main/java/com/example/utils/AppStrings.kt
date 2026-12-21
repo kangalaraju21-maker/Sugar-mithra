@@ -21,6 +21,7 @@ enum class AppLanguage(val code: String, val chipLabel: String, val localeTag: S
 enum class CountryMode(
     val code: String,
     val emergencyNumber: String,
+    val dialCode: String,
     val defaultWeightLbs: Boolean,
     val datePattern: String,
     val labelPrimary: String,
@@ -29,19 +30,75 @@ enum class CountryMode(
     INDIA(
         code = "INDIA",
         emergencyNumber = "108",
+        dialCode = "91",
         defaultWeightLbs = false,
         datePattern = "dd MMM yyyy",
-        labelPrimary = "🇮🇳 ఇండియా మోడ్",
-        labelSecondary = "India Mode (108 • kg)"
+        labelPrimary = "🇮🇳 ఇండియా",
+        labelSecondary = "India • 108 • +91 • kg"
     ),
     USA(
         code = "USA",
         emergencyNumber = "911",
+        dialCode = "1",
         defaultWeightLbs = true,
         datePattern = "MM/dd/yyyy",
-        labelPrimary = "🇺🇸 USA మోడ్",
-        labelSecondary = "USA Mode (911 • lbs • MM/DD/YYYY)"
+        labelPrimary = "🇺🇸 USA",
+        labelSecondary = "911 • +1 • lbs"
+    ),
+    UK(
+        code = "UK",
+        emergencyNumber = "999",
+        dialCode = "44",
+        defaultWeightLbs = false,
+        datePattern = "dd MMM yyyy",
+        labelPrimary = "🇬🇧 UK",
+        labelSecondary = "999 • +44 • kg"
+    ),
+    UAE(
+        code = "UAE",
+        emergencyNumber = "998",
+        dialCode = "971",
+        defaultWeightLbs = false,
+        datePattern = "dd MMM yyyy",
+        labelPrimary = "🇦🇪 UAE / గల్ఫ్",
+        labelSecondary = "998 • +971 • kg"
+    ),
+    CANADA(
+        code = "CANADA",
+        emergencyNumber = "911",
+        dialCode = "1",
+        defaultWeightLbs = true,
+        datePattern = "dd MMM yyyy",
+        labelPrimary = "🇨🇦 Canada",
+        labelSecondary = "911 • +1 • lbs"
+    ),
+    AUSTRALIA(
+        code = "AUSTRALIA",
+        emergencyNumber = "000",
+        dialCode = "61",
+        defaultWeightLbs = false,
+        datePattern = "dd MMM yyyy",
+        labelPrimary = "🇦🇺 Australia",
+        labelSecondary = "000 • +61 • kg"
     );
+
+    /**
+     * Normalizes a raw phone number into WhatsApp `wa.me` digits.
+     * Explicit international numbers (`+...` or `00...`) are preserved;
+     * local numbers automatically receive this country's [dialCode].
+     */
+    fun normalizeWhatsAppNumber(rawPhone: String): String {
+        val trimmed = rawPhone.trim()
+        val digits = trimmed.filter { it.isDigit() }
+        if (digits.isEmpty()) return ""
+        return when {
+            trimmed.startsWith("+") -> digits
+            trimmed.startsWith("00") && digits.length > 4 -> digits.substring(2)
+            digits.startsWith(dialCode) && digits.length >= dialCode.length + 9 -> digits
+            digits.startsWith("0") && digits.length >= 9 -> "$dialCode${digits.substring(1)}"
+            else -> "$dialCode$digits"
+        }
+    }
 
     companion object {
         fun fromCode(code: String?): CountryMode =

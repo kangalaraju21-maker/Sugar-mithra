@@ -267,8 +267,8 @@ fun NearestClinicsScreen(
                 .fillMaxSize()
         ) {
             SahayamTopBar(
-                titleTe = "ఆసుపత్రులు & మెడికల్ స్టోర్లు",
-                titleEn = "Nearby Hospitals & Tele-Order Stores",
+                titleTe = "ఆసుపత్రులు, స్టోర్లు & ల్యాబ్స్",
+                titleEn = "Nearby Map: Hospitals, Stores & Labs",
                 accentColor = CardTeal,
                 onBack = onBack
             )
@@ -392,6 +392,178 @@ fun NearestClinicsScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Live Google Maps Nearby Quick Search (Hospitals, Medical Stores, Labs)
+                val mapAreaHint = detectedLocation?.areaName.orEmpty().ifBlank { villageQuery.trim() }
+                val mapCaption = when {
+                    detectedLocation != null -> "ప్రస్తుత లొకేషన్ చుట్టూ (Live GPS) • Google Maps"
+                    mapAreaHint.isNotBlank() -> "$mapAreaHint చుట్టూ Google Maps లో తెరుస్తుంది"
+                    else -> "మీ దగ్గరలోని వాటిని Google Maps లో చూపిస్తుంది"
+                }
+                fun launchNearbyMap(query: String) {
+                    val launched = NetworkUtils.openNearbyOnMap(
+                        context = context,
+                        categoryQuery = query,
+                        latitude = detectedLocation?.latitude,
+                        longitude = detectedLocation?.longitude,
+                        areaHint = mapAreaHint
+                    )
+                    if (!launched) {
+                        Toast.makeText(
+                            context,
+                            "ఇంటర్నెట్ ఆన్ చేసి మళ్లీ ప్రయత్నించండి / Connect to internet to open Maps",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.5.dp, PrimaryTeal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("nearby_map_quick_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Directions,
+                                contentDescription = "Live Map",
+                                tint = PrimaryTeal,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "మ్యాప్‌లో చుట్టుపక్కల చూడండి",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.5.sp,
+                                    color = TealGradientDark
+                                )
+                                Text(
+                                    text = mapCaption,
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.5.sp,
+                                    color = InkSecondary
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                onClick = { launchNearbyMap("hospitals") },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFEFF6FF),
+                                border = BorderStroke(1.5.dp, BpBlue),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 66.dp)
+                                    .testTag("map_nearby_hospitals_button")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text("🏥", fontSize = 20.sp)
+                                    Text(
+                                        text = "ఆసుపత్రులు",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = BpBlue,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "Hospitals",
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp,
+                                        color = InkSecondary
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = { launchNearbyMap("medical store pharmacy") },
+                                shape = RoundedCornerShape(14.dp),
+                                color = MedGreenTint,
+                                border = BorderStroke(1.5.dp, MedGreen),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 66.dp)
+                                    .testTag("map_nearby_stores_button")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text("💊", fontSize = 20.sp)
+                                    Text(
+                                        text = "మెడికల్ స్టోర్లు",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                        color = MedGreenDark,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "Stores",
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp,
+                                        color = InkSecondary
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = { launchNearbyMap("diagnostic lab blood test") },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFF3E8FF),
+                                border = BorderStroke(1.5.dp, Color(0xFF7E22CE)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 66.dp)
+                                    .testTag("map_nearby_labs_button")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text("🧪", fontSize = 20.sp)
+                                    Text(
+                                        text = "ల్యాబ్స్",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF6B21A8),
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "Labs",
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp,
+                                        color = InkSecondary
+                                    )
+                                }
                             }
                         }
                     }

@@ -80,13 +80,10 @@ object HealthSafetyUtils {
     }
 
     fun sendWhatsAppAlert(context: Context, rawPhone: String, message: String) {
-        val digits = rawPhone.filter { it.isDigit() }
-        val waNumber = when {
-            digits.length == 12 && digits.startsWith("91") -> digits
-            digits.length == 10 -> "91$digits"
-            digits.length == 11 && digits.startsWith("0") -> "91${digits.substring(1)}"
-            else -> digits
-        }
+        val countryMode = runCatching {
+            com.example.data.PinPreferences(context).getCountryMode()
+        }.getOrDefault(CountryMode.INDIA)
+        val waNumber = countryMode.normalizeWhatsAppNumber(rawPhone)
         val encoded = Uri.encode(message)
         val waUri = if (waNumber.isNotBlank()) {
             Uri.parse("https://wa.me/$waNumber?text=$encoded")

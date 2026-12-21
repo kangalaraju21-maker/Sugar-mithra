@@ -100,6 +100,45 @@ fun TestsScreen(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                val testsContext = LocalContext.current
+                Button(
+                    onClick = {
+                        val opened = com.example.utils.NetworkUtils.openNearbyOnMap(
+                            context = testsContext,
+                            categoryQuery = "diagnostic lab blood test"
+                        )
+                        if (!opened) {
+                            android.widget.Toast.makeText(
+                                testsContext,
+                                "ఇంటర్నెట్ ఆన్ చేసి మళ్లీ ప్రయత్నించండి / Connect to internet to open Maps",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = InsulinPurple,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .testTag("tests_nearby_labs_map_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Science,
+                        contentDescription = "Nearby Labs Map",
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "🧪 దగ్గరలోని ల్యాబ్స్ మ్యాప్‌లో / Nearby Labs",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.5.sp
+                    )
+                }
+
                 reminders.forEach { reminder ->
                     TestReminderCard(
                         reminder = reminder,

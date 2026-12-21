@@ -220,45 +220,66 @@ fun SettingsScreen(
                                 color = InkPrimary
                             )
                         }
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            CountryMode.entries.forEach { mode ->
-                                val active = countryMode == mode
-                                Surface(
-                                    onClick = { onSelectCountryMode(mode) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 66.dp)
-                                        .testTag("country_mode_${mode.code.lowercase()}"),
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = if (active) BpBlueTint else SoftCreamSurface,
-                                    border = BorderStroke(if (active) 2.5.dp else 1.5.dp, if (active) BpBlue else BorderStone)
+                            CountryMode.entries.chunked(2).forEach { rowModes ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(10.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Text(
-                                            text = mode.labelPrimary,
-                                            fontFamily = NotoTeluguFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp,
-                                            color = if (active) BpBlueDark else InkPrimary
-                                        )
-                                        Text(
-                                            text = mode.labelSecondary,
-                                            fontFamily = JakartaFont,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp,
-                                            color = InkSecondary
-                                        )
+                                    rowModes.forEach { mode ->
+                                        val active = countryMode == mode
+                                        Surface(
+                                            onClick = { onSelectCountryMode(mode) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 64.dp)
+                                                .testTag("country_mode_${mode.code.lowercase()}"),
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = if (active) BpBlueTint else SoftCreamSurface,
+                                            border = BorderStroke(
+                                                if (active) 2.5.dp else 1.5.dp,
+                                                if (active) BpBlue else BorderStone
+                                            )
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(10.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = mode.labelPrimary,
+                                                    fontFamily = NotoTeluguFont,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.5.sp,
+                                                    color = if (active) BpBlueDark else InkPrimary
+                                                )
+                                                Text(
+                                                    text = mode.labelSecondary,
+                                                    fontFamily = JakartaFont,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 12.sp,
+                                                    color = InkSecondary
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (rowModes.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
                         }
+
+                        Text(
+                            text = "ఎమర్జెన్సీ & WhatsApp (+${countryMode.dialCode}) ఆటోమేటిక్‌గా పనిచేస్తాయి. వేరే దేశపు నంబర్ అయితే + కోడ్‌తో ఇవ్వండి.",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            color = InkSecondary
+                        )
 
                         // Weight Unit toggle
                         Row(
