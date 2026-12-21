@@ -51,6 +51,7 @@ import com.example.ui.screens.AshaDashboardScreen
 import com.example.ui.screens.BpLogScreen
 import com.example.ui.screens.DpdpConsentScreen
 import com.example.ui.screens.EmergencyCardScreen
+import com.example.ui.screens.FamilyPlusScreen
 import com.example.ui.screens.FamilyScreen
 import com.example.ui.screens.FirstAidScreen
 import com.example.ui.screens.FoodScreen
@@ -411,6 +412,7 @@ private fun SahayamAppRoot(
                             currentUserUid = currentUid,
                             currentUserEmail = currentUser?.email,
                             onRegenerateCode = viewModel::regenerateFamilyCode,
+                            onOpenFamilyPlus = { viewModel.navigateTo(AppScreen.FamilyPlus) },
                             onBack = viewModel::navigateBackHome
                         )
                         AppScreen.Food -> FoodScreen(
@@ -474,6 +476,7 @@ private fun SahayamAppRoot(
                             onChangePin = viewModel::startChangePin,
                             onSwitchRole = { showRolePickerFromSettings = true },
                             onOpenPrivacy = { viewModel.navigateTo(AppScreen.Privacy) },
+                            onOpenFamilyPlus = { viewModel.navigateTo(AppScreen.FamilyPlus) },
                             onBuildBackupJson = viewModel::buildBackupJson,
                             onRestoreBackupJson = viewModel::restoreBackupJson,
                             onNotify = viewModel::notify,
@@ -481,6 +484,11 @@ private fun SahayamAppRoot(
                             isCloudSignedIn = currentUid != null,
                             cloudClinicCount = cloudClinics.size,
                             onBack = viewModel::navigateBackHome
+                        )
+                        AppScreen.FamilyPlus -> FamilyPlusScreen(
+                            countryMode = countryMode,
+                            language = language,
+                            onBack = { viewModel.navigateTo(AppScreen.Settings) }
                         )
                         AppScreen.Privacy -> PrivacyScreen(
                             language = language,

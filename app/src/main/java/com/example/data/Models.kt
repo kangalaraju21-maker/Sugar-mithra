@@ -158,6 +158,7 @@ sealed class AppScreen(val route: String) {
     data object SymptomChecker : AppScreen("symptom_checker")
     data object FirstAid : AppScreen("first_aid")
     data object NearestClinics : AppScreen("nearest_clinics")
+    data object FamilyPlus : AppScreen("family_plus")
 }
 
 enum class GraphPeriod(val days: Int, val labelTe: String, val labelEn: String) {

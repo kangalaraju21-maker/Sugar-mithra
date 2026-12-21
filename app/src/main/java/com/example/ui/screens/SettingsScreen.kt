@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.SwitchAccount
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -68,6 +69,9 @@ import com.example.firebase.CloudConnectedBadge
 import com.example.firebase.CloudSignInCard
 import com.example.firebase.signOutGoogle
 import com.example.ui.theme.SugarRed
+import com.example.ui.theme.PrimaryTeal
+import com.example.ui.theme.TealGradientDark
+import com.example.ui.theme.TealTint
 import com.example.utils.AppLanguage
 import com.example.utils.AppStrings
 import com.example.utils.CountryMode
@@ -84,6 +88,7 @@ fun SettingsScreen(
     onChangePin: () -> Unit,
     onSwitchRole: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenFamilyPlus: () -> Unit = {},
     onBuildBackupJson: () -> String,
     onRestoreBackupJson: (String) -> Unit,
     onNotify: (String) -> Unit,
@@ -197,6 +202,48 @@ fun SettingsScreen(
                             onNotify("లైవ్ క్లౌడ్ కనెక్ట్ అయింది! / Cloud connected")
                         }
                     )
+                }
+            }
+
+            item {
+                // Family Plus Preview Card
+                Surface(
+                    onClick = onOpenFamilyPlus,
+                    shape = RoundedCornerShape(18.dp),
+                    color = TealTint,
+                    border = BorderStroke(2.dp, PrimaryTeal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_family_plus_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = "Family Plus",
+                            tint = TealGradientDark,
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Sahayam Family Plus (ప్రివ్యూ)",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.5.sp,
+                                color = TealGradientDark
+                            )
+                            Text(
+                                text = "మల్టిపుల్ పేరెంట్స్ Live Sync, PDF రిపోర్ట్ & అలర్ట్లు • ${countryMode.labelPrimary}",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.5.sp,
+                                color = InkSecondary
+                            )
+                        }
+                    }
                 }
             }
 

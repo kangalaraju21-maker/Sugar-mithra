@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -30,9 +31,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,7 +82,7 @@ fun VoiceNumberButton(
     autoStart: Boolean = false,
     pauseRestartToken: Int = 0,
     exampleHintTe: String = "ఉదా: \"145\" అని చెప్పండి",
-    exampleHintEn: String = "Hands-free offline • Say the reading",
+    exampleHintEn: String = "Say the reading • Online & offline supported",
     onNumbersRecognized: (List<Int>) -> Unit,
     onMealTypeRecognized: ((SugarMealType) -> Unit)? = null,
     onError: (String) -> Unit
@@ -101,9 +104,84 @@ fun VoiceNumberButton(
     var isDisposed by remember { mutableStateOf(false) }
 
     val recognizer = remember {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        } else null
+        runCatching {
+            if (SpeechRecognizer.isRecognitionAvailable(context)) {
+                SpeechRecognizer.createSpeechRecognizer(context)
+            } else {
+                null
+            }
+        }.getOrNull()
+    }
+
+    fun buildSpeechIntent(localeTag: String): Intent =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
+            // Do NOT force EXTRA_PREFER_OFFLINE = true; most Indian devices don't have offline Telugu pack downloaded
+            // so forcing offline blocks normal Google Voice recognition even when internet is on!
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 6)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, exampleHintTe)
+        }
+
+    fun handleMatches(matches: List<String>, fromPopup: Boolean) {
+        if (matches.isNotEmpty()) {
+            lastHeardText = matches.first()
+        }
+        val detectedMeal = TeluguSpeechParser.detectMealType(matches)
+        if (detectedMeal != null) {
+            currentOnMeal?.invoke(detectedMeal)
+        }
+        val numbers = TeluguSpeechParser.extractNumbers(matches)
+        if (numbers.isNotEmpty()) {
+            consecutiveRestarts = 0
+            currentOnNumbers(numbers)
+            if (!fromPopup && autoModeEnabled) {
+                // Give TTS confirmation enough time to finish so the mic doesn't hear itself
+                restartJob?.cancel()
+                restartJob = scope.launch {
+                    delay(4200L)
+                    if (!isDisposed && autoModeEnabled && !isListening && recognizer != null) {
+                        val localeTag = if (useEnglishFallback) "en-IN" else "te-IN"
+                        runCatching {
+                            isListening = true
+                            recognizer.startListening(buildSpeechIntent(localeTag))
+                        }.onFailure {
+                            isListening = false
+                            autoModeEnabled = false
+                        }
+                    }
+                }
+            }
+        } else if (detectedMeal != null) {
+            currentOnError("సమయం గుర్తించాము. ఇప్పుడు నంబరు చెప్పండి / Meal selected. Now say the number.")
+            if (!fromPopup && autoModeEnabled) {
+                restartJob?.cancel()
+                restartJob = scope.launch {
+                    delay(1800L)
+                    if (!isDisposed && autoModeEnabled && !isListening && recognizer != null) {
+                        val localeTag = if (useEnglishFallback) "en-IN" else "te-IN"
+                        runCatching {
+                            isListening = true
+                            recognizer.startListening(buildSpeechIntent(localeTag))
+                        }.onFailure {
+                            isListening = false
+                        }
+                    }
+                }
+            }
+        } else {
+            val heardPreview = matches.firstOrNull()?.takeIf { it.isNotBlank() }
+            if (fromPopup || !autoModeEnabled) {
+                if (heardPreview != null) {
+                    currentOnError("\"$heardPreview\" వినిపించింది, కానీ నంబరు అర్థం కాలేదు. మళ్లీ చెప్పండి ($exampleHintTe)")
+                } else {
+                    currentOnError("నంబరు వినిపించలేదు. $exampleHintTe / No number heard.")
+                }
+            }
+        }
     }
 
     fun cancelScheduledRestart() {
@@ -119,9 +197,44 @@ fun VoiceNumberButton(
         runCatching { recognizer?.cancel() }
     }
 
+    // Reliable Android System Voice Popup launcher (works on Oppo/Realme/OnePlus/Vivo/Xiaomi/Samsung even if inline recognizer fails!)
+    val voicePopupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val matches = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                .orEmpty()
+            handleMatches(matches, fromPopup = true)
+        } else if (result.resultCode != Activity.RESULT_CANCELED) {
+            currentOnError("వాయిస్ రీడింగ్ అందలేదు. మళ్లీ మాట్లాడండి లేదా కీప్యాడ్ వాడండి.")
+        }
+    }
+
+    fun launchVoicePopup() {
+        stopListeningNow(disableAuto = true)
+        val localeTag = if (useEnglishFallback) "en-IN" else "te-IN"
+        val primaryIntent = buildSpeechIntent(localeTag)
+        val launched = runCatching {
+            voicePopupLauncher.launch(primaryIntent)
+        }.isSuccess
+        if (!launched) {
+            val fallbackIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, exampleHintTe)
+            }
+            val fallbackOk = runCatching {
+                voicePopupLauncher.launch(fallbackIntent)
+            }.isSuccess
+            if (!fallbackOk) {
+                currentOnError("ఈ ఫోన్‌లో Google Voice అందుబాటులో లేదు. కీప్యాడ్ వాడండి / Voice app unavailable.")
+            }
+        }
+    }
+
     fun scheduleRestart(delayMs: Long) {
         if (!autoModeEnabled || isDisposed || recognizer == null) return
-        if (consecutiveRestarts >= 15) {
+        if (consecutiveRestarts >= 8) {
             autoModeEnabled = false
             return
         }
@@ -131,21 +244,13 @@ fun VoiceNumberButton(
             if (!isDisposed && autoModeEnabled && !isListening) {
                 consecutiveRestarts += 1
                 val localeTag = if (useEnglishFallback) "en-IN" else "te-IN"
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                }
                 runCatching {
                     isListening = true
-                    recognizer.startListening(intent)
+                    recognizer.startListening(buildSpeechIntent(localeTag))
                 }.onFailure {
                     isListening = false
                     autoModeEnabled = false
-                    currentOnError("వాయిస్ ప్రారంభం కాలేదు / Could not start offline voice.")
+                    currentOnError("ఆటో-మైక్ ఆగింది. 'మాట్లాడండి / Popup Mic' నొక్కండి.")
                 }
             }
         }
@@ -153,7 +258,7 @@ fun VoiceNumberButton(
 
     fun startListeningNow(forceManual: Boolean = false) {
         if (recognizer == null) {
-            currentOnError("వాయిస్ ఫీచర్ ఈ ఫోన్‌లో అందుబాటులో లేదు / Voice input is unavailable on this device")
+            launchVoicePopup()
             return
         }
         if (forceManual) {
@@ -182,12 +287,20 @@ fun VoiceNumberButton(
                 isListening = false
                 when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH,
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                         if (autoModeEnabled) {
-                            scheduleRestart(900L)
+                            scheduleRestart(1100L)
                         } else {
-                            currentOnError("మళ్లీ మాట్లాడండి / Could not hear a number. Try again or use keypad.")
+                            currentOnError("మళ్లీ మాట్లాడండి / Could not hear a number. Try Popup Mic or keypad.")
+                        }
+                    }
+
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                        runCatching { recognizer.cancel() }
+                        if (autoModeEnabled) {
+                            scheduleRestart(1400L)
+                        } else {
+                            currentOnError("మైక్ బిజీగా ఉంది. 'Popup Mic' నొక్కండి / Mic busy, try Popup Mic.")
                         }
                     }
 
@@ -198,8 +311,14 @@ fun VoiceNumberButton(
                             scheduleRestart(500L)
                         } else {
                             autoModeEnabled = false
-                            currentOnError("ఆఫ్‌లైన్ వాయిస్ ప్యాక్ లేదు. కీప్యాడ్ వాడండి / Offline voice pack missing.")
+                            currentOnError("తెలుగు వాయిస్ పనిచేయడం లేదు — కింద ఉన్న 'Google మైక్' నొక్కండి / Tap Google Mic.")
                         }
+                    }
+
+                    SpeechRecognizer.ERROR_NETWORK,
+                    SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
+                        autoModeEnabled = false
+                        currentOnError("ఇంటర్నెట్ లేదు లేదా స్లోగా ఉంది. 'Google మైక్' లేదా కీప్యాడ్ వాడండి.")
                     }
 
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
@@ -208,11 +327,8 @@ fun VoiceNumberButton(
                     }
 
                     else -> {
-                        if (autoModeEnabled) {
-                            scheduleRestart(1600L)
-                        } else {
-                            currentOnError("మళ్లీ ప్రయత్నించండి / Voice paused. Tap Speak or use keypad.")
-                        }
+                        autoModeEnabled = false
+                        currentOnError("ఆటో-వాయిస్ ఆగింది. కింద ఉన్న 'Google మైక్' నొక్కి చెప్పండి / Tap Google Mic.")
                     }
                 }
             }
@@ -221,30 +337,9 @@ fun VoiceNumberButton(
                 if (isDisposed) return
                 isListening = false
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val detectedMeal = TeluguSpeechParser.detectMealType(matches)
-                if (detectedMeal != null) {
-                    currentOnMeal?.invoke(detectedMeal)
-                }
-                val numbers = TeluguSpeechParser.extractNumbers(matches)
-                if (numbers.isNotEmpty()) {
-                    consecutiveRestarts = 0
-                    lastHeardText = matches.firstOrNull()
-                    currentOnNumbers(numbers)
-                    // Wait politely so TTS confirmation finishes without triggering mic feedback
-                    if (autoModeEnabled) {
-                        scheduleRestart(3200L)
-                    }
-                } else if (detectedMeal != null) {
-                    lastHeardText = matches.firstOrNull()
-                    if (autoModeEnabled) {
-                        scheduleRestart(1400L)
-                    }
-                } else {
-                    if (autoModeEnabled) {
-                        scheduleRestart(900L)
-                    } else {
-                        currentOnError("నంబరు వినిపించలేదు. $exampleHintTe / No number heard.")
-                    }
+                handleMatches(matches, fromPopup = false)
+                if (matches.isEmpty() && autoModeEnabled) {
+                    scheduleRestart(1100L)
                 }
             }
 
@@ -260,21 +355,13 @@ fun VoiceNumberButton(
         })
 
         val localeTag = if (useEnglishFallback) "en-IN" else "te-IN"
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        }
         runCatching {
             isListening = true
-            recognizer.startListening(intent)
+            recognizer.startListening(buildSpeechIntent(localeTag))
         }.onFailure {
             isListening = false
             autoModeEnabled = false
-            currentOnError("వాయిస్ ప్రారంభం కాలేదు / Could not start offline voice.")
+            launchVoicePopup()
         }
     }
 
@@ -285,11 +372,11 @@ fun VoiceNumberButton(
             startListeningNow(forceManual = true)
         } else {
             autoModeEnabled = false
-            currentOnError("మైక్రోఫోన్ అనుమతి అవసరం / Microphone permission is needed for hands-free voice.")
+            currentOnError("మైక్రోఫోన్ అనుమతి అవసరం / Microphone permission is needed for voice input.")
         }
     }
 
-    // Automatically start offline hands-free listening when the screen opens (zero button press!)
+    // Automatically start hands-free listening when the screen opens
     LaunchedEffect(autoStart) {
         if (autoStart && recognizer != null) {
             val hasPerm = ContextCompat.checkSelfPermission(
@@ -335,121 +422,152 @@ fun VoiceNumberButton(
 
     val activeColor = if (isListening) PrimaryTeal else accentColor
 
-    Surface(
-        onClick = {
-            if (isListening || autoModeEnabled) {
-                stopListeningNow(disableAuto = true)
-            } else {
-                val hasPerm = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.RECORD_AUDIO
-                ) == PackageManager.PERMISSION_GRANTED
-                if (hasPerm) {
-                    startListeningNow(forceManual = true)
-                } else {
-                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                }
-            }
-        },
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 76.dp)
-            .testTag("voice_input_button"),
-        shape = RoundedCornerShape(22.dp),
-        color = if (isListening) TealTint else SurfaceWhite,
-        border = BorderStroke(
-            width = if (isListening) 2.5.dp else 1.5.dp,
-            color = if (isListening) PrimaryTeal else activeColor.copy(alpha = 0.45f)
-        ),
-        shadowElevation = if (isListening) 6.dp else 2.dp
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
+        Surface(
+            onClick = {
+                if (isListening || autoModeEnabled) {
+                    stopListeningNow(disableAuto = true)
+                } else {
+                    val hasPerm = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (hasPerm) {
+                        startListeningNow(forceManual = true)
+                    } else {
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .heightIn(min = 76.dp)
+                .testTag("voice_input_button"),
+            shape = RoundedCornerShape(22.dp),
+            color = if (isListening) TealTint else SurfaceWhite,
+            border = BorderStroke(
+                width = if (isListening) 2.5.dp else 1.5.dp,
+                color = if (isListening) PrimaryTeal else activeColor.copy(alpha = 0.45f)
+            ),
+            shadowElevation = if (isListening) 6.dp else 2.dp
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(52.dp)
-                    .scale(if (isListening) pulseScale else 1f)
-                    .background(
-                        color = if (isListening) EmergencyCrimson else activeColor,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isListening) Icons.Rounded.Mic else Icons.Rounded.MicOff,
-                    contentDescription = if (isListening) "వింటున్నాను / Listening" else "మాట్లాడండి / Speak",
-                    tint = SurfaceWhite,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isListening) {
-                        "🎙️ వింటున్నాను... మాట్లాడండి!"
-                    } else if (autoModeEnabled) {
-                        "మళ్లీ వినేందుకు సిద్ధం..."
-                    } else {
-                        "మాట్లాడి నమోదు చేయండి"
-                    },
-                    fontFamily = NotoTeluguFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp,
-                    color = if (isListening) TealGradientDark else InkPrimary
-                )
-                Text(
-                    text = if (isListening) {
-                        if (useEnglishFallback) "$exampleHintTe • Offline EN" else exampleHintTe
-                    } else {
-                        exampleHintEn
-                    },
-                    fontFamily = NotoTeluguFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.5.sp,
-                    color = InkSecondary
-                )
-                if (!lastHeardText.isNullOrBlank() && isListening) {
-                    Text(
-                        text = "\"${lastHeardText}\"",
-                        fontFamily = JakartaFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = PrimaryTeal
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = if (isListening || autoModeEnabled) EmergencyCrimson.copy(alpha = 0.12f) else TealTint,
-                border = BorderStroke(
-                    1.dp,
-                    if (isListening || autoModeEnabled) EmergencyCrimson.copy(alpha = 0.4f) else PrimaryTeal.copy(alpha = 0.35f)
-                ),
-                modifier = Modifier.heightIn(min = 48.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    modifier = Modifier
+                        .size(52.dp)
+                        .scale(if (isListening) pulseScale else 1f)
+                        .background(
+                            color = if (isListening) EmergencyCrimson else activeColor,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (isListening || autoModeEnabled) "ఆపండి\nPause" else "మొదలు\nStart",
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp,
-                        lineHeight = 16.sp,
-                        color = if (isListening || autoModeEnabled) EmergencyCrimson else PrimaryTeal
+                    Icon(
+                        imageVector = if (isListening) Icons.Rounded.Mic else Icons.Rounded.MicOff,
+                        contentDescription = if (isListening) "వింటున్నాను / Listening" else "మాట్లాడండి / Speak",
+                        tint = SurfaceWhite,
+                        modifier = Modifier.size(28.dp)
                     )
                 }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isListening) {
+                            "🎙️ వింటున్నాను... మాట్లాడండి!"
+                        } else if (autoModeEnabled) {
+                            "మళ్లీ వినేందుకు సిద్ధం..."
+                        } else {
+                            "మాట్లాడి నమోదు చేయండి"
+                        },
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.5.sp,
+                        color = if (isListening) TealGradientDark else InkPrimary
+                    )
+                    Text(
+                        text = if (isListening) {
+                            if (useEnglishFallback) "$exampleHintTe • EN mode" else exampleHintTe
+                        } else {
+                            exampleHintEn
+                        },
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        color = InkSecondary
+                    )
+                    if (!lastHeardText.isNullOrBlank()) {
+                        Text(
+                            text = "వినిపించింది: \"${lastHeardText}\"",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = PrimaryTeal
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isListening || autoModeEnabled) EmergencyCrimson.copy(alpha = 0.12f) else TealTint,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isListening || autoModeEnabled) EmergencyCrimson.copy(alpha = 0.4f) else PrimaryTeal.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (isListening || autoModeEnabled) "ఆపండి\nPause" else "మొదలు\nStart",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            lineHeight = 16.sp,
+                            color = if (isListening || autoModeEnabled) EmergencyCrimson else PrimaryTeal
+                        )
+                    }
+                }
             }
+        }
+
+        // Reliable Google Voice Popup Button (works on Oppo/Realme/OnePlus/Vivo/Xiaomi/Samsung even when inline auto-listen is blocked)
+        OutlinedButton(
+            onClick = { launchVoicePopup() },
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.5.dp, PrimaryTeal),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 50.dp)
+                .testTag("voice_popup_mic_button")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.GraphicEq,
+                contentDescription = "Google Voice Mic",
+                tint = PrimaryTeal,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "🗣️ Google మైక్ (Popup Mic) — సులభంగా మాట్లాడండి",
+                fontFamily = NotoTeluguFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = TealGradientDark
+            )
         }
     }
 }

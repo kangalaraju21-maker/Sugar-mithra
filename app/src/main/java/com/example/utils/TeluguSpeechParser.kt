@@ -13,29 +13,47 @@ object TeluguSpeechParser {
 
     /**
      * Extracts up to 2 spoken numbers from Telugu/English speech transcripts.
-     * Supports Arabic numerals ("180", "120/80", "120 by 80"), Telugu numerals ("౧౮౦"),
-     * and common Telugu/English word phrases (including pairs like "నూట ఇరవై బై ఎనభై").
+     * Supports Arabic numerals ("180", "120/80", "120 by 80", "120 80"),
+     * Telugu numerals ("౧౮౦"), mixed word+digit ("నూట 20" -> 120, "రెండు వందల 40" -> 240),
+     * shorthand English ("one twenty" -> 120), and full Telugu/English word phrases
+     * including pairs like "నూట ఇరవై బై ఎనభై", "రెండు వందలు", "నూట పదిహేను".
      */
     fun extractNumbers(transcripts: List<String>): List<Int> {
         for (raw in transcripts) {
-            val normalized = raw.map { teluguDigitMap[it] ?: it }.joinToString("")
+            val normalized = raw
+                .map { teluguDigitMap[it] ?: it }
+                .joinToString("")
+                .trim()
+            if (normalized.isEmpty()) continue
             val lower = normalized.lowercase()
 
+            // First split into pair parts if the speaker said "by / over / బై / /"
+            val parts = lower.split(pairSplitRegex)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+
+            if (parts.size >= 2) {
+                val parsedPair = parts.mapNotNull { parseSingleReading(it) }
+                    .filter { it in 20..650 }
+                if (parsedPair.isNotEmpty()) return parsedPair.take(2)
+            }
+
+            // Extract pure digit sequences when NOT preceded by a Telugu/English hundreds prefix
+            // (so "నూట 20" parses as 120 instead of 20!)
+            val singleCombined = parseSingleReading(lower)
             val digitMatches = numberRegex.findAll(normalized)
                 .mapNotNull { it.value.toIntOrNull() }
                 .filter { it in 20..650 }
                 .toList()
-            if (digitMatches.isNotEmpty()) return digitMatches
 
-            val parts = lower.split(pairSplitRegex).map { it.trim() }.filter { it.isNotEmpty() }
-            if (parts.size >= 2) {
-                val parsedPair = parts.mapNotNull { parseSimpleWords(it) }.filter { it in 20..650 }
-                if (parsedPair.isNotEmpty()) return parsedPair.take(2)
+            if (digitMatches.size >= 2) {
+                return digitMatches.take(2)
             }
-
-            val wordNumber = parseSimpleWords(lower)
-            if (wordNumber != null && wordNumber in 20..650) {
-                return listOf(wordNumber)
+            if (singleCombined != null && singleCombined in 20..650) {
+                return listOf(singleCombined)
+            }
+            if (digitMatches.isNotEmpty()) {
+                return digitMatches.take(2)
             }
         }
         return emptyList()
@@ -48,12 +66,14 @@ object TeluguSpeechParser {
         val combined = transcripts.joinToString(" ").lowercase()
         return when {
             combined.contains("పరగడుపు") || combined.contains("తినకముందు") ||
+                combined.contains("టిఫిన్ ముందు") || combined.contains("భోజనానికి ముందు") ||
                 combined.contains("fasting") || combined.contains("before food") ||
                 combined.contains("empty stomach") -> SugarMealType.FASTING
 
             combined.contains("తిన్న తర్వాత") || combined.contains("భోజనం తర్వాత") ||
-                combined.contains("after food") || combined.contains("after meal") ||
-                combined.contains("post meal") || combined.contains("pp") -> SugarMealType.AFTER_FOOD
+                combined.contains("తిన్నాక") || combined.contains("after food") ||
+                combined.contains("after meal") || combined.contains("post meal") ||
+                combined.contains(" pp") || combined == "pp" -> SugarMealType.AFTER_FOOD
 
             combined.contains("రాత్రి") || combined.contains("నిద్ర") ||
                 combined.contains("night") || combined.contains("bedtime") -> SugarMealType.NIGHT
@@ -62,53 +82,160 @@ object TeluguSpeechParser {
         }
     }
 
+    private fun parseSingleReading(rawText: String): Int? {
+        val text = rawText.replace(Regex("[,.;:!?]"), " ").replace(Regex("\\s+"), " ").trim()
+        if (text.isEmpty()) return null
+
+        // Handle mixed Telugu/English hundreds word + digits, e.g., "నూట 20", "రెండు వందల 45", "two hundred 30"
+        val mixedHundredMatch = Regex("(నాలుగు\\s*వంద[లలు]|మూడు\\s*వంద[లలు]|రెండు\\s*వంద[లలు]|నూట|వంద|four\\s+hundred|three\\s+hundred|two\\s+hundred|one\\s+hundred|hundred)\\s*(?:and\\s*)?(\\d{1,2})").find(text)
+        if (mixedHundredMatch != null) {
+            val hWord = mixedHundredMatch.groupValues[1]
+            val tail = mixedHundredMatch.groupValues[2].toIntOrNull() ?: 0
+            val base = hundredValue(hWord)
+            if (base > 0 && tail in 0..99) return base + tail
+        }
+
+        // Plain Arabic digits without a preceding hundreds word
+        val directDigits = numberRegex.findAll(text)
+            .mapNotNull { it.value.toIntOrNull() }
+            .filter { it in 20..650 }
+            .toList()
+        if (directDigits.size == 1 && !hasHundredsWord(text)) {
+            return directDigits.first()
+        }
+
+        // Word-based Telugu & English parsing (including teens & shorthand "one twenty")
+        return parseSimpleWords(text)
+    }
+
+    private fun hasHundredsWord(text: String): Boolean =
+        listOf("వంద", "నూట", "hundred").any { text.contains(it) }
+
+    private fun hundredValue(phrase: String): Int {
+        val clean = phrase.replace("\\s+".toRegex(), " ")
+        return when {
+            clean.contains("నాలుగు") || clean.contains("four") -> 400
+            clean.contains("మూడు") || clean.contains("three") -> 300
+            clean.contains("రెండు") || clean.contains("two") -> 200
+            clean.contains("నూట") || clean.contains("వంద") || clean.contains("hundred") -> 100
+            else -> 0
+        }
+    }
+
     private fun parseSimpleWords(text: String): Int? {
         var total = 0
-        // Order longest phrases first so "రెండు వందల" never matches plain "వంద"
+        var matchedHundred = false
+
+        // Order longest phrases first so "రెండు వందలు" / "రెండు వందల" never match plain "వంద"
         val hundreds = listOf(
-            "నాలుగు వందల" to 400, "four hundred" to 400,
-            "మూడు వందల" to 300, "three hundred" to 300,
-            "రెండు వందల" to 200, "two hundred" to 200,
+            "నాలుగు వందలు" to 400, "నాలుగువందలు" to 400, "నాలుగు వందల" to 400, "నాలుగువందల" to 400,
+            "four hundred" to 400,
+            "మూడు వందలు" to 300, "మూడువందలు" to 300, "మూడు వందల" to 300, "మూడువందల" to 300,
+            "three hundred" to 300,
+            "రెండు వందలు" to 200, "రెండువందలు" to 200, "రెండు వందల" to 200, "రెండువందల" to 200,
+            "two hundred" to 200,
             "నూట" to 100, "one hundred" to 100, "వంద" to 100, "hundred" to 100
         )
         for ((k, v) in hundreds) {
             if (text.contains(k)) {
                 total += v
+                matchedHundred = true
                 break
             }
         }
-        val tens = listOf(
-            "తొంభై" to 90, "ninety" to 90,
-            "ఎనభై" to 80, "eighty" to 80,
-            "డెబ్బై" to 70, "seventy" to 70,
-            "అరవై" to 60, "sixty" to 60,
-            "యాభై" to 50, "fifty" to 50,
-            "నలభై" to 40, "forty" to 40,
-            "ముప్పై" to 30, "thirty" to 30,
-            "ఇరవై" to 20, "twenty" to 20
+
+        // Check shorthand English like "one twenty" (120), "one eighty" (180), "two forty" (240)
+        if (!matchedHundred) {
+            val shorthandPrefix = listOf(
+                "one " to 100,
+                "two " to 200,
+                "three " to 300,
+                "four " to 400
+            )
+            val tensWords = listOf(
+                "ninety", "eighty", "seventy", "sixty", "fifty",
+                "forty", "thirty", "twenty", "nineteen", "eighteen",
+                "seventeen", "sixteen", "fifteen", "fourteen", "thirteen",
+                "twelve", "eleven", "ten"
+            )
+            for ((prefix, hVal) in shorthandPrefix) {
+                if (text.contains(prefix) && tensWords.any { text.contains("$prefix$it") }) {
+                    total += hVal
+                    matchedHundred = true
+                    break
+                }
+            }
+        }
+
+        // Teens (checked before tens/ones so "పదిహేను" doesn't match "ఐదు" alone)
+        val teens = listOf(
+            "పందొమ్మిది" to 19, "nineteen" to 19,
+            "పద్దెనిమిది" to 18, "eighteen" to 18,
+            "పదిహేడు" to 17, "seventeen" to 17,
+            "పదహారు" to 16, "sixteen" to 16,
+            "పదిహేను" to 15, "fifteen" to 15,
+            "పద్నాలుగు" to 14, "fourteen" to 14,
+            "పదమూడు" to 13, "thirteen" to 13,
+            "పన్నెండు" to 12, "twelve" to 12,
+            "పదకొండు" to 11, "eleven" to 11
         )
-        for ((k, v) in tens) {
+        var matchedTeen = false
+        for ((k, v) in teens) {
             if (text.contains(k)) {
                 total += v
+                matchedTeen = true
                 break
             }
         }
-        val ones = listOf(
-            "తొమ్మిది" to 9, "nine" to 9,
-            "ఎనిమిది" to 8, "eight" to 8,
-            "ఏడు" to 7, "seven" to 7,
-            "ఆరు" to 6, "six" to 6,
-            "ఐదు" to 5, "five" to 5,
-            "నాలుగు" to 4, "four" to 4,
-            "మూడు" to 3, "three" to 3,
-            "రెండు" to 2, "two" to 2,
-            "ఒకటి" to 1, "one" to 1
-        )
-        if (total > 0) {
-            for ((k, v) in ones) {
-                if (text.endsWith(k) || text.contains(" $k")) {
+
+        if (!matchedTeen) {
+            val tens = listOf(
+                "తొంభై" to 90, "ninety" to 90,
+                "ఎనభై" to 80, "eighty" to 80,
+                "డెబ్బై" to 70, "seventy" to 70,
+                "అరవై" to 60, "sixty" to 60,
+                "యాభై" to 50, "fifty" to 50,
+                "నలభై" to 40, "forty" to 40,
+                "ముప్పై" to 30, "thirty" to 30,
+                "ఇరవై" to 20, "twenty" to 20,
+                "పది" to 10, "ten" to 10
+            )
+            for ((k, v) in tens) {
+                if (text.contains(k)) {
                     total += v
                     break
+                }
+            }
+
+            val ones = listOf(
+                "తొమ్మిది" to 9, "nine" to 9,
+                "ఎనిమిది" to 8, "eight" to 8,
+                "ఏడు" to 7, "seven" to 7,
+                "ఆరు" to 6, "six" to 6,
+                "ఐదు" to 5, "five" to 5,
+                "నాలుగు" to 4, "four" to 4,
+                "మూడు" to 3, "three" to 3,
+                "రెండు" to 2, "two" to 2,
+                "ఒకటి" to 1, "one" to 1
+            )
+            if (total > 0) {
+                // Only add ones digit if it appears after the hundred/tens portion (not the leading "రెండు" in "రెండు వందల")
+                val tailCheck = text
+                    .replace("నాలుగు వందలు", "").replace("నాలుగువందలు", "")
+                    .replace("నాలుగు వందల", "").replace("నాలుగువందల", "")
+                    .replace("మూడు వందలు", "").replace("మూడువందలు", "")
+                    .replace("మూడు వందల", "").replace("మూడువందల", "")
+                    .replace("రెండు వందలు", "").replace("రెండువందలు", "")
+                    .replace("రెండు వందల", "").replace("రెండువందల", "")
+                    .replace("four hundred", "").replace("three hundred", "")
+                    .replace("two hundred", "").replace("one hundred", "")
+                    .replace(Regex("\\b(one|two|three|four)\\s+(?=(ninety|eighty|seventy|sixty|fifty|forty|thirty|twenty|ten))"), "")
+                    .trim()
+                for ((k, v) in ones) {
+                    if (tailCheck.endsWith(k) || tailCheck.contains(" $k")) {
+                        total += v
+                        break
+                    }
                 }
             }
         }

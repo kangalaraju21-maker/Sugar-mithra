@@ -100,6 +100,7 @@ fun FamilyScreen(
     currentUserUid: String? = null,
     currentUserEmail: String? = null,
     onRegenerateCode: () -> Unit,
+    onOpenFamilyPlus: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -203,6 +204,40 @@ fun FamilyScreen(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                Surface(
+                    onClick = onOpenFamilyPlus,
+                    shape = RoundedCornerShape(14.dp),
+                    color = CautionAmberTint,
+                    border = BorderStroke(1.5.dp, CautionAmber),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("family_plus_banner_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("👑", fontSize = 20.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Family Plus ప్లాన్ (ప్రివ్యూ)",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                color = InkPrimary
+                            )
+                            Text(
+                                text = "ఇద్దరు పెద్దవాళ్ల Live Sync & తక్షణ అలర్ట్ల గురించి చూడండి →",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                color = InkSecondary
+                            )
+                        }
+                    }
+                }
+
                 // Live Firebase Cloud Status Banner
                 if (!isCloudSignedIn) {
                     CloudSignInCard(
