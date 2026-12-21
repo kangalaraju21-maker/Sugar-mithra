@@ -49,6 +49,7 @@ import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.LargeNumberPad
 import com.example.ui.components.SahayamTopBar
 import com.example.ui.components.VoiceNumberButton
+import com.example.ui.components.rememberEmergencySpeaker
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.BpBlue
 import com.example.ui.theme.BpBlueDark
@@ -69,12 +70,14 @@ import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.WarmPaperBg
 import com.example.utils.BadgeLevel
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.bpVoiceAnnouncement
 
 @Composable
 fun BpLogScreen(
     recentLogs: List<BpLogEntity>,
     weightLogs: List<WeightLogEntity>,
     heightCm: String,
+    userName: String = "",
     onSave: (Int, Int) -> Unit,
     onDelete: (Long) -> Unit,
     onSaveWeight: (Double) -> Unit,
@@ -88,7 +91,10 @@ fun BpLogScreen(
     var diastolic by remember { mutableStateOf("") }
     var editingSystolic by remember { mutableStateOf(true) }
     var helperMessage by remember { mutableStateOf<String?>(null) }
+    var helperLevel by remember { mutableStateOf<BadgeLevel?>(null) }
     var showMachineDialog by remember { mutableStateOf(false) }
+    var pauseVoiceToken by remember { mutableStateOf(0) }
+    val speakConfirm = rememberEmergencySpeaker()
 
     Box(
         modifier = Modifier
@@ -146,8 +152,9 @@ fun BpLogScreen(
                             Text(
                                 text = "BP Log",
                                 fontFamily = JakartaFont,
-                                fontSize = 12.sp,
-                                color = if (!showWeightPanel) Color.White.copy(alpha = 0.9f) else InkSecondary
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.5.sp,
+                                color = if (!showWeightPanel) Color.White.copy(alpha = 0.94f) else InkSecondary
                             )
                         }
                     }
@@ -176,8 +183,9 @@ fun BpLogScreen(
                             Text(
                                 text = "Weight Log",
                                 fontFamily = JakartaFont,
-                                fontSize = 12.sp,
-                                color = if (showWeightPanel) Color.White.copy(alpha = 0.9f) else InkSecondary
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.5.sp,
+                                color = if (showWeightPanel) Color.White.copy(alpha = 0.94f) else InkSecondary
                             )
                         }
                     }
@@ -218,21 +226,41 @@ fun BpLogScreen(
                     )
                 }
 
-                // Voice Input (handles 1 or 2 spoken numbers like "120 80")
+                // Hands-Free Offline Auto-Listening Voice (starts automatically — zero button press!)
                 VoiceNumberButton(
                     accentColor = CardTeal,
+                    autoStart = true,
+                    pauseRestartToken = pauseVoiceToken,
+                    exampleHintTe = "ఉదా: \"120 బై 80\" అని చెప్పండి",
+                    exampleHintEn = "Offline auto-listen • Say both numbers together",
                     onNumbersRecognized = { nums ->
                         if (nums.size >= 2) {
-                            systolic = nums[0].toString().take(3)
-                            diastolic = nums[1].toString().take(3)
-                            helperMessage = "వాయిస్ ద్వారా వచ్చింది / Filled: $systolic / $diastolic"
+                            val sys = nums[0].toString().take(3)
+                            val dia = nums[1].toString().take(3)
+                            systolic = sys
+                            diastolic = dia
+                            helperMessage = "🎙️ వాయిస్ ద్వారా నమోదైంది: $sys / $dia mmHg. చూసి Save నొక్కండి."
+                            speakConfirm(
+                                "బీపీ $sys బై $dia నమోదు చేశాము. దయచేసి చూసి సేవ్ నొక్కండి.",
+                                "BP $sys over $dia entered. Please check and tap Save."
+                            )
                         } else if (editingSystolic) {
-                            systolic = nums[0].toString().take(3)
+                            val sys = nums[0].toString().take(3)
+                            systolic = sys
                             editingSystolic = false
-                            helperMessage = "పై నంబరు: $systolic. ఇప్పుడు కింది నంబరు చెప్పండి / Now enter Diastolic."
+                            helperMessage = "పై నంబరు: $sys. ఇప్పుడు కింది నంబరు చెప్పండి."
+                            speakConfirm(
+                                "పై నంబరు $sys. ఇప్పుడు కింది నంబరు చెప్పండి.",
+                                "Top number $sys. Now say the bottom number."
+                            )
                         } else {
-                            diastolic = nums[0].toString().take(3)
-                            helperMessage = "కింది నంబరు: $diastolic"
+                            val dia = nums[0].toString().take(3)
+                            diastolic = dia
+                            helperMessage = "కింది నంబరు: $dia. చూసి Save నొక్కండి."
+                            speakConfirm(
+                                "కింది నంబరు $dia. దయచేసి చూసి సేవ్ నొక్కండి.",
+                                "Bottom number $dia. Please check and tap Save."
+                            )
                         }
                     },
                     onError = { msg -> helperMessage = msg }
@@ -261,19 +289,28 @@ fun BpLogScreen(
                 }
 
                 if (!helperMessage.isNullOrBlank()) {
+                    val (bgCol, borderCol, inkCol) = when (helperLevel) {
+                        BadgeLevel.DANGER -> Triple(SugarRedTint, EmergencyCrimson, EmergencyCrimson)
+                        BadgeLevel.CAUTION -> Triple(CautionAmberTint, CautionAmber, Color(0xFF92400E))
+                        BadgeLevel.OK -> Triple(MedGreenTint, MedGreen, Color(0xFF14532D))
+                        null -> Triple(SoftCreamSurface, BorderStone, InkPrimary)
+                    }
                     Surface(
-                        color = SoftCreamSurface,
-                        border = BorderStroke(1.5.dp, BorderStone),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        color = bgCol,
+                        border = BorderStroke(2.dp, borderCol),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("bp_voice_feedback_banner")
                     ) {
                         Text(
                             text = helperMessage.orEmpty(),
                             fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
-                            color = InkPrimary,
-                            modifier = Modifier.padding(10.dp),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            lineHeight = 24.sp,
+                            color = inkCol,
+                            modifier = Modifier.padding(12.dp),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -313,13 +350,21 @@ fun BpLogScreen(
                         val sys = systolic.toIntOrNull()
                         val dia = diastolic.toIntOrNull()
                         if (sys == null || dia == null || sys !in 60..280 || dia !in 30..180) {
+                            helperLevel = BadgeLevel.DANGER
                             helperMessage = "రెండు సరైన నంబర్లు నమోదు చేయండి / Enter valid Systolic (60–280) & Diastolic (30–180)"
                         } else {
+                            val announcement = HealthSafetyUtils.bpVoiceAnnouncement(userName, sys, dia)
                             onSave(sys, dia)
                             systolic = ""
                             diastolic = ""
                             editingSystolic = true
-                            helperMessage = null
+                            helperLevel = announcement.level
+                            helperMessage = announcement.textTe
+                            pauseVoiceToken += 1
+                            // DangerAlertOverlay already speaks 2x on DANGER; speak immediately for OK / CAUTION
+                            if (announcement.level != BadgeLevel.DANGER) {
+                                speakConfirm(announcement.textTe, announcement.textEn)
+                            }
                         }
                     },
                     modifier = Modifier
@@ -460,7 +505,7 @@ fun BpLogScreen(
                 }
                 }
 
-                Spacer(modifier = Modifier.height(76.dp))
+                Spacer(modifier = Modifier.height(104.dp))
                 DisclaimerFooter()
             }
         }

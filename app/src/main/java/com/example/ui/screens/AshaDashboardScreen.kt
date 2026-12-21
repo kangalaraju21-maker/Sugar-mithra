@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -135,6 +136,9 @@ fun AshaDashboardScreen(
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .align(Alignment.CenterHorizontally)
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -200,7 +204,7 @@ fun AshaDashboardScreen(
                                         text = "Home Visit Due (3+ days)",
                                         fontFamily = JakartaFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp,
+                                        fontSize = 13.sp,
                                         color = if (homeVisitOnly) Color.White else InkSecondary
                                     )
                                 }
@@ -413,7 +417,7 @@ private fun PatientRowCard(
                         text = "${patient.alertLevel.labelTe} / ${patient.alertLevel.labelEn}",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = badgeFg,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
@@ -454,7 +458,8 @@ private fun PatientRowCard(
                 Text(
                     text = "Code: ${patient.familyCode} • ${patient.phone}",
                     fontFamily = JakartaFont,
-                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                     color = InkSecondary
                 )
                 if (patient.daysSinceLastLog >= 3) {
@@ -462,7 +467,7 @@ private fun PatientRowCard(
                         text = "ఇంటికి వెళ్లాలి (${patient.daysSinceLastLog}d)",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = CautionAmber
                     )
                 }
@@ -481,8 +486,12 @@ private fun AshaPatientDetail(
 ) {
     var noteDraft by remember(patient.id, existingNote) { mutableStateOf(existingNote) }
 
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
-        modifier = modifier.padding(horizontal = 16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 520.dp)
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -635,5 +644,6 @@ private fun AshaPatientDetail(
             }
             Spacer(modifier = Modifier.height(80.dp))
         }
+    }
     }
 }

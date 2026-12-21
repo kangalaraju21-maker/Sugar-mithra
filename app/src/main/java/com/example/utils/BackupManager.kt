@@ -157,6 +157,9 @@ object BackupManager {
                     put("open24Hours", it.open24Hours)
                     put("distanceKm", it.distanceKm)
                     put("address", it.address)
+                    if (it.latitude != null) put("latitude", it.latitude)
+                    if (it.longitude != null) put("longitude", it.longitude)
+                    put("supportsTeleOrder", it.supportsTeleOrder)
                 })
             }
         })
@@ -334,7 +337,10 @@ object BackupManager {
                         phone = o.optString("phone", ""),
                         open24Hours = o.optBoolean("open24Hours", false),
                         distanceKm = o.optDouble("distanceKm", 1.0),
-                        address = o.optString("address", "")
+                        address = o.optString("address", ""),
+                        latitude = if (o.has("latitude") && !o.isNull("latitude")) o.optDouble("latitude") else null,
+                        longitude = if (o.has("longitude") && !o.isNull("longitude")) o.optDouble("longitude") else null,
+                        supportsTeleOrder = o.optBoolean("supportsTeleOrder", false)
                     )
                 )
             }

@@ -129,12 +129,15 @@ data class SymptomCheckEntity(
 data class CustomClinicEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val type: String, // "PHC", "GOVT", "PRIVATE"
+    val type: String, // "PHC", "GOVT", "PRIVATE", "PHARMACY"
     val village: String,
     val phone: String,
     val open24Hours: Boolean = false,
     val distanceKm: Double = 1.0,
-    val address: String = ""
+    val address: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val supportsTeleOrder: Boolean = false
 )
 
 sealed class AppScreen(val route: String) {

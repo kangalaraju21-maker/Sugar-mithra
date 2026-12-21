@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -87,15 +88,15 @@ fun DisclaimerFooter(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "⚠️ ${strings.disclaimerPrimary}",
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
                 color = DisclaimerInk,
                 textAlign = TextAlign.Center
             )
@@ -103,8 +104,8 @@ fun DisclaimerFooter(
                 text = strings.disclaimerSecondary,
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
                 color = DisclaimerInk,
                 textAlign = TextAlign.Center
             )
@@ -238,16 +239,16 @@ fun SahayamTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
                 onClick = onBack,
                 shape = androidx.compose.foundation.shape.CircleShape,
                 color = Color.White,
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(52.dp)
                     .testTag("back_button")
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -255,7 +256,7 @@ fun SahayamTopBar(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
                         tint = com.example.ui.theme.PrimaryTeal,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
@@ -267,17 +268,17 @@ fun SahayamTopBar(
                     text = titleTe,
                     fontFamily = NotoTeluguFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
-                    lineHeight = 30.sp,
+                    fontSize = 26.sp,
+                    lineHeight = 32.sp,
                     color = Color.White
                 )
                 Text(
                     text = titleEn,
                     fontFamily = JakartaFont,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    color = Color.White.copy(alpha = 0.88f)
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    color = Color.White.copy(alpha = 0.9f)
                 )
             }
         }
@@ -306,45 +307,69 @@ fun SahayamBottomNav(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .widthIn(max = 520.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
             .testTag("sahayam_bottom_nav"),
-        shape = RoundedCornerShape(24.dp),
-        color = SurfaceWhite,
-        border = BorderStroke(1.dp, BorderStone),
-        shadowElevation = 10.dp
+        shape = RoundedCornerShape(28.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.28f)),
+        shadowElevation = 14.dp
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tabs.forEach { tab ->
-                val selected = currentScreen == tab.screen ||
-                    (tab.screen == com.example.data.AppScreen.Settings && currentScreen == com.example.data.AppScreen.Privacy)
-                Surface(
-                    onClick = { onNavigate(tab.screen) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (selected) com.example.ui.theme.TealTint else Color.Transparent,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 52.dp)
-                        .testTag(tab.testTag)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    ) {
-                        Text(text = tab.emoji, fontSize = 18.sp)
-                        Text(
-                            text = tab.labelTe,
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.5.sp,
-                            color = if (selected) com.example.ui.theme.PrimaryTeal else InkSecondary
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            com.example.ui.theme.PrimaryTeal,
+                            com.example.ui.theme.TealGradientDark
                         )
+                    )
+                )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 7.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEach { tab ->
+                    val selected = currentScreen == tab.screen ||
+                        (tab.screen == com.example.data.AppScreen.Settings && currentScreen == com.example.data.AppScreen.Privacy)
+                    Surface(
+                        onClick = { onNavigate(tab.screen) },
+                        shape = RoundedCornerShape(21.dp),
+                        color = if (selected) SurfaceWhite else Color.Transparent,
+                        shadowElevation = if (selected) 4.dp else 0.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 64.dp)
+                            .testTag(tab.testTag)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(vertical = 5.dp, horizontal = 2.dp)
+                        ) {
+                            Text(text = tab.emoji, fontSize = 24.sp)
+                            Text(
+                                text = tab.labelTe,
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                lineHeight = 16.sp,
+                                color = if (selected) com.example.ui.theme.TealGradientDark else Color.White
+                            )
+                            Text(
+                                text = tab.labelEn,
+                                fontFamily = JakartaFont,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                lineHeight = 14.sp,
+                                color = if (selected) com.example.ui.theme.PrimaryTeal else Color.White.copy(alpha = 0.92f)
+                            )
+                        }
                     }
                 }
             }
@@ -435,12 +460,12 @@ fun EmergencyDialButton(
         },
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 90.dp)
+            .heightIn(min = 96.dp)
             .testTag("emergency_call_button"),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = EmergencyCrimson,
         border = BorderStroke(3.dp, EmergencyDarkRed),
-        shadowElevation = 6.dp
+        shadowElevation = 8.dp
     ) {
         Row(
             modifier = Modifier
@@ -450,7 +475,7 @@ fun EmergencyDialButton(
                         listOf(Color(0xFFDC2626), Color(0xFFB91C1C))
                     )
                 )
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -458,7 +483,7 @@ fun EmergencyDialButton(
                 imageVector = Icons.Rounded.Call,
                 contentDescription = "అత్యవసరం $emergencyNumber",
                 tint = Color.White,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(42.dp)
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column {
@@ -466,17 +491,17 @@ fun EmergencyDialButton(
                     text = "🚨 అత్యవసరం $emergencyNumber",
                     fontFamily = NotoTeluguFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 26.sp,
-                    lineHeight = 31.sp,
+                    fontSize = 28.sp,
+                    lineHeight = 33.sp,
                     color = Color.White
                 )
                 Text(
                     text = "Emergency $emergencyNumber — Tap to Call",
                     fontFamily = JakartaFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    lineHeight = 19.sp,
-                    color = Color.White.copy(alpha = 0.94f)
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    color = Color.White.copy(alpha = 0.95f)
                 )
             }
         }
@@ -555,7 +580,7 @@ fun LargeNumberPad(
                         text = "Clear",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
+                        fontSize = 13.5.sp,
                         color = InkSecondary
                     )
                 }
@@ -599,7 +624,7 @@ fun LargeNumberPad(
                         text = "Delete",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
+                        fontSize = 13.5.sp,
                         color = InkSecondary
                     )
                 }
@@ -837,6 +862,37 @@ fun DangerAlertOverlay(
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    HealthSafetyUtils.sendWhatsAppAlert(context, familyPhone, alert.smsBody)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 74.dp)
+                    .testTag("danger_send_whatsapp_button"),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF15803D),
+                    contentColor = Color.White
+                ),
+                border = BorderStroke(2.dp, Color.White)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "📲 కుటుంబానికి WhatsApp అలర్ట్",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    )
+                    Text(
+                        text = "Send WhatsApp Alert to Family",
+                        fontFamily = JakartaFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp
                     )
                 }
             }

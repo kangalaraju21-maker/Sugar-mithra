@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default-deny everything unless explicitly allowed below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidClinic(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.type is string && data.type in ['PHC', 'GOVT', 'PRIVATE', 'PHARMACY'] &&
+        data.village is string && data.village.size() >= 2 && data.village.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24 &&
+        data.address is string && data.address.size() <= 240 &&
+        data.distanceKm is number && data.distanceKm >= 0.0 && data.distanceKm <= 5000.0 &&
+        data.open24Hours is bool &&
+        data.supportsTeleOrder is bool &&
+        data.published is bool &&
+        (!('latitude' in data) || data.latitude == null || (data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0)) &&
+        (!('longitude' in data) || data.longitude == null || (data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 80)) &&
+        (!('areaName' in data) || data.areaName == null || (data.areaName is string && data.areaName.size() <= 80)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Shared Hospitals & Medical Stores Directory
+    match /clinics/{clinicId} {
+      // Signed-in users can read published listings (or their own unpublished drafts)
+      allow get: if isSignedIn() && isValidId(clinicId) && (
+        existing().published == true || existing().ownerId == request.auth.uid
+      );
+
+      // List enforces rule-level filter matching Kotlin query: .whereEqualTo("published", true)
+      allow list: if isSignedIn() && resource.data.published == true;
+
+      // CREATE: owner must match auth UID, published must be true, strict allowlisted keys
+      allow create: if isSignedIn() &&
+        isValidId(clinicId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().published == true &&
+        incoming().keys().hasAll([
+          'ownerId', 'name', 'type', 'village', 'phone', 'address',
+          'distanceKm', 'open24Hours', 'supportsTeleOrder', 'published',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'name', 'type', 'village', 'phone', 'address',
+          'distanceKm', 'open24Hours', 'supportsTeleOrder', 'published',
+          'latitude', 'longitude', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidClinic(incoming());
+
+      // UPDATE: validation helper first, strictly owner-only, immutable ownerId & createdAt
+      allow update: if isSignedIn() &&
+        isValidId(clinicId) &&
+        isValidClinic(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'type', 'village', 'phone', 'address', 'distanceKm',
+          'open24Hours', 'supportsTeleOrder', 'latitude', 'longitude',
+          'published', 'updatedAt'
+        ]);
+
+      // DELETE: strictly owner-only
+      allow delete: if isSignedIn() &&
+        isValidId(clinicId) &&
+        existing().ownerId == request.auth.uid;
+    }
+
+    // Private User Profile / Location Preferences
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'areaName', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'areaName', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    function isValidFamilyShare(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.patientName is string && data.patientName.size() <= 80 &&
+        data.latestSugar is string && data.latestSugar.size() <= 32 &&
+        data.latestSugarDate is string && data.latestSugarDate.size() <= 40 &&
+        data.latestBp is string && data.latestBp.size() <= 32 &&
+        data.latestBpDate is string && data.latestBpDate.size() <= 40 &&
+        data.medsTakenCount is int && data.medsTakenCount >= 0 && data.medsTakenCount <= 200 &&
+        data.medsTotalCount is int && data.medsTotalCount >= 0 && data.medsTotalCount <= 200 &&
+        data.missedMedsSummary is string && data.missedMedsSummary.size() <= 500 &&
+        data.medicinesSummary is string && data.medicinesSummary.size() <= 1000 &&
+        data.recentLogsSummary is string && data.recentLogsSummary.size() <= 1200 &&
+        data.emergencyPhone is string && data.emergencyPhone.size() <= 24 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Opt-in Live Family Sync Summaries (readable by exact code; no broad listing)
+    match /familyShares/{shareCode} {
+      allow get: if isSignedIn() && isValidId(shareCode);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(shareCode) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'ownerId', 'patientName', 'latestSugar', 'latestSugarDate',
+          'latestBp', 'latestBpDate', 'medsTakenCount', 'medsTotalCount',
+          'missedMedsSummary', 'medicinesSummary', 'recentLogsSummary',
+          'emergencyPhone', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'patientName', 'latestSugar', 'latestSugarDate',
+          'latestBp', 'latestBpDate', 'medsTakenCount', 'medsTotalCount',
+          'missedMedsSummary', 'medicinesSummary', 'recentLogsSummary',
+          'emergencyPhone', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidFamilyShare(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(shareCode) &&
+        isValidFamilyShare(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'patientName', 'latestSugar', 'latestSugarDate',
+          'latestBp', 'latestBpDate', 'medsTakenCount', 'medsTotalCount',
+          'missedMedsSummary', 'medicinesSummary', 'recentLogsSummary',
+          'emergencyPhone', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() &&
+        isValidId(shareCode) &&
+        existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -173,9 +173,9 @@ fun MedicineCategoryTabs(
                         text = category.labelEn,
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                        color = if (isSelected) Color.White.copy(alpha = 0.92f) else InkSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        color = if (isSelected) Color.White.copy(alpha = 0.94f) else InkSecondary,
                         textAlign = TextAlign.Center
                     )
                 }

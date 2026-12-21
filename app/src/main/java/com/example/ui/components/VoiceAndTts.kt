@@ -10,30 +10,44 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -41,23 +55,50 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.data.SugarMealType
 import com.example.ui.theme.CardTeal
 import com.example.ui.theme.EmergencyCrimson
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
+import com.example.ui.theme.PrimaryTeal
 import com.example.ui.theme.SurfaceWhite
+import com.example.ui.theme.TealGradientDark
+import com.example.ui.theme.TealTint
 import com.example.utils.TeluguSpeechParser
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
 fun VoiceNumberButton(
     modifier: Modifier = Modifier,
     accentColor: Color = CardTeal,
+    autoStart: Boolean = false,
+    pauseRestartToken: Int = 0,
+    exampleHintTe: String = "ఉదా: \"145\" అని చెప్పండి",
+    exampleHintEn: String = "Hands-free offline • Say the reading",
     onNumbersRecognized: (List<Int>) -> Unit,
+    onMealTypeRecognized: ((SugarMealType) -> Unit)? = null,
     onError: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val currentOnNumbers by rememberUpdatedState(onNumbersRecognized)
+    val currentOnMeal by rememberUpdatedState(onMealTypeRecognized)
+    val currentOnError by rememberUpdatedState(onError)
+
     var isListening by remember { mutableStateOf(false) }
+    var autoModeEnabled by remember { mutableStateOf(autoStart) }
+    var useEnglishFallback by remember { mutableStateOf(false) }
+    var permissionRequestedOnce by remember { mutableStateOf(false) }
+    var restartJob by remember { mutableStateOf<Job?>(null) }
+    var lastHeardText by remember { mutableStateOf<String?>(null) }
+    var consecutiveRestarts by remember { mutableIntStateOf(0) }
+    var isDisposed by remember { mutableStateOf(false) }
 
     val recognizer = remember {
         if (SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -65,53 +106,175 @@ fun VoiceNumberButton(
         } else null
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            runCatching { recognizer?.destroy() }
+    fun cancelScheduledRestart() {
+        restartJob?.cancel()
+        restartJob = null
+    }
+
+    fun stopListeningNow(disableAuto: Boolean) {
+        if (disableAuto) autoModeEnabled = false
+        cancelScheduledRestart()
+        isListening = false
+        runCatching { recognizer?.stopListening() }
+        runCatching { recognizer?.cancel() }
+    }
+
+    fun scheduleRestart(delayMs: Long) {
+        if (!autoModeEnabled || isDisposed || recognizer == null) return
+        if (consecutiveRestarts >= 15) {
+            autoModeEnabled = false
+            return
+        }
+        cancelScheduledRestart()
+        restartJob = scope.launch {
+            delay(delayMs)
+            if (!isDisposed && autoModeEnabled && !isListening) {
+                consecutiveRestarts += 1
+                val localeTag = if (useEnglishFallback) "en-IN" else "te-IN"
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                }
+                runCatching {
+                    isListening = true
+                    recognizer.startListening(intent)
+                }.onFailure {
+                    isListening = false
+                    autoModeEnabled = false
+                    currentOnError("వాయిస్ ప్రారంభం కాలేదు / Could not start offline voice.")
+                }
+            }
         }
     }
 
-    fun startListeningNow() {
+    fun startListeningNow(forceManual: Boolean = false) {
         if (recognizer == null) {
-            onError("వాయిస్ ఫీచర్ ఈ ఫోన్‌లో అందుబాటులో లేదు / Voice input is unavailable on this device")
+            currentOnError("వాయిస్ ఫీచర్ ఈ ఫోన్‌లో అందుబాటులో లేదు / Voice input is unavailable on this device")
             return
         }
+        if (forceManual) {
+            consecutiveRestarts = 0
+            autoModeEnabled = true
+        }
+        cancelScheduledRestart()
+
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { isListening = true }
-            override fun onBeginningOfSpeech() { isListening = true }
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (!isDisposed) isListening = true
+            }
+
+            override fun onBeginningOfSpeech() {
+                if (!isDisposed) isListening = true
+            }
+
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() { isListening = false }
-            override fun onError(error: Int) {
-                isListening = false
-                onError("మళ్లీ మాట్లాడండి / Could not hear a number. Try again or use keypad.")
+            override fun onEndOfSpeech() {
+                if (!isDisposed) isListening = false
             }
-            override fun onResults(results: Bundle?) {
+
+            override fun onError(error: Int) {
+                if (isDisposed) return
                 isListening = false
-                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val numbers = TeluguSpeechParser.extractNumbers(matches)
-                if (numbers.isNotEmpty()) {
-                    onNumbersRecognized(numbers)
-                } else {
-                    onError("నంబరు వినిపించలేదు. ఉదా: \"180\" / No number heard. Try saying \"180\".")
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH,
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                        if (autoModeEnabled) {
+                            scheduleRestart(900L)
+                        } else {
+                            currentOnError("మళ్లీ మాట్లాడండి / Could not hear a number. Try again or use keypad.")
+                        }
+                    }
+
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
+                        if (!useEnglishFallback) {
+                            useEnglishFallback = true
+                            scheduleRestart(500L)
+                        } else {
+                            autoModeEnabled = false
+                            currentOnError("ఆఫ్‌లైన్ వాయిస్ ప్యాక్ లేదు. కీప్యాడ్ వాడండి / Offline voice pack missing.")
+                        }
+                    }
+
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                        autoModeEnabled = false
+                        currentOnError("మైక్రోఫోన్ అనుమతి అవసరం / Microphone permission is needed.")
+                    }
+
+                    else -> {
+                        if (autoModeEnabled) {
+                            scheduleRestart(1600L)
+                        } else {
+                            currentOnError("మళ్లీ ప్రయత్నించండి / Voice paused. Tap Speak or use keypad.")
+                        }
+                    }
                 }
             }
-            override fun onPartialResults(partialResults: Bundle?) = Unit
+
+            override fun onResults(results: Bundle?) {
+                if (isDisposed) return
+                isListening = false
+                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                val detectedMeal = TeluguSpeechParser.detectMealType(matches)
+                if (detectedMeal != null) {
+                    currentOnMeal?.invoke(detectedMeal)
+                }
+                val numbers = TeluguSpeechParser.extractNumbers(matches)
+                if (numbers.isNotEmpty()) {
+                    consecutiveRestarts = 0
+                    lastHeardText = matches.firstOrNull()
+                    currentOnNumbers(numbers)
+                    // Wait politely so TTS confirmation finishes without triggering mic feedback
+                    if (autoModeEnabled) {
+                        scheduleRestart(3200L)
+                    }
+                } else if (detectedMeal != null) {
+                    lastHeardText = matches.firstOrNull()
+                    if (autoModeEnabled) {
+                        scheduleRestart(1400L)
+                    }
+                } else {
+                    if (autoModeEnabled) {
+                        scheduleRestart(900L)
+                    } else {
+                        currentOnError("నంబరు వినిపించలేదు. $exampleHintTe / No number heard.")
+                    }
+                }
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (isDisposed) return
+                val partials = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                if (partials.isNotEmpty()) {
+                    lastHeardText = partials.first()
+                }
+            }
+
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
+
+        val localeTag = if (useEnglishFallback) "en-IN" else "te-IN"
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "te-IN")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "te-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
         runCatching {
             isListening = true
             recognizer.startListening(intent)
         }.onFailure {
             isListening = false
-            onError("వాయిస్ ప్రారంభం కాలేదు / Could not start voice input.")
+            autoModeEnabled = false
+            currentOnError("వాయిస్ ప్రారంభం కాలేదు / Could not start offline voice.")
         }
     }
 
@@ -119,24 +282,70 @@ fun VoiceNumberButton(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            startListeningNow()
+            startListeningNow(forceManual = true)
         } else {
-            onError("మైక్రోఫోన్ అనుమతి అవసరం / Microphone permission is needed for voice input.")
+            autoModeEnabled = false
+            currentOnError("మైక్రోఫోన్ అనుమతి అవసరం / Microphone permission is needed for hands-free voice.")
         }
     }
 
-    Button(
+    // Automatically start offline hands-free listening when the screen opens (zero button press!)
+    LaunchedEffect(autoStart) {
+        if (autoStart && recognizer != null) {
+            val hasPerm = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasPerm) {
+                delay(350L)
+                if (!isDisposed) startListeningNow(forceManual = true)
+            } else if (!permissionRequestedOnce) {
+                permissionRequestedOnce = true
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    // Pause briefly if parent signals reading was saved or cleared externally
+    LaunchedEffect(pauseRestartToken) {
+        if (pauseRestartToken > 0) {
+            stopListeningNow(disableAuto = true)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            isDisposed = true
+            cancelScheduledRestart()
+            runCatching { recognizer?.cancel() }
+            runCatching { recognizer?.destroy() }
+        }
+    }
+
+    val pulseTransition = rememberInfiniteTransition(label = "micPulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 750),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseScale"
+    )
+
+    val activeColor = if (isListening) PrimaryTeal else accentColor
+
+    Surface(
         onClick = {
-            if (isListening) {
-                runCatching { recognizer?.stopListening() }
-                isListening = false
+            if (isListening || autoModeEnabled) {
+                stopListeningNow(disableAuto = true)
             } else {
                 val hasPerm = ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.RECORD_AUDIO
                 ) == PackageManager.PERMISSION_GRANTED
                 if (hasPerm) {
-                    startListeningNow()
+                    startListeningNow(forceManual = true)
                 } else {
                     permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
@@ -144,31 +353,103 @@ fun VoiceNumberButton(
         },
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 66.dp)
+            .heightIn(min = 76.dp)
             .testTag("voice_input_button"),
-        shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (isListening) EmergencyCrimson else accentColor,
-            contentColor = SurfaceWhite
+        shape = RoundedCornerShape(22.dp),
+        color = if (isListening) TealTint else SurfaceWhite,
+        border = BorderStroke(
+            width = if (isListening) 2.5.dp else 1.5.dp,
+            color = if (isListening) PrimaryTeal else activeColor.copy(alpha = 0.45f)
         ),
-        border = BorderStroke(2.dp, if (isListening) Color.Yellow else Color.Transparent)
+        shadowElevation = if (isListening) 6.dp else 2.dp
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                contentDescription = if (isListening) "ఆపండి / Stop" else "మాట్లాడండి / Speak",
-                modifier = Modifier.size(30.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .scale(if (isListening) pulseScale else 1f)
+                    .background(
+                        color = if (isListening) EmergencyCrimson else activeColor,
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isListening) Icons.Rounded.Mic else Icons.Rounded.MicOff,
+                    contentDescription = if (isListening) "వింటున్నాను / Listening" else "మాట్లాడండి / Speak",
+                    tint = SurfaceWhite,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+
             Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = if (isListening) "వింటున్నాను... / Listening..." else "మాట్లాడండి / Speak (te-IN)",
-                fontFamily = NotoTeluguFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
-            )
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isListening) {
+                        "🎙️ వింటున్నాను... మాట్లాడండి!"
+                    } else if (autoModeEnabled) {
+                        "మళ్లీ వినేందుకు సిద్ధం..."
+                    } else {
+                        "మాట్లాడి నమోదు చేయండి"
+                    },
+                    fontFamily = NotoTeluguFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 19.sp,
+                    color = if (isListening) TealGradientDark else InkPrimary
+                )
+                Text(
+                    text = if (isListening) {
+                        if (useEnglishFallback) "$exampleHintTe • Offline EN" else exampleHintTe
+                    } else {
+                        exampleHintEn
+                    },
+                    fontFamily = NotoTeluguFont,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.5.sp,
+                    color = InkSecondary
+                )
+                if (!lastHeardText.isNullOrBlank() && isListening) {
+                    Text(
+                        text = "\"${lastHeardText}\"",
+                        fontFamily = JakartaFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = PrimaryTeal
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (isListening || autoModeEnabled) EmergencyCrimson.copy(alpha = 0.12f) else TealTint,
+                border = BorderStroke(
+                    1.dp,
+                    if (isListening || autoModeEnabled) EmergencyCrimson.copy(alpha = 0.4f) else PrimaryTeal.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (isListening || autoModeEnabled) "ఆపండి\nPause" else "మొదలు\nStart",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        lineHeight = 16.sp,
+                        color = if (isListening || autoModeEnabled) EmergencyCrimson else PrimaryTeal
+                    )
+                }
+            }
         }
     }
 }
@@ -222,12 +503,33 @@ fun rememberLocalizedSpeaker(
 ): (primaryText: String, fallbackEnText: String, repeatCount: Int) -> Unit {
     val context = LocalContext.current
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+    var isReady by remember { mutableStateOf(false) }
+    var pendingSpeech by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
+
+    fun speakNow(engine: TextToSpeech, primaryText: String, fallbackEnText: String, repeatCount: Int) {
+        val targetLocale = Locale.forLanguageTag(language.localeTag)
+        val targetAvailable = engine.isLanguageAvailable(targetLocale) >= TextToSpeech.LANG_AVAILABLE
+        val textToSpeak: String
+        if (targetAvailable) {
+            engine.language = targetLocale
+            textToSpeak = primaryText
+        } else {
+            engine.language = Locale.US
+            textToSpeak = fallbackEnText
+        }
+        val safeRepeats = repeatCount.coerceIn(1, 3)
+        for (i in 0 until safeRepeats) {
+            val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            engine.speak(textToSpeak, mode, null, "sahayam_loc_${i}_${System.currentTimeMillis()}")
+        }
+    }
 
     DisposableEffect(Unit) {
         var engine: TextToSpeech? = null
         engine = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 engine?.setSpeechRate(0.88f)
+                isReady = true
             }
         }
         tts = engine
@@ -239,25 +541,22 @@ fun rememberLocalizedSpeaker(
         }
     }
 
-    return remember(tts, language) {
+    LaunchedEffect(isReady, tts, pendingSpeech) {
+        val engine = tts
+        val queued = pendingSpeech
+        if (isReady && engine != null && queued != null) {
+            speakNow(engine, queued.first, queued.second, queued.third)
+            pendingSpeech = null
+        }
+    }
+
+    return remember(tts, isReady, language) {
         { primaryText, fallbackEnText, repeatCount ->
             val engine = tts
-            if (engine != null) {
-                val targetLocale = Locale.forLanguageTag(language.localeTag)
-                val targetAvailable = engine.isLanguageAvailable(targetLocale) >= TextToSpeech.LANG_AVAILABLE
-                val textToSpeak: String
-                if (targetAvailable) {
-                    engine.language = targetLocale
-                    textToSpeak = primaryText
-                } else {
-                    engine.language = Locale.US
-                    textToSpeak = fallbackEnText
-                }
-                val safeRepeats = repeatCount.coerceIn(1, 3)
-                for (i in 0 until safeRepeats) {
-                    val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                    engine.speak(textToSpeak, mode, null, "sahayam_loc_${i}_${System.currentTimeMillis()}")
-                }
+            if (engine != null && isReady) {
+                speakNow(engine, primaryText, fallbackEnText, repeatCount)
+            } else {
+                pendingSpeech = Triple(primaryText, fallbackEnText, repeatCount)
             }
         }
     }

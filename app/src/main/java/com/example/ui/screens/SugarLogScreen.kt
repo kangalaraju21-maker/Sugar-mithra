@@ -49,6 +49,7 @@ import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.LargeNumberPad
 import com.example.ui.components.SahayamTopBar
 import com.example.ui.components.VoiceNumberButton
+import com.example.ui.components.rememberEmergencySpeaker
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.CardTeal
 import com.example.ui.theme.CautionAmber
@@ -68,10 +69,12 @@ import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.WarmPaperBg
 import com.example.utils.BadgeLevel
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.sugarVoiceAnnouncement
 
 @Composable
 fun SugarLogScreen(
     recentLogs: List<SugarLogEntity>,
+    userName: String = "",
     onSave: (Int, SugarMealType) -> Unit,
     onDelete: (Long) -> Unit,
     onBack: () -> Unit
@@ -81,7 +84,10 @@ fun SugarLogScreen(
     var digits by remember { mutableStateOf("") }
     var mealType by remember { mutableStateOf(SugarMealType.FASTING) }
     var helperMessage by remember { mutableStateOf<String?>(null) }
+    var helperLevel by remember { mutableStateOf<BadgeLevel?>(null) }
     var showMachineDialog by remember { mutableStateOf(false) }
+    var pauseVoiceToken by remember { mutableStateOf(0) }
+    val speakConfirm = rememberEmergencySpeaker()
 
     Box(
         modifier = Modifier
@@ -177,8 +183,8 @@ fun SugarLogScreen(
                                     text = option.labelEn,
                                     fontFamily = JakartaFont,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    color = if (selected) Color.White.copy(alpha = 0.92f) else InkSecondary,
+                                    fontSize = 13.sp,
+                                    color = if (selected) Color.White.copy(alpha = 0.94f) else InkSecondary,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -186,12 +192,25 @@ fun SugarLogScreen(
                     }
                 }
 
-                // Voice Input Button (te-IN)
+                // Hands-Free Offline Auto-Listening Voice (starts automatically — zero button press!)
                 VoiceNumberButton(
                     accentColor = CardTeal,
+                    autoStart = true,
+                    pauseRestartToken = pauseVoiceToken,
+                    exampleHintTe = "ఉదా: \"145\" లేదా \"తిన్న తర్వాత 180\"",
+                    exampleHintEn = "Offline auto-listen • Tap to pause or restart",
                     onNumbersRecognized = { nums ->
-                        digits = nums.first().toString().take(3)
-                        helperMessage = "వాయిస్ ద్వారా వచ్చింది / Filled by voice: $digits"
+                        val parsed = nums.first().toString().take(3)
+                        digits = parsed
+                        helperMessage = "🎙️ వాయిస్ ద్వారా నమోదైంది: $parsed mg/dL. చూసి Save నొక్కండి."
+                        speakConfirm(
+                            "షుగర్ $parsed నమోదు చేశాము. దయచేసి చూసి సేవ్ నొక్కండి.",
+                            "Sugar $parsed entered. Please check and tap Save."
+                        )
+                    },
+                    onMealTypeRecognized = { detectedMeal ->
+                        mealType = detectedMeal
+                        helperMessage = "సమయం ఎంచుకోబడింది: ${detectedMeal.labelTe} / ${detectedMeal.labelEn}"
                     },
                     onError = { msg -> helperMessage = msg }
                 )
@@ -219,19 +238,28 @@ fun SugarLogScreen(
                 }
 
                 if (!helperMessage.isNullOrBlank()) {
+                    val (bgCol, borderCol, inkCol) = when (helperLevel) {
+                        BadgeLevel.DANGER -> Triple(SugarRedTint, EmergencyCrimson, EmergencyCrimson)
+                        BadgeLevel.CAUTION -> Triple(CautionAmberTint, CautionAmber, Color(0xFF92400E))
+                        BadgeLevel.OK -> Triple(MedGreenTint, MedGreen, Color(0xFF14532D))
+                        null -> Triple(SoftCreamSurface, BorderStone, InkPrimary)
+                    }
                     Surface(
-                        color = SoftCreamSurface,
-                        border = BorderStroke(1.5.dp, BorderStone),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        color = bgCol,
+                        border = BorderStroke(2.dp, borderCol),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sugar_voice_feedback_banner")
                     ) {
                         Text(
                             text = helperMessage.orEmpty(),
                             fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
-                            color = InkPrimary,
-                            modifier = Modifier.padding(10.dp),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            lineHeight = 24.sp,
+                            color = inkCol,
+                            modifier = Modifier.padding(12.dp),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -258,11 +286,19 @@ fun SugarLogScreen(
                     onClick = {
                         val value = digits.toIntOrNull()
                         if (value == null || value !in 20..650) {
+                            helperLevel = BadgeLevel.DANGER
                             helperMessage = "దయచేసి సరైన నంబరు నమోదు చేయండి (20 - 650) / Enter a valid reading (20–650)"
                         } else {
+                            val announcement = HealthSafetyUtils.sugarVoiceAnnouncement(userName, value)
                             onSave(value, mealType)
                             digits = ""
-                            helperMessage = null
+                            helperLevel = announcement.level
+                            helperMessage = announcement.textTe
+                            pauseVoiceToken += 1
+                            // DangerAlertOverlay already speaks 2x on DANGER; speak immediately for OK / CAUTION
+                            if (announcement.level != BadgeLevel.DANGER) {
+                                speakConfirm(announcement.textTe, announcement.textEn)
+                            }
                         }
                     },
                     modifier = Modifier
@@ -411,7 +447,7 @@ fun SugarLogScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(76.dp))
+                Spacer(modifier = Modifier.height(104.dp))
                 DisclaimerFooter()
             }
         }

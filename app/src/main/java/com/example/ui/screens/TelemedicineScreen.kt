@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,13 +108,7 @@ fun TelemedicineScreen(
         val lastSugar = sugarLogs.firstOrNull()?.let { "${it.value} mg/dL" } ?: "N/A"
         val lastBp = bpLogs.firstOrNull()?.let { "${it.systolic}/${it.diastolic} mmHg" } ?: "N/A"
         val msg = "Sahayam Report for ${selectedDoctor.nameEn}:\nPatient: ${emergencyCard.name.ifBlank { "Member" }}\nLast Sugar: $lastSugar\nLast BP: $lastBp\nMedicines: ${emergencyCard.medicinesSummary.ifBlank { "See app" }}"
-        try {
-            val encoded = URLEncoder.encode(msg, "UTF-8")
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=$encoded"))
-            context.startActivity(intent)
-        } catch (_: Throwable) {
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-        }
+        HealthSafetyUtils.sendWhatsAppAlert(context, "", msg)
     }
 
     Column(
@@ -133,6 +128,9 @@ fun TelemedicineScreen(
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .align(Alignment.CenterHorizontally)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -362,7 +360,7 @@ fun TelemedicineScreen(
                                             text = slot,
                                             fontFamily = JakartaFont,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
+                                            fontSize = 13.5.sp,
                                             color = if (active) Color.White else InkPrimary
                                         )
                                     }

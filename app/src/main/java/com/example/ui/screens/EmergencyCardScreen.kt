@@ -175,7 +175,8 @@ fun EmergencyCardScreen(
                                         Text(
                                             text = "రక్తం / Blood",
                                             fontFamily = NotoTeluguFont,
-                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
                                             color = SugarRed
                                         )
                                     }
@@ -531,7 +532,8 @@ private fun ConditionPill(labelTe: String, labelEn: String, yes: Boolean, modifi
             Text(
                 text = labelEn,
                 fontFamily = JakartaFont,
-                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
                 color = InkSecondary
             )
         }

@@ -8,24 +8,42 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.AppScreen
+import com.example.data.ClinicItem
 import com.example.data.PinStage
+import com.example.firebase.CloudClinicRepository
+import com.example.firebase.CloudDirectoryUiState
+import com.example.firebase.CloudDirectoryViewModel
+import com.example.firebase.attemptAutoSignIn
 import com.example.ui.SahayamViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
 import com.example.ui.components.DangerAlertOverlay
 import com.example.ui.components.FloatingEmergencyButton
 import com.example.ui.components.SahayamBottomNav
@@ -59,20 +77,46 @@ import com.example.utils.UserRole
 
 class MainActivity : ComponentActivity() {
     private val viewModel: SahayamViewModel by viewModels()
+    private val launchedReminderMedId = mutableStateOf<Long?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleReminderIntent(intent)
         setContent {
             SahayamTheme {
-                SahayamAppRoot(viewModel = viewModel)
+                SahayamAppRoot(
+                    viewModel = viewModel,
+                    launchedReminderMedId = launchedReminderMedId.value,
+                    onConsumeLaunchedReminder = { launchedReminderMedId.value = null }
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleReminderIntent(intent)
+    }
+
+    private fun handleReminderIntent(intent: android.content.Intent?) {
+        val medId = intent?.getLongExtra(
+            com.example.notifications.MedicineAlarmScheduler.EXTRA_MED_ID,
+            -1L
+        ) ?: -1L
+        if (medId > 0L) {
+            launchedReminderMedId.value = medId
         }
     }
 }
 
 @Composable
-private fun SahayamAppRoot(viewModel: SahayamViewModel) {
+private fun SahayamAppRoot(
+    viewModel: SahayamViewModel,
+    launchedReminderMedId: Long? = null,
+    onConsumeLaunchedReminder: () -> Unit = {}
+) {
     val context = LocalContext.current
 
     val dpdpAgreed by viewModel.dpdpAgreed.collectAsStateWithLifecycle()
@@ -111,6 +155,56 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
     val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
     val isOnline = NetworkUtils.isDeviceOnline(context)
 
+    // Observe Firebase Auth state (Google Sign-In only; zero anonymous auth)
+    var currentUser by remember { mutableStateOf(runCatching { Firebase.auth.currentUser }.getOrNull()) }
+    DisposableEffect(Unit) {
+        val auth = runCatching { Firebase.auth }.getOrNull()
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth?.addAuthStateListener(listener)
+        onDispose {
+            auth?.removeAuthStateListener(listener)
+        }
+    }
+
+    // Attempt silent Credential Manager sign-in once app is unlocked
+    val currentUid = currentUser?.uid?.takeIf { it.isNotBlank() }
+    LaunchedEffect(pinStage, showSplash) {
+        if (!showSplash && pinStage == PinStage.UNLOCKED && currentUid == null) {
+            attemptAutoSignIn(context)
+        }
+    }
+
+    // UID-scoped CloudDirectoryViewModel (only created while signed in so no unauth Firestore listeners run)
+    val cloudViewModel: CloudDirectoryViewModel? = if (currentUid != null) {
+        key(currentUid) {
+            viewModel(
+                key = "cloud_dir_$currentUid",
+                factory = viewModelFactory {
+                    initializer {
+                        CloudDirectoryViewModel(
+                            repository = CloudClinicRepository(context.applicationContext),
+                            userId = currentUid
+                        )
+                    }
+                }
+            )
+        }
+    } else {
+        null
+    }
+
+    val cloudUiState: CloudDirectoryUiState = cloudViewModel?.uiState?.collectAsStateWithLifecycle()?.value
+        ?: CloudDirectoryUiState.Loading
+    val cloudClinics: List<ClinicItem> = remember(cloudUiState, currentUid) {
+        when (cloudUiState) {
+            is CloudDirectoryUiState.Success -> cloudUiState.clinics.map { it.toClinicItem(currentUid) }
+            else -> emptyList()
+        }
+    }
+    val cloudError: String? = (cloudUiState as? CloudDirectoryUiState.Error)?.message
+
     LaunchedEffect(feedback) {
         feedback?.let { msg ->
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -118,11 +212,65 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
         }
     }
 
+    val effectiveUserName = userName.ifBlank { emergencyCard.name }
     val emergencyNumber = emergencyCard.emergencyNumber.ifBlank { countryMode.emergencyNumber }
     val todayDateKey = HealthSafetyUtils.todayDateKey()
     val todayMedsTaken = medicines.count { it.lastTakenDate == todayDateKey }
     val latestSugarText = sugarLogs.firstOrNull()?.value?.toString() ?: "--"
     val latestBpText = bpLogs.firstOrNull()?.let { "${it.systolic}/${it.diastolic}" } ?: "--/--"
+
+    val speakPraiseTe = com.example.ui.components.rememberLocalizedSpeaker(com.example.utils.AppLanguage.TE)
+    var activeGlobalReminder by remember { mutableStateOf<com.example.utils.DueMedicineReminder?>(null) }
+    var dismissedReminderKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    // Keep daily offline AlarmManager reminders synchronized with saved medicines
+    LaunchedEffect(medicines) {
+        com.example.notifications.MedicineAlarmScheduler.syncAllReminders(context, medicines)
+    }
+
+    // Open reminder popup immediately when tapped from a local notification
+    LaunchedEffect(launchedReminderMedId, medicines, pinStage, showSplash) {
+        if (launchedReminderMedId != null && !showSplash && pinStage == PinStage.UNLOCKED) {
+            val med = medicines.firstOrNull { it.id == launchedReminderMedId }
+            if (med != null && med.lastTakenDate != todayDateKey) {
+                val isMissed = com.example.utils.MedicineReminderUtils.isMedicineMissedToday(med, todayDateKey)
+                val parsed = com.example.utils.MedicineReminderUtils.parseTimeLabelToHourMinute(med.timeLabel) ?: (8 to 0)
+                activeGlobalReminder = com.example.utils.DueMedicineReminder(
+                    medicine = med,
+                    scheduledHour24 = parsed.first,
+                    scheduledMinute = parsed.second,
+                    minutesOverdue = if (isMissed) com.example.utils.MedicineReminderUtils.MISSED_THRESHOLD_MINUTES else 0,
+                    isMissed = isMissed
+                )
+            }
+            onConsumeLaunchedReminder()
+        }
+    }
+
+    // Lightweight global ticker: checks every 30s if any tablet is due or missed (even on Home/Graph/Sugar screens!)
+    val isAppUnlocked = !showSplash && languageChosen && !editingLanguageOverlay &&
+        dpdpAgreed && pinStage == PinStage.UNLOCKED && !showRolePickerFromSettings
+    LaunchedEffect(isAppUnlocked, medicines, snoozedUntilMap, dangerAlert) {
+        if (!isAppUnlocked || dangerAlert != null) return@LaunchedEffect
+        while (true) {
+            val nowMs = System.currentTimeMillis()
+            val today = HealthSafetyUtils.todayDateKey()
+            val due = com.example.utils.MedicineReminderUtils.findDueOrMissedMedicine(
+                medicines = medicines,
+                todayKey = today,
+                snoozedUntilMap = snoozedUntilMap,
+                nowMillis = nowMs
+            )
+            if (due != null) {
+                val sessionKey = "${due.medicine.id}_${today}_${if (due.isMissed) "missed" else "due"}"
+                val snoozeExpired = (snoozedUntilMap[due.medicine.id] ?: 0L).let { it in 1L..nowMs }
+                if (activeGlobalReminder == null && (snoozeExpired || sessionKey !in dismissedReminderKeys)) {
+                    activeGlobalReminder = due
+                }
+            }
+            kotlinx.coroutines.delay(30_000L)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
@@ -208,6 +356,7 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                         )
                         AppScreen.SugarLog -> SugarLogScreen(
                             recentLogs = sugarLogs,
+                            userName = userName.ifBlank { emergencyCard.name },
                             onSave = viewModel::saveSugarLog,
                             onDelete = viewModel::deleteSugarLog,
                             onBack = viewModel::navigateBackHome
@@ -216,6 +365,7 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             recentLogs = bpLogs,
                             weightLogs = weightLogs,
                             heightCm = emergencyCard.heightCm,
+                            userName = userName.ifBlank { emergencyCard.name },
                             onSave = viewModel::saveBpLog,
                             onDelete = viewModel::deleteBpLog,
                             onSaveWeight = viewModel::saveWeightLog,
@@ -230,7 +380,10 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             onDeleteMedicine = viewModel::deleteMedicine,
                             onBack = viewModel::navigateBackHome,
                             snoozedUntilMap = snoozedUntilMap,
-                            onSnoozeMedicine = viewModel::snoozeMedicine
+                            onSnoozeMedicine = viewModel::snoozeMedicine,
+                            userName = effectiveUserName,
+                            customClinics = customClinics,
+                            cloudClinics = cloudClinics
                         )
                         AppScreen.Graph -> GraphScreen(
                             sugarLogs = sugarLogs,
@@ -255,6 +408,8 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             sugarLogs = sugarLogs,
                             bpLogs = bpLogs,
                             medicines = medicines,
+                            currentUserUid = currentUid,
+                            currentUserEmail = currentUser?.email,
                             onRegenerateCode = viewModel::regenerateFamilyCode,
                             onBack = viewModel::navigateBackHome
                         )
@@ -322,6 +477,9 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                             onBuildBackupJson = viewModel::buildBackupJson,
                             onRestoreBackupJson = viewModel::restoreBackupJson,
                             onNotify = viewModel::notify,
+                            cloudUserEmail = currentUser?.email,
+                            isCloudSignedIn = currentUid != null,
+                            cloudClinicCount = cloudClinics.size,
                             onBack = viewModel::navigateBackHome
                         )
                         AppScreen.Privacy -> PrivacyScreen(
@@ -346,9 +504,53 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                         )
                         AppScreen.NearestClinics -> NearestClinicsScreen(
                             customClinics = customClinics,
+                            cloudClinics = cloudClinics,
+                            currentUserUid = currentUid,
+                            currentUserEmail = currentUser?.email,
+                            cloudError = cloudError,
                             language = language,
-                            onAddCustomClinic = viewModel::addCustomClinic,
+                            userName = effectiveUserName,
+                            savedMedicines = medicines,
+                            onAddCustomClinic = { name, village, phone, type, open24h, distanceKm, address, lat, lng, teleOrder ->
+                                // Save locally for offline access
+                                viewModel.addCustomClinic(
+                                    name, village, phone, type, open24h, distanceKm, address, lat, lng, teleOrder
+                                )
+                                // Also publish to live shared Firestore directory when signed in and phone meets rule bounds
+                                if (phone.trim().length >= 6) {
+                                    cloudViewModel?.addClinicToCloud(
+                                        name = name,
+                                        village = village,
+                                        phone = phone,
+                                        type = type,
+                                        open24Hours = open24h,
+                                        distanceKm = distanceKm,
+                                        address = address,
+                                        latitude = lat,
+                                        longitude = lng,
+                                        supportsTeleOrder = teleOrder
+                                    ) { result ->
+                                        result.onSuccess {
+                                            viewModel.notify("క్లౌడ్‌లో అందరికీ షేర్ అయింది! / Shared live")
+                                        }.onFailure {
+                                            viewModel.notify("ఫోన్‌లో సేవ్ అయింది (క్లౌడ్ సింక్ విఫలమైంది)")
+                                        }
+                                    }
+                                }
+                            },
                             onDeleteCustomClinic = viewModel::deleteCustomClinic,
+                            onDeleteCloudClinic = { cloudId ->
+                                cloudViewModel?.deleteClinicFromCloud(cloudId) { result ->
+                                    result.onSuccess {
+                                        viewModel.notify("క్లౌడ్ నుండి తొలగించబడింది / Deleted")
+                                    }.onFailure {
+                                        viewModel.notify("తొలగించడం విఫలమైంది / Delete failed")
+                                    }
+                                }
+                            },
+                            onSaveCloudArea = { area ->
+                                cloudViewModel?.saveUserArea(effectiveUserName, area)
+                            },
                             onBack = viewModel::navigateBackHome
                         )
                     }
@@ -371,19 +573,34 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .navigationBarsPadding()
-                            .padding(end = 14.dp, bottom = if (showBottomNav) 86.dp else 72.dp)
+                            .padding(end = 14.dp, bottom = if (showBottomNav) 108.dp else 72.dp)
                     )
                 }
 
-                // Floating White Bottom Nav (Home, Graph, Medicines, Profile) on core tabs
+                // Floating Deep Teal Bottom Nav with soft fade backdrop so content never bleeds underneath
                 if (showBottomNav) {
-                    SahayamBottomNav(
-                        currentScreen = currentScreen,
-                        onNavigate = viewModel::navigateTo,
+                    Box(
+                        contentAlignment = Alignment.BottomCenter,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        com.example.ui.theme.WarmPaperBg.copy(alpha = 0.88f),
+                                        com.example.ui.theme.WarmPaperBg
+                                    )
+                                )
+                            )
                             .navigationBarsPadding()
-                    )
+                            .padding(top = 10.dp)
+                    ) {
+                        SahayamBottomNav(
+                            currentScreen = currentScreen,
+                            onNavigate = viewModel::navigateTo
+                        )
+                    }
                 }
             }
         }
@@ -397,6 +614,49 @@ private fun SahayamAppRoot(viewModel: SahayamViewModel) {
                 onFindHospital = { viewModel.navigateTo(AppScreen.NearestClinics) },
                 onDismiss = viewModel::dismissDangerAlert
             )
+        }
+
+        if (dangerAlert == null) {
+            activeGlobalReminder?.let { due ->
+                val med = due.medicine
+                com.example.ui.components.MedicineReminderPopup(
+                    medicine = med,
+                    userName = effectiveUserName,
+                    isMissed = due.isMissed,
+                    minutesOverdue = due.minutesOverdue,
+                    familyPhone = emergencyCard.familyPhone,
+                    autoSpeak = true,
+                    onTaken = {
+                        viewModel.toggleMedicineTaken(med)
+                        com.example.notifications.MedicineAlarmScheduler.cancelMissedFollowUp(context, med.id)
+                        val cleanName = effectiveUserName.trim()
+                        val praiseTe = if (cleanName.isNotEmpty()) {
+                            "చాలా మంచిది $cleanName గారు! మందు తీసుకున్నట్లు నమోదైంది."
+                        } else {
+                            "చాలా మంచిది! మందు తీసుకున్నట్లు నమోదైంది."
+                        }
+                        speakPraiseTe(praiseTe, "Good job! Medicine marked as taken.", 1)
+                        activeGlobalReminder = null
+                    },
+                    onSnooze = {
+                        viewModel.snoozeMedicine(med.id)
+                        com.example.notifications.MedicineAlarmScheduler.scheduleMissedFollowUp(
+                            context = context,
+                            medicine = med,
+                            delayMillis = 10 * 60_000L
+                        )
+                        val sessionKey = "${med.id}_${todayDateKey}_${if (due.isMissed) "missed" else "due"}"
+                        dismissedReminderKeys = dismissedReminderKeys + sessionKey
+                        activeGlobalReminder = null
+                    },
+                    onDismiss = {
+                        // Dismissing without taking still reminds again if missed after snooze!
+                        val sessionKey = "${med.id}_${todayDateKey}_${if (due.isMissed) "missed" else "due"}"
+                        dismissedReminderKeys = dismissedReminderKeys + sessionKey
+                        activeGlobalReminder = null
+                    }
+                )
+            }
         }
     }
 }

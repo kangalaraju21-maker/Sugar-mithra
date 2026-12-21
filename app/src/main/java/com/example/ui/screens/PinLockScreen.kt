@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -45,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -57,6 +62,7 @@ import com.example.R
 import com.example.data.PinStage
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.LargeNumberPad
+import com.example.ui.components.SahayamBrandLogo
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.CautionAmber
 import com.example.ui.theme.CautionAmberTint
@@ -64,12 +70,12 @@ import com.example.ui.theme.EmergencyCrimson
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.JakartaFont
-import com.example.ui.theme.MedGreen
 import com.example.ui.theme.NotoTeluguFont
-import com.example.ui.theme.SoftCreamSurface
-import com.example.ui.theme.SugarRed
+import com.example.ui.theme.PrimaryTeal
 import com.example.ui.theme.SugarRedTint
 import com.example.ui.theme.SurfaceWhite
+import com.example.ui.theme.TealGradientDark
+import com.example.ui.theme.TealTint
 import com.example.ui.theme.WarmPaperBg
 import com.example.utils.AppLanguage
 import kotlinx.coroutines.delay
@@ -127,9 +133,7 @@ fun PinLockScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmPaperBg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(WarmPaperBg),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -137,306 +141,445 @@ fun PinLockScreen(
                 .widthIn(max = 500.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(
-                    painter = painterResource(id = R.drawable.sahayam_icon_fg),
-                    contentDescription = "సహాయం / Sahayam",
-                    modifier = Modifier
-                        .size(76.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .border(2.dp, SugarRed, RoundedCornerShape(20.dp))
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "సహాయం",
-                    fontFamily = NotoTeluguFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 32.sp,
-                    color = SugarRed
-                )
-                Text(
-                    text = "Sahayam • Offline Health",
-                    fontFamily = JakartaFont,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    color = InkSecondary
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Name entry or personalized greeting on Login / PIN page
-                if (showNameInput && stage != PinStage.CONFIRM_NEW) {
-                    OutlinedTextField(
-                        value = nameDraft,
-                        onValueChange = {
-                            nameDraft = it.take(40)
-                            localNameError = null
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("login_name_input"),
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = "Name",
-                                tint = SugarRed,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = "మీ పేరు / Your Name",
-                                fontFamily = NotoTeluguFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            )
-                        },
-                        placeholder = {
-                            Text(
-                                text = "ఉదా: లక్ష్మి / e.g. Lakshmi",
-                                fontFamily = NotoTeluguFont,
-                                fontSize = 16.sp
-                            )
-                        },
-                        textStyle = TextStyle(
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = InkPrimary
-                        ),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SugarRed,
-                            unfocusedBorderColor = BorderStone,
-                            focusedContainerColor = SurfaceWhite,
-                            unfocusedContainerColor = SurfaceWhite
+            // 1. Curved Deep Teal Hero Header with warm elder portrait
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(PrimaryTeal, Color(0xFF0C615A), TealGradientDark)
                         )
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                } else if (nameDraft.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = SoftCreamSurface,
-                        border = BorderStroke(1.5.dp, BorderStone),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("login_name_greeting")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Person,
-                                    contentDescription = null,
-                                    tint = MedGreen,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = "నమస్కారం, ${nameDraft.trim()}",
-                                        fontFamily = NotoTeluguFont,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp,
-                                        color = InkPrimary
-                                    )
-                                    Text(
-                                        text = "Welcome back",
-                                        fontFamily = JakartaFont,
-                                        fontSize = 12.sp,
-                                        color = InkSecondary
-                                    )
-                                }
-                            }
-                            if (stage == PinStage.UNLOCK) {
-                                Surface(
-                                    onClick = { editingName = true },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = SurfaceWhite,
-                                    border = BorderStroke(1.dp, BorderStone),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("login_edit_name_button")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Edit,
-                                            contentDescription = "Edit Name",
-                                            tint = InkPrimary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "మార్చు",
-                                            fontFamily = NotoTeluguFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            color = InkPrimary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
+                    .statusBarsPadding()
+                    .padding(top = 18.dp, bottom = 52.dp, start = 20.dp, end = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // Soft ambient radial glow behind avatar
+                Box(
+                    modifier = Modifier
+                        .size(190.dp)
+                        .offset(y = (-24).dp)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)
+                            ),
+                            shape = CircleShape
+                        )
+                )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = InkPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        Surface(
+                            shape = CircleShape,
+                            border = BorderStroke(3.5.dp, Color.White),
+                            shadowElevation = 10.dp,
+                            color = TealTint,
+                            modifier = Modifier.size(96.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_elder_avatar_1797827054360),
+                                contentDescription = "సహాయం / Sahayam",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                            )
+                        }
+                        SahayamBrandLogo(
+                            size = 38.dp,
+                            inverted = false,
+                            modifier = Modifier.offset(x = 4.dp, y = 4.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
                     Text(
-                        text = "  $headingTe",
+                        text = "సహాయం",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        color = InkPrimary,
-                        textAlign = TextAlign.Center
+                        fontSize = 36.sp,
+                        lineHeight = 42.sp,
+                        color = Color.White
                     )
-                }
-                Text(
-                    text = headingEn,
-                    fontFamily = JakartaFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp,
-                    color = InkSecondary,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.testTag("pin_dots_row")
-                ) {
-                    repeat(4) { index ->
-                        val filled = index < digits.length
-                        val dotColor by animateColorAsState(
-                            targetValue = if (filled) SugarRed else SurfaceWhite,
-                            label = "pinDot"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(dotColor)
-                                .border(
-                                    width = 3.dp,
-                                    color = if (filled) SugarRed else BorderStone,
-                                    shape = CircleShape
-                                )
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val displayedError = localNameError ?: errorMessage
-                if (isLockedOut) {
+                    Text(
+                        text = "Sahayam • Offline Health",
+                        fontFamily = JakartaFont,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.5.sp,
+                        color = Color(0xFFCCFBF1)
+                    )
                     Surface(
-                        color = CautionAmberTint,
-                        border = BorderStroke(2.dp, CautionAmber),
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("pin_lockout_banner")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Timer,
-                                contentDescription = "Lockout timer",
-                                tint = CautionAmber,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = "  3 తప్పు ప్రయత్నాలు! $lockoutSecondsRemaining సెకన్లు ఆగండి\n  Locked — wait ${lockoutSecondsRemaining}s",
-                                fontFamily = NotoTeluguFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                lineHeight = 22.sp,
-                                color = CautionAmber,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                } else if (!displayedError.isNullOrBlank()) {
-                    Surface(
-                        color = SugarRedTint,
-                        border = BorderStroke(1.5.dp, EmergencyCrimson),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        color = Color.White.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))
                     ) {
                         Text(
-                            text = displayedError,
+                            text = "🔒 100% ఆఫ్‌లైన్ • మీ ఫోన్‌లోనే భద్రం",
                             fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = EmergencyCrimson,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(10.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
+            // 2. Overlapping White Card (Name + PIN Header + Large Glowing Dots)
             Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = (-34).dp)
+                    .padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(modifier = Modifier.alpha(if (isLockedOut) 0.45f else 1f)) {
-                    LargeNumberPad(
-                        accentColor = SugarRed,
-                        keyHeight = 64.dp,
-                        onDigit = { d ->
-                            if (!isLockedOut && digits.length < 4) {
-                                onClearError()
-                                localNameError = null
-                                digits += d
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, BorderStone),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // Name entry or personalized greeting
+                        if (showNameInput && stage != PinStage.CONFIRM_NEW) {
+                            OutlinedTextField(
+                                value = nameDraft,
+                                onValueChange = {
+                                    nameDraft = it.take(40)
+                                    localNameError = null
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("login_name_input"),
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .background(TealTint, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Person,
+                                            contentDescription = "Name",
+                                            tint = PrimaryTeal,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        text = "మీ పేరు / Your Name",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp
+                                    )
+                                },
+                                placeholder = {
+                                    Text(
+                                        text = "ఉదా: లక్ష్మి / e.g. Lakshmi",
+                                        fontFamily = NotoTeluguFont,
+                                        fontSize = 17.sp,
+                                        color = InkSecondary
+                                    )
+                                },
+                                textStyle = TextStyle(
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 22.sp,
+                                    color = InkPrimary
+                                ),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Words
+                                ),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PrimaryTeal,
+                                    unfocusedBorderColor = PrimaryTeal.copy(alpha = 0.35f),
+                                    focusedLabelColor = PrimaryTeal,
+                                    focusedContainerColor = TealTint.copy(alpha = 0.32f),
+                                    unfocusedContainerColor = WarmPaperBg
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(18.dp))
+                        } else if (nameDraft.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = TealTint,
+                                border = BorderStroke(1.5.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("login_name_greeting")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .background(PrimaryTeal, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Person,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(26.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column {
+                                            Text(
+                                                text = "నమస్కారం, ${nameDraft.trim()}",
+                                                fontFamily = NotoTeluguFont,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 22.sp,
+                                                color = TealGradientDark
+                                            )
+                                            Text(
+                                                text = "Welcome back",
+                                                fontFamily = JakartaFont,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 14.sp,
+                                                color = InkSecondary
+                                            )
+                                        }
+                                    }
+                                    if (stage == PinStage.UNLOCK) {
+                                        Surface(
+                                            onClick = { editingName = true },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = SurfaceWhite,
+                                            border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.35f)),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("login_edit_name_button")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Edit,
+                                                    contentDescription = "Edit Name",
+                                                    tint = PrimaryTeal,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = "మార్చు",
+                                                    fontFamily = NotoTeluguFont,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 14.sp,
+                                                    color = PrimaryTeal
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                        },
-                        onBackspace = {
-                            if (!isLockedOut && digits.isNotEmpty()) digits = digits.dropLast(1)
-                        },
-                        onClear = {
-                            if (!isLockedOut) {
-                                digits = ""
-                                localNameError = null
-                                onClearError()
+                            Spacer(modifier = Modifier.height(18.dp))
+                        }
+
+                        // Lock heading
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = PrimaryTeal,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = headingTe,
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 25.sp,
+                                color = InkPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = headingEn,
+                            fontFamily = JakartaFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 15.5.sp,
+                            color = InkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // Large Glowing PIN Dots
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(22.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.testTag("pin_dots_row")
+                        ) {
+                            repeat(4) { index ->
+                                val filled = index < digits.length
+                                val dotColor by animateColorAsState(
+                                    targetValue = if (filled) PrimaryTeal else WarmPaperBg,
+                                    label = "pinDot"
+                                )
+                                val borderColor by animateColorAsState(
+                                    targetValue = if (filled) TealGradientDark else PrimaryTeal.copy(alpha = 0.35f),
+                                    label = "pinBorder"
+                                )
+                                val dotSize by animateDpAsState(
+                                    targetValue = if (filled) 40.dp else 36.dp,
+                                    label = "pinSize"
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(dotSize)
+                                            .clip(CircleShape)
+                                            .background(dotColor)
+                                            .border(width = 3.dp, color = borderColor, shape = CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (filled) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(12.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.White)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
-                    )
+
+                        // Lockout or Error Banner
+                        val displayedError = localNameError ?: errorMessage
+                        if (isLockedOut) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Surface(
+                                color = CautionAmberTint,
+                                border = BorderStroke(2.dp, CautionAmber),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("pin_lockout_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Timer,
+                                        contentDescription = "Lockout timer",
+                                        tint = CautionAmber,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "3 తప్పు ప్రయత్నాలు! $lockoutSecondsRemaining సెకన్లు ఆగండి\nLocked — wait ${lockoutSecondsRemaining}s",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp,
+                                        lineHeight = 23.sp,
+                                        color = CautionAmber,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        } else if (!displayedError.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Surface(
+                                color = SugarRedTint,
+                                border = BorderStroke(1.5.dp, EmergencyCrimson),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = displayedError,
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    lineHeight = 23.sp,
+                                    color = EmergencyCrimson,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 3. Large Tactile Teal Keypad Card
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, BorderStone),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(14.dp)
+                            .alpha(if (isLockedOut) 0.45f else 1f)
+                    ) {
+                        LargeNumberPad(
+                            accentColor = PrimaryTeal,
+                            keyHeight = 68.dp,
+                            onDigit = { d ->
+                                if (!isLockedOut && digits.length < 4) {
+                                    onClearError()
+                                    localNameError = null
+                                    digits += d
+                                }
+                            },
+                            onBackspace = {
+                                if (!isLockedOut && digits.isNotEmpty()) digits = digits.dropLast(1)
+                            },
+                            onClear = {
+                                if (!isLockedOut) {
+                                    digits = ""
+                                    localNameError = null
+                                    onClearError()
+                                }
+                            }
+                        )
+                    }
                 }
 
                 DisclaimerFooter(language = language)
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

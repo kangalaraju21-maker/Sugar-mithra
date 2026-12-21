@@ -234,8 +234,9 @@ fun GraphScreen(
                                     Text(
                                         text = tab.labelEn,
                                         fontFamily = JakartaFont,
-                                        fontSize = 11.sp,
-                                        color = if (selected) Color.White.copy(alpha = 0.9f) else InkSecondary
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        color = if (selected) Color.White.copy(alpha = 0.94f) else InkSecondary
                                     )
                                 }
                             }
@@ -275,8 +276,8 @@ fun GraphScreen(
                                         text = "${option.labelEn} (${option.days} days)",
                                         fontFamily = JakartaFont,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.5.sp,
-                                        color = if (selected) Color.White.copy(alpha = 0.92f) else InkSecondary
+                                        fontSize = 13.5.sp,
+                                        color = if (selected) Color.White.copy(alpha = 0.94f) else InkSecondary
                                     )
                                 }
                             }
@@ -333,6 +334,7 @@ fun GraphScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
                 DisclaimerFooter()
+                Spacer(modifier = Modifier.height(118.dp))
             }
         }
     }
@@ -730,7 +732,7 @@ private fun StatMiniTile(label: String, value: String, color: Color, modifier: M
     Surface(modifier = modifier, color = SoftCreamSurface, shape = RoundedCornerShape(12.dp)) {
         Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(text = value, fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = color)
-            Text(text = label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = InkSecondary, textAlign = TextAlign.Center)
+            Text(text = label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = InkSecondary, textAlign = TextAlign.Center)
         }
     }
 }

@@ -33,6 +33,8 @@ import com.example.utils.DateCalcUtils
 import com.example.utils.HealthSafetyUtils
 import com.example.utils.SahayamBackupPayload
 import com.example.utils.UserRole
+import com.example.utils.bpVoiceAnnouncement
+import com.example.utils.sugarVoiceAnnouncement
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -390,7 +392,10 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         type: ClinicType,
         open24h: Boolean,
         distanceKm: Double,
-        address: String
+        address: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        supportsTeleOrder: Boolean = type == ClinicType.PHARMACY
     ) {
         viewModelScope.launch {
             repository.addCustomClinic(
@@ -401,10 +406,17 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
                     phone = phone,
                     open24Hours = open24h,
                     distanceKm = distanceKm,
-                    address = address
+                    address = address,
+                    latitude = latitude,
+                    longitude = longitude,
+                    supportsTeleOrder = supportsTeleOrder
                 )
             )
-            _feedbackMessage.value = "ఆసుపత్రి సేవ్ అయింది / Clinic saved offline"
+            _feedbackMessage.value = if (type == ClinicType.PHARMACY) {
+                "మెడికల్ స్టోర్ నమోదు అయింది / Medical store saved"
+            } else {
+                "ఆసుపత్రి సేవ్ అయింది / Clinic saved offline"
+            }
         }
     }
 
@@ -416,17 +428,19 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             repository.addSugarLog(value, mealType)
             markPendingSync()
+            val card = emergencyCard.value
+            val displayName = userName.value.ifBlank { card.name }.trim()
+            val announcement = HealthSafetyUtils.sugarVoiceAnnouncement(displayName, value)
             if (HealthSafetyUtils.isSugarDanger(value)) {
-                val card = emergencyCard.value
-                val name = card.name.ifBlank { "Family member" }
+                val name = displayName.ifBlank { "Family member" }
                 val directionTe = if (value > HealthSafetyUtils.SUGAR_HIGH_DANGER) "చాలా ఎక్కువ" else "చాలా తక్కువ"
                 val directionEn = if (value > HealthSafetyUtils.SUGAR_HIGH_DANGER) "VERY HIGH" else "VERY LOW"
                 _dangerAlert.value = DangerAlertState(
                     readingTe = "షుగర్: $value mg/dL ($directionTe — ${mealType.labelTe})",
                     readingEn = "Sugar: $value mg/dL ($directionEn — ${mealType.labelEn})",
                     smsBody = "EMERGENCY (Sahayam): $name recorded Sugar $value mg/dL (${mealType.labelEn}) - $directionEn. Please check immediately! / అత్యవసరం: షుగర్ $value mg/dL ($directionTe).",
-                    voiceTextTe = "ప్రమాదం! షుగర్ $value. వెంటనే ఆసుపత్రికి వెళ్లండి.",
-                    voiceTextEn = "Alert! Sugar reading is $value. Go to hospital immediately."
+                    voiceTextTe = announcement.textTe,
+                    voiceTextEn = announcement.textEn
                 )
             } else {
                 _feedbackMessage.value = "భద్రపరచబడింది / Saved: $value mg/dL"
@@ -442,15 +456,17 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             repository.addBpLog(systolic, diastolic)
             markPendingSync()
+            val card = emergencyCard.value
+            val displayName = userName.value.ifBlank { card.name }.trim()
+            val announcement = HealthSafetyUtils.bpVoiceAnnouncement(displayName, systolic, diastolic)
             if (HealthSafetyUtils.isBpDanger(systolic, diastolic)) {
-                val card = emergencyCard.value
-                val name = card.name.ifBlank { "Family member" }
+                val name = displayName.ifBlank { "Family member" }
                 _dangerAlert.value = DangerAlertState(
                     readingTe = "బీపీ: $systolic / $diastolic mmHg (చాలా ఎక్కువ)",
                     readingEn = "BP: $systolic / $diastolic mmHg (VERY HIGH)",
                     smsBody = "EMERGENCY (Sahayam): $name recorded BP $systolic/$diastolic mmHg - VERY HIGH. Please check immediately! / అత్యవసరం: బీపీ $systolic/$diastolic చాలా ఎక్కువ.",
-                    voiceTextTe = "ప్రమాదం! బీపీ $systolic బై $diastolic. వెంటనే ఆసుపత్రికి వెళ్లండి.",
-                    voiceTextEn = "Alert! Blood pressure is $systolic over $diastolic. Go to hospital immediately."
+                    voiceTextTe = announcement.textTe,
+                    voiceTextEn = announcement.textEn
                 )
             } else {
                 _feedbackMessage.value = "భద్రపరచబడింది / Saved: $systolic/$diastolic mmHg"
@@ -530,6 +546,9 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         val alreadyTaken = medicine.lastTakenDate == today
         viewModelScope.launch {
             repository.toggleMedicineTakenWithRefill(medicine, today, !alreadyTaken)
+            if (!alreadyTaken) {
+                com.example.notifications.MedicineAlarmScheduler.cancelMissedFollowUp(getApplication(), medicine.id)
+            }
             markPendingSync()
         }
     }
@@ -543,6 +562,7 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     fun deleteMedicine(medicine: MedicineEntity) {
         viewModelScope.launch {
             PhotoStorage.deletePhotoIfExists(medicine.photoPath)
+            com.example.notifications.MedicineAlarmScheduler.cancelReminders(getApplication(), medicine.id)
             repository.deleteMedicine(medicine.id)
         }
     }

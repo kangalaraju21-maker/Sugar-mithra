@@ -30,23 +30,26 @@ object NetworkUtils {
 
     /**
      * Tries to open maps directions for [query].
-     * Returns true if a maps app was launched, false if offline or no maps app is available.
+     * Returns true if a maps or browser app was launched, false if offline or none is available.
      */
     fun openDirectionsIfOnline(context: Context, query: String): Boolean {
         if (!isDeviceOnline(context)) return false
-        return try {
-            val encoded = Uri.encode(query)
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$encoded")).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            if (intent.resolveActivity(context.packageManager) != null) {
-                context.startActivity(intent)
-                true
-            } else {
-                false
-            }
-        } catch (_: Throwable) {
-            false
+        val encoded = Uri.encode(query)
+        val addNewTask = context !is android.app.Activity
+
+        val webIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://www.google.com/maps/search/?api=1&query=$encoded")
+        ).apply {
+            if (addNewTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        if (runCatching { context.startActivity(webIntent) }.isSuccess) {
+            return true
+        }
+
+        val geoIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$encoded")).apply {
+            if (addNewTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(geoIntent) }.isSuccess
     }
 }

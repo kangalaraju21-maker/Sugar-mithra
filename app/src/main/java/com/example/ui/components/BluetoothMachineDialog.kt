@@ -124,7 +124,8 @@ fun BluetoothMachineDialog(
                         Text(
                             text = "No paired medical device detected. Use Demo Mode below to fill a sample reading.",
                             fontFamily = JakartaFont,
-                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
                             color = InkSecondary
                         )
                     }
@@ -249,7 +250,8 @@ private fun DeviceStatusRow(
                 Text(
                     text = nameEn,
                     fontFamily = JakartaFont,
-                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                     color = InkSecondary
                 )
             }
@@ -257,7 +259,7 @@ private fun DeviceStatusRow(
                 text = if (connected) "Connected" else "Not Connected",
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 color = if (connected) MedGreenDark else InkSecondary
             )
         }

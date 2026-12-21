@@ -78,6 +78,35 @@ object HealthSafetyUtils {
             Toast.makeText(context, "SMS యాప్ తెరవలేకపోయాము / Could not open SMS app", Toast.LENGTH_LONG).show()
         }
     }
+
+    fun sendWhatsAppAlert(context: Context, rawPhone: String, message: String) {
+        val digits = rawPhone.filter { it.isDigit() }
+        val waNumber = when {
+            digits.length == 12 && digits.startsWith("91") -> digits
+            digits.length == 10 -> "91$digits"
+            digits.length == 11 && digits.startsWith("0") -> "91${digits.substring(1)}"
+            else -> digits
+        }
+        val encoded = Uri.encode(message)
+        val waUri = if (waNumber.isNotBlank()) {
+            Uri.parse("https://wa.me/$waNumber?text=$encoded")
+        } else {
+            Uri.parse("https://wa.me/?text=$encoded")
+        }
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, waUri))
+        }.onFailure {
+            runCatching {
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, message)
+                }
+                context.startActivity(Intent.createChooser(share, "Share Alert"))
+            }.onFailure {
+                Toast.makeText(context, "WhatsApp తెరవలేకపోయాము / Could not open WhatsApp", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 }
 
 enum class BadgeLevel { OK, CAUTION, DANGER }
@@ -86,3 +115,65 @@ data class ReadingBadge(
     val text: String,
     val level: BadgeLevel
 )
+
+data class ReadingAnnouncement(
+    val textTe: String,
+    val textEn: String,
+    val level: BadgeLevel
+)
+
+fun HealthSafetyUtils.sugarVoiceAnnouncement(userName: String, value: Int): ReadingAnnouncement {
+    val cleanName = userName.trim()
+    val greetTe = if (cleanName.isNotEmpty()) "$cleanName గారు, " else ""
+    val greetEn = if (cleanName.isNotEmpty()) "$cleanName, " else ""
+    return when {
+        value > HealthSafetyUtils.SUGAR_HIGH_DANGER -> ReadingAnnouncement(
+            textTe = "ప్రమాదం! ${greetTe}మీకు ఈరోజు షుగర్ చాలా ఎక్కువగా ($value) ఉంది. దయచేసి వెంటనే డాక్టర్‌ని లేదా ఆసుపత్రిని సంప్రదించండి.",
+            textEn = "Warning! ${greetEn}your sugar is very high today ($value). Please contact a doctor or hospital immediately.",
+            level = BadgeLevel.DANGER
+        )
+        value < HealthSafetyUtils.SUGAR_LOW_DANGER -> ReadingAnnouncement(
+            textTe = "ప్రమాదం! ${greetTe}మీకు ఈరోజు షుగర్ చాలా తక్కువగా ($value) ఉంది. వెంటనే డాక్టర్‌ని లేదా ఆసుపత్రిని సంప్రదించండి.",
+            textEn = "Warning! ${greetEn}your sugar is very low today ($value). Please contact a doctor or hospital immediately.",
+            level = BadgeLevel.DANGER
+        )
+        value > HealthSafetyUtils.SUGAR_ELEVATED_NOTE -> ReadingAnnouncement(
+            textTe = "${greetTe}మీకు ఈరోజు షుగర్ ఎక్కువగా ($value) ఉంది. దయచేసి ఆహారం, నడకతో కంట్రోల్ చేసుకోండి. అవసరం అయితే డాక్టర్‌ని కలవండి.",
+            textEn = "${greetEn}your sugar is high today ($value). Please keep it under control with diet and walking. Consult your doctor if needed.",
+            level = BadgeLevel.CAUTION
+        )
+        else -> ReadingAnnouncement(
+            textTe = "చాలా మంచిది! ${greetTe}మీకు ఈరోజు షుగర్ సాధారణంగా ($value) ఉంది. ఇలాగే జాగ్రత్తగా కొనసాగండి.",
+            textEn = "Great! ${greetEn}your sugar is normal today ($value). Keep taking good care.",
+            level = BadgeLevel.OK
+        )
+    }
+}
+
+fun HealthSafetyUtils.bpVoiceAnnouncement(userName: String, systolic: Int, diastolic: Int): ReadingAnnouncement {
+    val cleanName = userName.trim()
+    val greetTe = if (cleanName.isNotEmpty()) "$cleanName గారు, " else ""
+    val greetEn = if (cleanName.isNotEmpty()) "$cleanName, " else ""
+    return when {
+        isBpDanger(systolic, diastolic) -> ReadingAnnouncement(
+            textTe = "ప్రమాదం! ${greetTe}మీకు ఈరోజు బీపీ చాలా ఎక్కువగా ($systolic బై $diastolic) ఉంది. దయచేసి వెంటనే డాక్టర్‌ని లేదా ఆసుపత్రిని సంప్రదించండి.",
+            textEn = "Warning! ${greetEn}your blood pressure is very high today ($systolic over $diastolic). Please contact a doctor or hospital immediately.",
+            level = BadgeLevel.DANGER
+        )
+        systolic < 90 || diastolic < 60 -> ReadingAnnouncement(
+            textTe = "జాగ్రత్త! ${greetTe}మీకు ఈరోజు బీపీ తక్కువగా ($systolic బై $diastolic) ఉంది. విశ్రాంతి తీసుకోండి, తల తిరిగితే డాక్టర్‌ని కలవండి.",
+            textEn = "Caution! ${greetEn}your blood pressure is low today ($systolic over $diastolic). Please rest and see a doctor if you feel dizzy.",
+            level = BadgeLevel.CAUTION
+        )
+        systolic >= 140 || diastolic >= 90 -> ReadingAnnouncement(
+            textTe = "${greetTe}మీకు ఈరోజు బీపీ ఎక్కువగా ($systolic బై $diastolic) ఉంది. దయచేసి ఉప్పు తగ్గించి, కంట్రోల్ చేసుకోండి. అవసరం అయితే డాక్టర్‌ని కలవండి.",
+            textEn = "${greetEn}your blood pressure is high today ($systolic over $diastolic). Please reduce salt and keep it under control. Consult your doctor if needed.",
+            level = BadgeLevel.CAUTION
+        )
+        else -> ReadingAnnouncement(
+            textTe = "చాలా మంచిది! ${greetTe}మీకు ఈరోజు బీపీ సాధారణంగా ($systolic బై $diastolic) ఉంది. ఇలాగే ఆరోగ్యంగా ఉండండి.",
+            textEn = "Great! ${greetEn}your blood pressure is normal today ($systolic over $diastolic). Stay healthy.",
+            level = BadgeLevel.OK
+        )
+    }
+}

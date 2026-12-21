@@ -1,0 +1,254 @@
+package com.example.utils
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import com.example.data.ClinicFilterMode
+import com.example.data.ClinicItem
+import com.example.data.ClinicType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
+import kotlin.coroutines.resume
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+data class DetectedLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val areaName: String
+)
+
+data class ResolvedClinic(
+    val item: ClinicItem,
+    val computedDistanceKm: Double,
+    val isLiveDistance: Boolean,
+    val matchesAreaName: Boolean
+)
+
+object LocationUtils {
+
+    private const val EARTH_RADIUS_KM = 6371.0
+
+    fun hasCoarseLocationPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+    /** Exact great-circle distance in km (rounded to 1 decimal). */
+    fun haversineDistanceKm(
+        lat1: Double,
+        lon1: Double,
+        lat2: Double,
+        lon2: Double
+    ): Double {
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = sin(dLat / 2).pow(2) +
+            cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
+            sin(dLon / 2).pow(2)
+        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        return ((EARTH_RADIUS_KM * c) * 10.0).roundToInt() / 10.0
+    }
+
+    /** Returns true if [phone] looks like an Indian 10-digit mobile number suitable for WhatsApp. */
+    fun isMobileNumber(phone: String): Boolean {
+        val digits = phone.filter { it.isDigit() }
+        if (digits.isEmpty()) return false
+        val tenDigit = when {
+            digits.length == 12 && digits.startsWith("91") -> digits.substring(2)
+            digits.length == 11 && digits.startsWith("0") -> digits.substring(1)
+            digits.length == 10 -> digits
+            else -> return false
+        }
+        // Exclude known landline STD prefixes so WhatsApp button appears only on mobile numbers
+        val landlinePrefixes = listOf("8743", "8745", "8022", "8682", "8689", "8684", "8644", "8632", "8662", "8742", "8912", "8772")
+        if (landlinePrefixes.any { tenDigit.startsWith(it) }) return false
+        return tenDigit[0] in listOf('6', '7', '8', '9')
+    }
+
+    fun toWhatsAppNumber(phone: String): String {
+        val digits = phone.filter { it.isDigit() }
+        return when {
+            digits.length == 12 && digits.startsWith("91") -> digits
+            digits.length == 10 -> "91$digits"
+            digits.length == 11 && digits.startsWith("0") -> "91${digits.substring(1)}"
+            else -> digits
+        }
+    }
+
+    /** Formats a clean Telugu tele-order message including saved medicines when available. */
+    fun buildTeleOrderMessage(
+        storeName: String,
+        patientName: String,
+        areaName: String,
+        medicinesSummary: String
+    ): String {
+        val cleanName = patientName.trim()
+        val cleanArea = areaName.trim()
+        return buildString {
+            append("నమస్కారం $storeName గారు,")
+            if (cleanName.isNotEmpty()) append("\nపేరు: $cleanName")
+            if (cleanArea.isNotEmpty()) append("\nప్రాంతం: $cleanArea")
+            append("\nనాకు ఈ మందులు కావాలి (Sahayam Tele-Order):")
+            if (medicinesSummary.isNotBlank()) {
+                append("\n$medicinesSummary")
+            } else {
+                append("\nదయచేసి అందుబాటులో ఉన్నాయో లేదో తెలియజేయండి.")
+            }
+            append("\nహోమ్ డెలివరీ లేదా పికప్ వివరాలు చెప్పగలరు.")
+        }
+    }
+
+    /**
+     * Filters and sorts hospitals / medical stores by live GPS coordinates when available,
+     * falling back cleanly to area/village text matching and stored distance.
+     */
+    fun resolveClinicsForLocation(
+        clinics: List<ClinicItem>,
+        userLat: Double?,
+        userLng: Double?,
+        detectedAreaName: String = "",
+        searchQuery: String = "",
+        filterMode: ClinicFilterMode = ClinicFilterMode.ALL
+    ): List<ResolvedClinic> {
+        val cleanQuery = searchQuery.trim().lowercase(Locale.US)
+        val cleanArea = detectedAreaName.trim().lowercase(Locale.US)
+
+        return clinics
+            .filter { item ->
+                when (filterMode) {
+                    ClinicFilterMode.ALL -> true
+                    ClinicFilterMode.HOSPITALS -> item.type != ClinicType.PHARMACY
+                    ClinicFilterMode.PHARMACIES -> item.type == ClinicType.PHARMACY
+                }
+            }
+            .filter { item ->
+                if (cleanQuery.isBlank()) true else {
+                    val normalizedQuery = when {
+                        cleanQuery.contains("కొత్తగూడెం") -> "kothagudem"
+                        cleanQuery.contains("పాల్వంచ") -> "palwancha"
+                        cleanQuery.contains("ఇల్లందు") -> "yellandu"
+                        cleanQuery.contains("భద్రాచలం") -> "bhadrachalam"
+                        else -> cleanQuery
+                    }
+                    item.village.lowercase(Locale.US).contains(normalizedQuery) ||
+                        item.name.lowercase(Locale.US).contains(normalizedQuery) ||
+                        item.address.lowercase(Locale.US).contains(normalizedQuery)
+                }
+            }
+            .map { item ->
+                val hasCoords = userLat != null && userLng != null &&
+                    item.latitude != null && item.longitude != null
+                val dist = if (hasCoords) {
+                    haversineDistanceKm(userLat!!, userLng!!, item.latitude!!, item.longitude!!)
+                } else {
+                    item.distanceKm
+                }
+                val areaMatch = cleanArea.isNotBlank() && (
+                    item.village.lowercase(Locale.US).contains(cleanArea) ||
+                        cleanArea.contains(item.village.lowercase(Locale.US)) ||
+                        item.address.lowercase(Locale.US).contains(cleanArea)
+                    )
+                ResolvedClinic(
+                    item = item,
+                    computedDistanceKm = dist,
+                    isLiveDistance = hasCoords,
+                    matchesAreaName = areaMatch
+                )
+            }
+            .sortedWith(
+                compareByDescending<ResolvedClinic> { it.matchesAreaName }
+                    .thenByDescending { it.isLiveDistance }
+                    .thenBy { it.computedDistanceKm }
+            )
+    }
+
+    /** Reads the device's coarse location safely without ever requesting fine/background location. */
+    @SuppressLint("MissingPermission")
+    suspend fun detectCurrentLocation(context: Context): DetectedLocation? {
+        if (!hasCoarseLocationPermission(context)) return null
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+
+        val bestLastKnown: Location? = runCatching {
+            val providers = manager.getProviders(true)
+            providers
+                .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
+                .minByOrNull { it.accuracy }
+        }.getOrNull()
+
+        val freshLocation: Location? = if (
+            bestLastKnown != null &&
+            (System.currentTimeMillis() - bestLastKnown.time) < 10 * 60_000L
+        ) {
+            bestLastKnown
+        } else {
+            requestOneShotCoarseLocation(context, manager) ?: bestLastKnown
+        }
+
+        val finalLoc = freshLocation ?: return null
+        val area = reverseGeocodeAreaName(context, finalLoc.latitude, finalLoc.longitude)
+        return DetectedLocation(
+            latitude = finalLoc.latitude,
+            longitude = finalLoc.longitude,
+            areaName = area
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun requestOneShotCoarseLocation(
+        context: Context,
+        manager: LocationManager
+    ): Location? = withTimeoutOrNull(4_500L) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val provider = when {
+                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+                manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+                else -> return@withTimeoutOrNull null
+            }
+            suspendCancellableCoroutine { cont ->
+                runCatching {
+                    manager.getCurrentLocation(
+                        provider,
+                        null,
+                        ContextCompat.getMainExecutor(context)
+                    ) { loc ->
+                        if (cont.isActive) cont.resume(loc)
+                    }
+                }.onFailure {
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        } else {
+            null
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun reverseGeocodeAreaName(
+        context: Context,
+        lat: Double,
+        lng: Double
+    ): String = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!Geocoder.isPresent()) return@runCatching ""
+            val geocoder = Geocoder(context, Locale.US)
+            val list = geocoder.getFromLocation(lat, lng, 1)
+            val first = list?.firstOrNull() ?: return@runCatching ""
+            first.locality ?: first.subAdminArea ?: first.adminArea.orEmpty()
+        }.getOrDefault("")
+    }
+}

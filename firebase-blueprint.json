@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "CloudClinic": {
+      "title": "CloudClinic",
+      "description": "Shared hospital or medical store registered for location-based discovery and tele-order medicine requests.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who registered this hospital or medical store."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the hospital or medical store."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["PHC", "GOVT", "PRIVATE", "PHARMACY"],
+          "description": "Category code matching ClinicType."
+        },
+        "village": {
+          "type": "string",
+          "description": "City, town, or village name used for location matching."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone or WhatsApp number for call/tele-order."
+        },
+        "address": {
+          "type": "string",
+          "description": "Street address or landmark."
+        },
+        "distanceKm": {
+          "type": "number",
+          "description": "Fallback estimated distance in km when GPS coordinates are unavailable."
+        },
+        "open24Hours": {
+          "type": "boolean",
+          "description": "Whether the facility operates 24 hours."
+        },
+        "supportsTeleOrder": {
+          "type": "boolean",
+          "description": "Whether phone or WhatsApp medicine tele-order is supported."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Controls visibility in shared directory queries (always true for active listings)."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Optional GPS latitude for Haversine distance sorting."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Optional GPS longitude for Haversine distance sorting."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "type",
+        "village",
+        "phone",
+        "address",
+        "distanceKm",
+        "open24Hours",
+        "supportsTeleOrder",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account preference document scoped strictly to owner UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document path."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional user display name."
+        },
+        "areaName": {
+          "type": "string",
+          "description": "Optional preferred city or village."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "FamilyShareSnapshot": {
+      "title": "FamilyShareSnapshot",
+      "description": "Opt-in live read-only health summary synced by a signed-in user for family members who know the share code.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the patient sharing this summary." },
+        "patientName": { "type": "string", "description": "Patient display name." },
+        "latestSugar": { "type": "string", "description": "Formatted latest blood sugar value." },
+        "latestSugarDate": { "type": "string", "description": "Date label of latest blood sugar." },
+        "latestBp": { "type": "string", "description": "Formatted latest blood pressure value." },
+        "latestBpDate": { "type": "string", "description": "Date label of latest blood pressure." },
+        "medsTakenCount": { "type": "integer", "description": "Medicines taken today count." },
+        "medsTotalCount": { "type": "integer", "description": "Total active medicines count." },
+        "missedMedsSummary": { "type": "string", "description": "Comma-separated summary of pending/missed medicines." },
+        "medicinesSummary": { "type": "string", "description": "Compact status list of today's medicines." },
+        "recentLogsSummary": { "type": "string", "description": "Compact recent 7-day Sugar and BP log lines." },
+        "emergencyPhone": { "type": "string", "description": "Optional emergency phone number." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "patientName", "latestSugar", "latestSugarDate",
+        "latestBp", "latestBpDate", "medsTakenCount", "medsTotalCount",
+        "missedMedsSummary", "medicinesSummary", "recentLogsSummary",
+        "emergencyPhone", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/clinics/{clinicId}": {
+      "schema": { "$ref": "#/entities/CloudClinic" },
+      "description": "Shared directory of registered hospitals and medical stores readable by signed-in users and editable only by the registering owner."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferred location settings isolated strictly to the owning UID."
+    },
+    "/familyShares/{shareCode}": {
+      "schema": { "$ref": "#/entities/FamilyShareSnapshot" },
+      "description": "Opt-in live health summary readable by signed-in family members who know the exact share code; writable only by the owner."
+    }
+  }
+}

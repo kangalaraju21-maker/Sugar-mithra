@@ -306,8 +306,16 @@ object PdfReportGenerator {
             putExtra(Intent.EXTRA_SUBJECT, "Sahayam Doctor Report")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(
-            Intent.createChooser(shareIntent, "PDF పంపండి / Share PDF")
-        )
+        runCatching {
+            context.startActivity(
+                Intent.createChooser(shareIntent, "PDF పంపండి / Share PDF")
+            )
+        }.onFailure {
+            android.widget.Toast.makeText(
+                context,
+                "PDF షేర్ చేయడానికి యాప్ లేదు / No app found to share PDF",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
     }
 }

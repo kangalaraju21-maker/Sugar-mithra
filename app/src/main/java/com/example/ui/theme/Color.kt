@@ -12,8 +12,8 @@ val SurfaceWhite = Color(0xFFFFFFFF)
 val SoftCreamSurface = Color(0xFFF1F5F4)
 val BorderStone = Color(0xFFE2E8F0)
 
-val InkPrimary = Color(0xFF111827)
-val InkSecondary = Color(0xFF6B7280)
+val InkPrimary = Color(0xFF0A0F1A)
+val InkSecondary = Color(0xFF334155)
 
 // Locked Semantic Feature Colors
 val SugarRed = Color(0xFFEF4444)

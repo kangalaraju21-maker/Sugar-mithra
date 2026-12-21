@@ -22,12 +22,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -35,9 +39,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +60,13 @@ import com.example.data.EmergencyCardEntity
 import com.example.data.MedicineEntity
 import com.example.data.SugarLogEntity
 import com.example.data.SugarMealType
+import com.example.firebase.CloudSignInCard
+import com.example.firebase.FamilyLiveSyncRepository
+import com.example.firebase.FamilyShareSnapshot
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.SahayamTopBar
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.BpBlue
 import com.example.ui.theme.BpBlueTint
@@ -86,19 +97,83 @@ fun FamilyScreen(
     sugarLogs: List<SugarLogEntity>,
     bpLogs: List<BpLogEntity>,
     medicines: List<MedicineEntity>,
+    currentUserUid: String? = null,
+    currentUserEmail: String? = null,
     onRegenerateCode: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val isCloudSignedIn = !currentUserUid.isNullOrBlank()
+    val syncRepo = remember(currentUserUid) {
+        if (isCloudSignedIn) FamilyLiveSyncRepository(context.applicationContext) else null
+    }
 
     var enteredCode by remember { mutableStateOf("") }
     var viewingReadOnly by remember { mutableStateOf(false) }
+    var watchingRemoteCode by remember { mutableStateOf<String?>(null) }
+    var remoteSnapshot by remember { mutableStateOf<FamilyShareSnapshot?>(null) }
+    var remoteLoading by remember { mutableStateOf(false) }
     var codeError by remember { mutableStateOf<String?>(null) }
+    var syncStatusMsg by remember { mutableStateOf<String?>(null) }
+    var isSyncing by remember { mutableStateOf(false) }
 
     val todayKey = HealthSafetyUtils.todayDateKey()
     val sugar7Days = remember(sugarLogs) { HealthSafetyUtils.filterSugarByDays(sugarLogs, 7).sortedByDescending { it.timestamp } }
     val bp7Days = remember(bpLogs) { HealthSafetyUtils.filterBpByDays(bpLogs, 7).sortedByDescending { it.timestamp } }
+
+    fun syncNowToCloud(codeToUse: String = familyCode) {
+        val repo = syncRepo ?: return
+        if (isSyncing) return
+        scope.launch {
+            isSyncing = true
+            val result = repo.publishSnapshot(
+                shareCode = codeToUse,
+                emergencyCard = emergencyCard,
+                sugarLogs = sugarLogs,
+                bpLogs = bpLogs,
+                medicines = medicines
+            )
+            isSyncing = false
+            syncStatusMsg = if (result.isSuccess) {
+                "☁️ లైవ్ క్లౌడ్‌లో అప్‌డేట్ అయింది!"
+            } else {
+                "సింక్ విఫలమైంది. ఇంటర్నెట్ చెక్ చేయండి."
+            }
+        }
+    }
+
+    // Automatically push latest summary whenever signed in and opening Family View
+    LaunchedEffect(currentUserUid, familyCode) {
+        if (syncRepo != null) {
+            syncNowToCloud(familyCode)
+        }
+    }
+
+    // Live real-time listener when viewing a remote family member's code
+    LaunchedEffect(watchingRemoteCode, currentUserUid) {
+        val code = watchingRemoteCode ?: return@LaunchedEffect
+        val repo = syncRepo ?: return@LaunchedEffect
+        remoteLoading = true
+        codeError = null
+        repo.observeByShareCode(code)
+            .catch {
+                remoteLoading = false
+                codeError = "ఈ కోడ్‌తో డేటా చదవడం కుదరలేదు. ఇంటర్నెట్ / సైన్-ఇన్ చెక్ చేయండి."
+            }
+            .collect { snap ->
+                remoteLoading = false
+                if (snap == null) {
+                    remoteSnapshot = null
+                    codeError = "ఈ కోడ్ ($code) తో లైవ్ డేటా ఇంకా షేర్ కాలేదు."
+                } else {
+                    remoteSnapshot = snap
+                    codeError = null
+                }
+            }
+    }
 
     Box(
         modifier = Modifier
@@ -128,32 +203,48 @@ fun FamilyScreen(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Offline simulated sync note
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = CautionAmberTint,
-                    border = BorderStroke(1.5.dp, CautionAmber)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                // Live Firebase Cloud Status Banner
+                if (!isCloudSignedIn) {
+                    CloudSignInCard(
+                        titleTe = "Family Live Sync కనెక్ట్ చేయండి",
+                        subtitleTe = "Google తో సైన్ ఇన్ చేస్తే మీ షుగర్, బీపీ & మందుల వివరాలు కుటుంబ సభ్యులకు లైవ్‌లో కనిపిస్తాయి."
+                    )
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MedGreenTint,
+                        border = BorderStroke(1.5.dp, MedGreen)
                     ) {
-                        Text(
-                            text = "☁️ ఇంటర్నెట్ ఉన్నప్పుడు sync అవుతుంది",
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = InkPrimary,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = "Syncs when internet is available (Local offline preview mode)",
-                            fontFamily = JakartaFont,
-                            fontSize = 13.sp,
-                            color = InkSecondary,
-                            textAlign = TextAlign.Center
-                        )
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudDone,
+                                contentDescription = "Live Sync Connected",
+                                tint = MedGreenDark,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = syncStatusMsg ?: "Firebase Live Sync సిద్ధంగా ఉంది",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = MedGreenDark
+                                )
+                                if (!currentUserEmail.isNullOrBlank()) {
+                                    Text(
+                                        text = currentUserEmail,
+                                        fontFamily = JakartaFont,
+                                        fontSize = 12.5.sp,
+                                        color = InkPrimary
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -226,8 +317,46 @@ fun FamilyScreen(
                                 )
                             }
 
+                            if (isCloudSignedIn) {
+                                Button(
+                                    onClick = { syncNowToCloud(familyCode) },
+                                    enabled = !isSyncing,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
+                                        .testTag("family_sync_now_button"),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = CardTeal)
+                                ) {
+                                    if (isSyncing) {
+                                        CircularProgressIndicator(
+                                            color = Color.White,
+                                            strokeWidth = 2.5.dp,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("సింక్ అవుతోంది...", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    } else {
+                                        Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(22.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "ఇప్పుడు Live Sync చేయండి / Sync Now",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp
+                                        )
+                                    }
+                                }
+                            }
+
                             OutlinedButton(
-                                onClick = onRegenerateCode,
+                                onClick = {
+                                    val oldCode = familyCode
+                                    onRegenerateCode()
+                                    if (syncRepo != null) {
+                                        scope.launch { syncRepo.deleteShare(oldCode) }
+                                    }
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 52.dp),
@@ -295,11 +424,20 @@ fun FamilyScreen(
                             }
                             Button(
                                 onClick = {
-                                    if (enteredCode == familyCode) {
+                                    if (enteredCode.length != 6) {
+                                        codeError = "6 అంకెల కోడ్ నమోదు చేయండి / Enter a 6-digit code"
+                                    } else if (isCloudSignedIn && enteredCode != familyCode) {
+                                        watchingRemoteCode = enteredCode
+                                        remoteSnapshot = null
+                                        viewingReadOnly = true
+                                        codeError = null
+                                    } else if (enteredCode == familyCode) {
+                                        watchingRemoteCode = null
+                                        remoteSnapshot = null
                                         viewingReadOnly = true
                                         codeError = null
                                     } else {
-                                        codeError = "తప్పు కోడ్. పైనున్న నా కోడ్ నమోదు చేయండి / Code does not match saved code."
+                                        codeError = "ఇతర కుటుంబ సభ్యుల కోడ్ చూడటానికి Google తో సైన్ ఇన్ చేయండి."
                                     }
                                 },
                                 modifier = Modifier
@@ -334,6 +472,150 @@ fun FamilyScreen(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            val activeRemote = if (watchingRemoteCode != null) remoteSnapshot else null
+                            if (watchingRemoteCode != null && remoteLoading) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = CardTeal, strokeWidth = 2.5.dp)
+                                    Text(
+                                        text = "లైవ్ వివరాలు వస్తున్నాయి... / Loading live data",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        color = CardTeal
+                                    )
+                                }
+                            } else if (watchingRemoteCode != null && activeRemote == null) {
+                                Text(
+                                    text = codeError ?: "ఈ కోడ్‌తో లైవ్ డేటా కనపడలేదు.",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = SugarRed
+                                )
+                            } else if (activeRemote != null) {
+                                Text(
+                                    text = "${activeRemote.patientName.ifBlank { "కుటుంబ సభ్యుడు" }} — Live ఆరోగ్య సారాంశం",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 22.sp,
+                                    color = CardTeal
+                                )
+                                Text(
+                                    text = "☁️ Firebase Live • Code: ${watchingRemoteCode.orEmpty()}",
+                                    fontFamily = JakartaFont,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.5.sp,
+                                    color = MedGreenDark
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.weight(1f),
+                                        color = SugarRedTint,
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.5.dp, SugarRed)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text("చివరి షుగర్", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = SugarRed)
+                                            Text(activeRemote.latestSugar, fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = SugarRed, textAlign = TextAlign.Center)
+                                            Text(activeRemote.latestSugarDate, fontFamily = JakartaFont, fontSize = 12.5.sp, color = InkSecondary)
+                                        }
+                                    }
+                                    Surface(
+                                        modifier = Modifier.weight(1f),
+                                        color = BpBlueTint,
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.5.dp, BpBlue)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text("చివరి బీపీ", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BpBlue)
+                                            Text(activeRemote.latestBp, fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = BpBlue, textAlign = TextAlign.Center)
+                                            Text(activeRemote.latestBpDate, fontFamily = JakartaFont, fontSize = 12.5.sp, color = InkSecondary)
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (activeRemote.missedMedsSummary.isBlank()) MedGreenTint else SugarRedTint,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = "ఈరోజు మందులు: ${activeRemote.medsTakenCount}/${activeRemote.medsTotalCount} తీసుకున్నారు",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.5.sp,
+                                            color = if (activeRemote.missedMedsSummary.isBlank()) MedGreenDark else SugarRed
+                                        )
+                                        if (activeRemote.missedMedsSummary.isNotBlank()) {
+                                            Text(
+                                                text = "పెండింగ్ / మిస్ అయినవి: ${activeRemote.missedMedsSummary}",
+                                                fontFamily = NotoTeluguFont,
+                                                fontSize = 14.sp,
+                                                color = InkPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                                if (activeRemote.medicinesSummary.isNotBlank()) {
+                                    Text(
+                                        text = activeRemote.medicinesSummary,
+                                        fontFamily = NotoTeluguFont,
+                                        fontSize = 14.5.sp,
+                                        color = InkPrimary
+                                    )
+                                }
+                                if (activeRemote.recentLogsSummary.isNotBlank()) {
+                                    HorizontalDivider()
+                                    Text(
+                                        text = "చివరి 7 రోజుల నమోదులు / Last 7 Days",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp,
+                                        color = InkPrimary
+                                    )
+                                    Text(
+                                        text = activeRemote.recentLogsSummary,
+                                        fontFamily = NotoTeluguFont,
+                                        fontSize = 14.5.sp,
+                                        color = InkPrimary
+                                    )
+                                }
+                                if (activeRemote.emergencyPhone.isNotBlank()) {
+                                    Button(
+                                        onClick = { HealthSafetyUtils.dialPhone(context, activeRemote.emergencyPhone) },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MedGreen)
+                                    ) {
+                                        Icon(Icons.Rounded.Call, contentDescription = "Call", modifier = Modifier.size(20.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("కుటుంబ సభ్యులకు కాల్ / Call", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        viewingReadOnly = false
+                                        watchingRemoteCode = null
+                                        remoteSnapshot = null
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text("వెనుకకు / Exit Live View", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                }
+                            } else {
                             Text(
                                 text = "${emergencyCard.name.ifBlank { "కుటుంబ సభ్యుడు" }} — ఆరోగ్య సారాంశం",
                                 fontFamily = NotoTeluguFont,
@@ -376,7 +658,8 @@ fun FamilyScreen(
                                         Text(
                                             text = lastSugar?.let { "mg/dL • ${HealthSafetyUtils.formatShortDate(it.timestamp)}" } ?: "No entry",
                                             fontFamily = JakartaFont,
-                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
                                             color = InkSecondary
                                         )
                                     }
@@ -402,7 +685,8 @@ fun FamilyScreen(
                                         Text(
                                             text = lastBp?.let { "mmHg • ${HealthSafetyUtils.formatShortDate(it.timestamp)}" } ?: "No entry",
                                             fontFamily = JakartaFont,
-                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
                                             color = InkSecondary
                                         )
                                     }
@@ -490,6 +774,7 @@ fun FamilyScreen(
                                 shape = RoundedCornerShape(14.dp)
                             ) {
                                 Text("వెనుకకు / Exit Family View", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            }
                             }
                         }
                     }

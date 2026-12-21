@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SymptomCheckEntity::class,
         CustomClinicEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class SahayamDatabase : RoomDatabase() {
@@ -132,6 +132,14 @@ abstract class SahayamDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE custom_clinics ADD COLUMN latitude REAL")
+                db.execSQL("ALTER TABLE custom_clinics ADD COLUMN longitude REAL")
+                db.execSQL("ALTER TABLE custom_clinics ADD COLUMN supportsTeleOrder INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): SahayamDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -139,7 +147,7 @@ abstract class SahayamDatabase : RoomDatabase() {
                     SahayamDatabase::class.java,
                     "sahayam_offline.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                 INSTANCE = instance
                 instance

@@ -212,7 +212,8 @@ fun FoodScreen(onBack: () -> Unit) {
                                     Text(
                                         text = light.labelEn,
                                         fontFamily = JakartaFont,
-                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
                                         color = InkSecondary
                                     )
                                 }
@@ -318,7 +319,8 @@ private fun FoodItemCard(food: FoodItem) {
                         Text(
                             text = food.level.labelEn,
                             fontFamily = JakartaFont,
-                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
                             color = textColor
                         )
                     }

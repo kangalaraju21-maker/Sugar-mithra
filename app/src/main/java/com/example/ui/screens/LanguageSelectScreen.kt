@@ -91,21 +91,21 @@ fun LanguageSelectScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    SahayamBrandLogo(size = 58.dp, inverted = true)
+                    SahayamBrandLogo(size = 66.dp, inverted = true)
                     Column {
                         Text(
                             text = "భాష ఎంచుకోండి",
                             fontFamily = NotoTeluguFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 26.sp,
+                            fontSize = 28.sp,
                             color = Color.White
                         )
                         Text(
                             text = "Choose Your Language",
                             fontFamily = JakartaFont,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp,
-                            color = Color.White.copy(alpha = 0.9f)
+                            fontSize = 16.sp,
+                            color = Color.White.copy(alpha = 0.92f)
                         )
                     }
                 }
@@ -116,13 +116,13 @@ fun LanguageSelectScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
                     text = "మీకు నచ్చిన భాషను ఎంచుకోండి",
                     fontFamily = NotoTeluguFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = 22.sp,
                     color = InkPrimary
                 )
 
@@ -137,15 +137,15 @@ fun LanguageSelectScreen(
                                 onClick = { onSelectLanguage(lang) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 122.dp)
+                                    .heightIn(min = 138.dp)
                                     .testTag("lang_card_${lang.code.lowercase()}"),
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(26.dp),
                                 color = if (selected) TealTint else SurfaceWhite,
                                 border = BorderStroke(
                                     width = if (selected) 3.dp else 1.5.dp,
                                     color = if (selected) PrimaryTeal else BorderStone
                                 ),
-                                shadowElevation = if (selected) 6.dp else 2.dp
+                                shadowElevation = if (selected) 8.dp else 3.dp
                             ) {
                                 Box(modifier = Modifier.padding(14.dp)) {
                                     if (selected) {
@@ -153,7 +153,7 @@ fun LanguageSelectScreen(
                                             shape = CircleShape,
                                             color = PrimaryTeal,
                                             modifier = Modifier
-                                                .size(28.dp)
+                                                .size(32.dp)
                                                 .align(Alignment.TopEnd)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -161,7 +161,7 @@ fun LanguageSelectScreen(
                                                     imageVector = Icons.Rounded.Check,
                                                     contentDescription = "Selected",
                                                     tint = Color.White,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                         }
@@ -172,21 +172,21 @@ fun LanguageSelectScreen(
                                             .align(Alignment.Center),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        Text(text = flag, fontSize = 30.sp)
-                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(text = flag, fontSize = 36.sp)
+                                        Spacer(modifier = Modifier.height(8.dp))
                                         Text(
                                             text = lang.chipLabel,
                                             fontFamily = NotoTeluguFont,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 22.sp,
+                                            fontSize = 25.sp,
                                             color = if (selected) TealGradientDark else InkPrimary,
                                             textAlign = TextAlign.Center
                                         )
                                         Text(
                                             text = subEn,
                                             fontFamily = JakartaFont,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 15.sp,
                                             color = InkSecondary
                                         )
                                     }
@@ -207,9 +207,9 @@ fun LanguageSelectScreen(
                     onClick = onContinue,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 72.dp)
+                        .heightIn(min = 78.dp)
                         .testTag("language_continue_button"),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PrimaryTeal,
                         contentColor = Color.White
@@ -219,7 +219,7 @@ fun LanguageSelectScreen(
                         text = "కొనసాగించండి / Continue →",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 21.sp
+                        fontSize = 23.sp
                     )
                 }
             }

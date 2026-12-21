@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,9 +64,14 @@ import com.example.ui.theme.NotoTeluguFont
 import com.example.ui.theme.SoftCreamSurface
 import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.WarmPaperBg
+import com.example.firebase.CloudConnectedBadge
+import com.example.firebase.CloudSignInCard
+import com.example.firebase.signOutGoogle
+import com.example.ui.theme.SugarRed
 import com.example.utils.AppLanguage
 import com.example.utils.AppStrings
 import com.example.utils.CountryMode
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -79,11 +87,15 @@ fun SettingsScreen(
     onBuildBackupJson: () -> String,
     onRestoreBackupJson: (String) -> Unit,
     onNotify: (String) -> Unit,
+    cloudUserEmail: String? = null,
+    isCloudSignedIn: Boolean = false,
+    cloudClinicCount: Int = 0,
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val strings = AppStrings.of(language)
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -134,11 +146,61 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .align(Alignment.CenterHorizontally)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 Spacer(modifier = Modifier.height(6.dp))
+                // Firebase Cloud Account (Google Sign-In / Sign-Out)
+                if (isCloudSignedIn) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CloudConnectedBadge(
+                            userEmail = cloudUserEmail,
+                            syncedCount = cloudClinicCount
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    signOutGoogle(context)
+                                    onNotify("క్లౌడ్ నుండి సైన్ అవుట్ అయింది / Signed out")
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_sign_out_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.5.dp, SugarRed)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Logout,
+                                contentDescription = "Sign Out",
+                                tint = SugarRed,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "క్లౌడ్ సైన్ అవుట్ / Sign Out",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                color = SugarRed
+                            )
+                        }
+                    }
+                } else {
+                    CloudSignInCard(
+                        onSignedIn = {
+                            onNotify("లైవ్ క్లౌడ్ కనెక్ట్ అయింది! / Cloud connected")
+                        }
+                    )
+                }
+            }
+
+            item {
                 // Country Mode (India vs USA)
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -189,7 +251,8 @@ fun SettingsScreen(
                                         Text(
                                             text = mode.labelSecondary,
                                             fontFamily = JakartaFont,
-                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
                                             color = InkSecondary
                                         )
                                     }
@@ -406,7 +469,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(80.dp))
+                Spacer(modifier = Modifier.height(118.dp))
             }
         }
 

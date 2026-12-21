@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -105,7 +106,10 @@ fun MedicinesScreen(
     onDeleteMedicine: (MedicineEntity) -> Unit,
     onBack: () -> Unit,
     snoozedUntilMap: Map<Long, Long> = emptyMap(),
-    onSnoozeMedicine: (Long) -> Unit = {}
+    onSnoozeMedicine: (Long) -> Unit = {},
+    userName: String = "",
+    customClinics: List<com.example.data.CustomClinicEntity> = emptyList(),
+    cloudClinics: List<com.example.data.ClinicItem> = emptyList()
 ) {
     BackHandler(onBack = onBack)
 
@@ -123,15 +127,33 @@ fun MedicinesScreen(
     val takenCount = medicines.count { it.lastTakenDate == todayKey }
     val catColors = categoryColors(selectedCategory)
     val nowMs = System.currentTimeMillis()
-    val nextDueMed = medicines.firstOrNull { med ->
+    val dueReminder = com.example.utils.MedicineReminderUtils.findDueOrMissedMedicine(
+        medicines = medicines,
+        todayKey = todayKey,
+        snoozedUntilMap = snoozedUntilMap,
+        nowMillis = nowMs
+    )
+    val nextDueMed = dueReminder?.medicine ?: medicines.firstOrNull { med ->
         med.lastTakenDate != todayKey && (snoozedUntilMap[med.id] ?: 0L) <= nowMs
     }
 
-    androidx.compose.runtime.LaunchedEffect(medicines.size, nextDueMed?.id) {
-        if (!autoPromptedThisVisit && nextDueMed != null) {
-            autoPromptedThisVisit = true
-            activeReminderMed = nextDueMed
-        }
+    val context = LocalContext.current
+    var hasNotifPermission by remember {
+        mutableStateOf(
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+        )
+    }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotifPermission = granted
     }
 
     Box(
@@ -163,28 +185,79 @@ fun MedicinesScreen(
                 // Prominent Red Safety Text
                 MedicineSafetyBanner()
 
-                // Quick Medicine Reminder Voice Check button
+                // Android 13+ Notification permission helper (offline daily tablet alerts)
+                if (!hasNotifPermission && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = com.example.ui.theme.TealTint,
+                        border = BorderStroke(1.5.dp, com.example.ui.theme.PrimaryTeal)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "🔔 సమయానికి అలర్ట్ రావడానికి నోటిఫికేషన్లు ఆన్ చేయండి",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = com.example.ui.theme.TealGradientDark
+                            )
+                            Text(
+                                text = "Turn on notifications so you get tablet reminders even when the app is closed.",
+                                fontFamily = JakartaFont,
+                                fontSize = 13.5.sp,
+                                color = InkSecondary
+                            )
+                            Button(
+                                onClick = {
+                                    notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = com.example.ui.theme.PrimaryTeal,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
+                                    .testTag("enable_medicine_notifications_button")
+                            ) {
+                                Text(
+                                    text = "అలర్ట్ ఆన్ చేయండి / Turn On Alerts",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Quick Personalized Medicine Reminder Voice Check button
                 if (nextDueMed != null) {
                     Button(
-                        onClick = {
-                            activeReminderMed = nextDueMed
-                            speakTe("మందు వేసుకునే సమయం అయింది. ${nextDueMed.name}", "Time to take your medicine", 1)
-                        },
+                        onClick = { activeReminderMed = nextDueMed },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 60.dp)
                             .testTag("medicine_reminder_check_button"),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = com.example.ui.theme.CautionAmber,
+                            containerColor = if (dueReminder?.isMissed == true) EmergencyCrimson else com.example.ui.theme.CautionAmber,
                             contentColor = Color.White
                         )
                     ) {
                         Text(
-                            text = "🔔 రిమైండర్ చెక్ / Medicine Reminder Voice",
+                            text = if (dueReminder?.isMissed == true) {
+                                "⚠️ మందు ఇంకా వేసుకోలేదు! / Missed Reminder"
+                            } else {
+                                "🔔 రిమైండర్ వినండి / Test Reminder Voice"
+                            },
                             fontFamily = NotoTeluguFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            fontSize = 17.sp
                         )
                     }
                 }
@@ -200,13 +273,13 @@ fun MedicinesScreen(
                             text = "నా మందుల జాబితా",
                             fontFamily = NotoTeluguFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 23.sp,
+                            fontSize = 25.sp,
                             color = InkPrimary
                         )
                         Text(
                             text = "Today's Medicines • Tap Taken after taking",
                             fontFamily = JakartaFont,
-                            fontSize = 12.5.sp,
+                            fontSize = 14.sp,
                             color = InkSecondary
                         )
                     }
@@ -220,9 +293,9 @@ fun MedicinesScreen(
                                 text = "$takenCount / ${medicines.size}",
                                 fontFamily = JakartaFont,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
+                                fontSize = 22.sp,
                                 color = if (takenCount == medicines.size) MedGreenDark else SugarRed,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                             )
                         }
                     }
@@ -231,32 +304,37 @@ fun MedicinesScreen(
                 if (medicines.isEmpty()) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = SurfaceWhite,
-                        border = BorderStroke(1.5.dp, BorderStone)
+                        border = BorderStroke(1.5.dp, BorderStone),
+                        shadowElevation = 4.dp
                     ) {
                         Column(
-                            modifier = Modifier.padding(22.dp),
+                            modifier = Modifier.padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Medication,
-                                contentDescription = null,
-                                tint = MedGreen,
-                                modifier = Modifier.size(48.dp)
+                            Image(
+                                painter = painterResource(id = R.drawable.img_meds_icon_1797827056334),
+                                contentDescription = stringResource(R.string.cd_medicine_photo),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(88.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .border(1.5.dp, MedGreen.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = "ఇంకా మందులు లేవు",
                                 fontFamily = NotoTeluguFont,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 21.sp,
+                                fontSize = 23.sp,
                                 color = InkPrimary
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "Tap Add Medicine below to pick from the doctor-prescribed list or scan strip.",
                                 fontFamily = JakartaFont,
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 color = InkSecondary,
                                 textAlign = TextAlign.Center
                             )
@@ -338,7 +416,7 @@ fun MedicinesScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(96.dp))
+                Spacer(modifier = Modifier.height(118.dp))
                 DisclaimerFooter()
             }
         }
@@ -347,73 +425,43 @@ fun MedicinesScreen(
     refillCandidate?.let { med ->
         com.example.ui.components.PharmacyRefillDialog(
             medicine = med,
+            customClinics = customClinics,
+            cloudClinics = cloudClinics,
+            userName = userName,
             onDismiss = { refillCandidate = null }
         )
     }
 
     activeReminderMed?.let { med ->
-        androidx.compose.runtime.LaunchedEffect(med.id) {
-            speakTe("మందు వేసుకునే సమయం అయింది", "Time to take your medicine", 1)
-        }
-        AlertDialog(
-            onDismissRequest = { activeReminderMed = null },
-            title = {
-                Text(
-                    text = "🔔 మందు వేసుకునే సమయం అయింది",
-                    fontFamily = NotoTeluguFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 21.sp,
-                    color = MedGreenDark
+        val isMedMissed = com.example.utils.MedicineReminderUtils.isMedicineMissedToday(med, todayKey)
+        val overdueMins = if (dueReminder?.medicine?.id == med.id) dueReminder.minutesOverdue else 0
+        com.example.ui.components.MedicineReminderPopup(
+            medicine = med,
+            userName = userName,
+            isMissed = isMedMissed,
+            minutesOverdue = overdueMins,
+            autoSpeak = true,
+            onTaken = {
+                onToggleTaken(med)
+                val cleanName = userName.trim()
+                val praiseTe = if (cleanName.isNotEmpty()) {
+                    "చాలా మంచిది $cleanName గారు! మందు తీసుకున్నట్లు నమోదైంది."
+                } else {
+                    "చాలా మంచిది! మందు తీసుకున్నట్లు నమోదైంది."
+                }
+                speakTe(praiseTe, "Good job! Medicine marked as taken.", 1)
+                activeReminderMed = null
+            },
+            onSnooze = {
+                onSnoozeMedicine(med.id)
+                com.example.notifications.MedicineAlarmScheduler.scheduleMissedFollowUp(
+                    context = context,
+                    medicine = med,
+                    delayMillis = 10 * 60_000L
                 )
+                activeReminderMed = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = med.name,
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = InkPrimary
-                    )
-                    if (med.dose.isNotBlank() || med.timeLabel.isNotBlank()) {
-                        Text(
-                            text = "${med.dose} • ⏰ ${med.timeLabel}",
-                            fontFamily = JakartaFont,
-                            fontSize = 15.sp,
-                            color = InkSecondary
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { speakTe("మందు వేసుకునే సమయం అయింది", "Time to take your medicine", 1) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) {
-                        Text("🔊 మళ్లీ వినండి / Speak", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onToggleTaken(med)
-                        activeReminderMed = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MedGreen),
-                    modifier = Modifier.heightIn(min = 52.dp).testTag("reminder_taken_button")
-                ) {
-                    Text("వేసుకున్నాను / Taken", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = {
-                        onSnoozeMedicine(med.id)
-                        activeReminderMed = null
-                    },
-                    modifier = Modifier.heightIn(min = 52.dp).testTag("reminder_snooze_button")
-                ) {
-                    Text("10 నిమిషాలు ఆగండి / Snooze", fontFamily = NotoTeluguFont, fontSize = 14.sp)
-                }
-            }
+            onDismiss = { activeReminderMed = null }
         )
     }
 
@@ -1054,37 +1102,31 @@ private fun MedicineCard(
                         contentDescription = stringResource(R.string.cd_medicine_photo),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(74.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(2.dp, catColors.primary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                            .size(80.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(2.dp, catColors.primary.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
                     )
                 } else {
-                    Box(
+                    Image(
+                        painter = painterResource(id = R.drawable.img_meds_icon_1797827056334),
+                        contentDescription = stringResource(R.string.cd_medicine_photo),
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(74.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(catColors.tint)
-                            .border(1.5.dp, catColors.primary.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Medication,
-                            contentDescription = stringResource(R.string.cd_medicine_photo),
-                            tint = catColors.primary,
-                            modifier = Modifier.size(38.dp)
-                        )
-                    }
+                            .size(80.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(2.dp, catColors.primary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                    )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = displayTe,
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        lineHeight = 27.sp,
+                        fontSize = 24.sp,
+                        lineHeight = 29.sp,
                         color = InkPrimary
                     )
                     if (displayEn.isNotBlank() || medicine.brandHint.isNotBlank()) {
@@ -1096,7 +1138,7 @@ private fun MedicineCard(
                             },
                             fontFamily = JakartaFont,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 13.5.sp,
+                            fontSize = 15.sp,
                             color = InkSecondary
                         )
                     }
@@ -1105,7 +1147,7 @@ private fun MedicineCard(
                             text = medicine.whenToTake,
                             fontFamily = NotoTeluguFont,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
+                            fontSize = 16.5.sp,
                             color = catColors.dark
                         )
                     }
@@ -1113,25 +1155,38 @@ private fun MedicineCard(
                         text = "⏰ ${medicine.timeLabel}",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
+                        fontSize = 16.5.sp,
                         color = InkSecondary
                     )
                 }
             }
 
+            val isMissedNow = !isTakenToday && com.example.utils.MedicineReminderUtils.isMedicineMissedToday(
+                medicine = medicine,
+                todayKey = HealthSafetyUtils.todayDateKey()
+            )
             Surface(
-                color = statusBg,
-                shape = RoundedCornerShape(10.dp),
+                color = when {
+                    isTakenToday -> statusBg
+                    isMissedNow -> SugarRedTint
+                    else -> statusBg
+                },
+                border = if (isMissedNow) BorderStroke(1.5.dp, SugarRed) else null,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = if (isTakenToday) "✓ ఈరోజు వేసుకున్నాను / Taken Today" else "✕ వేసుకోలేదు / Not Taken Today",
+                    text = when {
+                        isTakenToday -> "✓ ఈరోజు వేసుకున్నాను / Taken Today"
+                        isMissedNow -> "⚠️ సమయం దాటింది — వేసుకోలేదు! / Missed"
+                        else -> "✕ వేసుకోలేదు / Not Taken Today"
+                    },
                     fontFamily = NotoTeluguFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = statusColor,
+                    fontSize = 17.sp,
+                    color = if (isMissedNow) com.example.ui.theme.EmergencyDarkRed else statusColor,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                 )
             }
 
@@ -1165,7 +1220,7 @@ private fun MedicineCard(
                                     text = "💊 మందు అయిపోతోంది / Refill soon",
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 13.5.sp,
                                     color = com.example.ui.theme.CautionAmber
                                 )
                             }
@@ -1235,9 +1290,9 @@ private fun MedicineCard(
                     onClick = onToggleTaken,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 62.dp)
+                        .heightIn(min = 68.dp)
                         .testTag("medicine_taken_button_${medicine.id}"),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isTakenToday) SoftCreamSurface else MedGreen,
                         contentColor = if (isTakenToday) InkPrimary else Color.White
@@ -1247,24 +1302,24 @@ private fun MedicineCard(
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(26.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isTakenToday) "మళ్లీ మార్చు / Undo" else "మందు వేసుకున్నాను / Taken",
+                        text = if (isTakenToday) "మళ్లీ మార్చు / Undo" else "వేసుకున్నాను / Taken",
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
+                        fontSize = 20.sp
                     )
                 }
 
                 Surface(
                     onClick = onDeleteClick,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = SugarRedTint,
                     border = BorderStroke(1.5.dp, SugarRed.copy(alpha = 0.4f)),
                     modifier = Modifier
-                        .heightIn(min = 62.dp)
+                        .heightIn(min = 68.dp)
                         .testTag("medicine_delete_button_${medicine.id}")
                 ) {
                     Column(
@@ -1276,12 +1331,12 @@ private fun MedicineCard(
                             Icons.Rounded.Delete,
                             contentDescription = stringResource(R.string.cd_delete),
                             tint = SugarRed,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                         Text(
                             text = "తీసివేయి",
                             fontFamily = NotoTeluguFont,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = SugarRed
                         )
                     }

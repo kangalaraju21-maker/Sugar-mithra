@@ -133,16 +133,16 @@ private fun LegendItem(
                 text = textTe,
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.5.sp,
-                lineHeight = 14.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 17.sp,
                 color = InkPrimary
             )
             Text(
                 text = textEn,
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
                 color = InkSecondary
             )
         }
@@ -228,7 +228,7 @@ fun CandleStickChart(
                         text = candle.valueText,
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.5.sp,
+                        fontSize = 13.sp,
                         color = textColor,
                         textAlign = TextAlign.Center,
                         maxLines = 1
@@ -236,8 +236,8 @@ fun CandleStickChart(
                     Text(
                         text = candle.label,
                         fontFamily = JakartaFont,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
                         color = InkSecondary,
                         textAlign = TextAlign.Center,
                         maxLines = 1
