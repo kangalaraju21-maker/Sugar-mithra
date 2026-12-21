@@ -17,10 +17,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.GpsFixed
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -70,7 +73,9 @@ fun WorkoutSensorsPanel(
         snapshot.accelStatus,
         snapshot.gyroStatus,
         snapshot.stepCounterStatus,
-        snapshot.gpsStatus
+        snapshot.gpsStatus,
+        snapshot.magneticStatus,
+        snapshot.lightStatus
     ).count { it == SensorStatus.ACTIVE || it == SensorStatus.SEARCHING }
 
     val needsPermissions =
@@ -121,7 +126,7 @@ fun WorkoutSensorsPanel(
                     color = if (isTracking) MedGreen.copy(alpha = 0.14f) else CardTeal.copy(alpha = 0.10f)
                 ) {
                     Text(
-                        text = if (isTracking) "$activeCount / 4 ON" else "4 Sensors",
+                        text = if (isTracking) "$activeCount / 6 ON" else "6 Sensors",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
@@ -237,6 +242,96 @@ fun WorkoutSensorsPanel(
                     testTag = "sensor_tile_gps",
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            // Row 3: Magnetic / Compass + Light Detector
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                val compassValue = when {
+                    !snapshot.hasMagnetometer -> "లేదు / N/A"
+                    !isTracking -> "సిద్ధం / Ready"
+                    snapshot.compassAzimuthDeg != null -> {
+                        "${snapshot.compassAzimuthDeg.toInt()}° ${snapshot.compassDirectionEn}"
+                    }
+                    else -> String.format(Locale.US, "%.0f µT", snapshot.magneticFieldUt)
+                }
+                val compassSub = when {
+                    !snapshot.hasMagnetometer -> "Optional"
+                    !isTracking -> "Direction & Field"
+                    snapshot.compassAzimuthDeg != null -> {
+                        "${snapshot.compassDirectionTe} • ${String.format(Locale.US, "%.0f µT", snapshot.magneticFieldUt)}"
+                    }
+                    else -> "Calibrating compass..."
+                }
+
+                SensorTile(
+                    titleTe = "మాగ్నెటిక్ / దిక్సూచి",
+                    titleEn = "Magnetic / Compass",
+                    icon = Icons.Rounded.Explore,
+                    accent = Color(0xFF0D9488),
+                    status = snapshot.magneticStatus,
+                    primaryValue = compassValue,
+                    secondaryText = compassSub,
+                    testTag = "sensor_tile_compass",
+                    modifier = Modifier.weight(1f)
+                )
+
+                val lightValue = when {
+                    !snapshot.hasLightSensor -> "లేదు / N/A"
+                    !isTracking -> "సిద్ధం / Ready"
+                    snapshot.lightLux != null -> String.format(Locale.US, "%.0f lux", snapshot.lightLux)
+                    else -> "చదువుతోంది..."
+                }
+                val lightSub = when {
+                    !snapshot.hasLightSensor -> "Optional"
+                    !isTracking -> "Light Detector"
+                    else -> snapshot.lightLevelLabelTe
+                }
+
+                SensorTile(
+                    titleTe = "లైట్ డిటెక్టర్",
+                    titleEn = "Light Sensor",
+                    icon = Icons.Rounded.LightMode,
+                    accent = AmberWarn,
+                    status = snapshot.lightStatus,
+                    primaryValue = lightValue,
+                    secondaryText = lightSub,
+                    testTag = "sensor_tile_light",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (snapshot.isLowLightWarning) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = AmberWarn.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, AmberWarn),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sensor_low_light_warning")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = "Low light warning",
+                            tint = Color(0xFFB45309),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "చీకటిగా ఉంది! దయచేసి లైట్/టార్చ్ వాడి జాగ్రత్తగా నడవండి. (Low light — walk carefully)",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = Color(0xFF92400E)
+                        )
+                    }
+                }
             }
 
             if (needsPermissions) {

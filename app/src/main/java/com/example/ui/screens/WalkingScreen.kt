@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,7 +67,6 @@ import com.example.data.WalkLogEntity
 import com.example.sensors.WorkoutSensorTracker
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.SahayamTopBar
-import com.example.ui.components.WorkoutSensorsPanel
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.CardTeal
 import com.example.ui.theme.CardTealTint
@@ -409,22 +406,6 @@ fun WalkingScreen(
                         }
                     }
                 }
-            }
-
-            item {
-                WorkoutSensorsPanel(
-                    snapshot = sensorSnapshot,
-                    isTracking = isWalking,
-                    activityMode = activityMode,
-                    onRequestPermissions = {
-                        sensorPermissionLauncher.launch(permissionsToRequest)
-                    },
-                    onOpenLocationSettings = {
-                        runCatching {
-                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                        }
-                    }
-                )
             }
 
             item {

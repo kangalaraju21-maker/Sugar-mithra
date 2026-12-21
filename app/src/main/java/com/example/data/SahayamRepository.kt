@@ -215,6 +215,9 @@ class SahayamRepository(
     fun getCountryMode(): CountryMode = pinPreferences.getCountryMode()
     fun setCountryMode(mode: CountryMode) = pinPreferences.setCountryMode(mode)
 
+    fun isCountryChosen(): Boolean = pinPreferences.isCountryChosen()
+    fun setCountryChosen(chosen: Boolean) = pinPreferences.setCountryChosen(chosen)
+
     fun isWeightUnitLbs(): Boolean = pinPreferences.isWeightUnitLbs()
     fun setWeightUnitLbs(useLbs: Boolean) = pinPreferences.setWeightUnitLbs(useLbs)
 

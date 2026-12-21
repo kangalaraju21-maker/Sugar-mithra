@@ -36,6 +36,8 @@ data class WorkoutSensorSnapshot(
     val hasGyroscope: Boolean = false,
     val hasStepCounter: Boolean = false,
     val hasGpsHardware: Boolean = false,
+    val hasMagnetometer: Boolean = false,
+    val hasLightSensor: Boolean = false,
 
     // Permission states
     val hasActivityPermission: Boolean = true,
@@ -62,8 +64,65 @@ data class WorkoutSensorSnapshot(
     val gpsSpeedKmh: Float = 0f,
     val gpsAccuracyMeters: Float? = null,
     val lastLatitude: Double? = null,
-    val lastLongitude: Double? = null
+    val lastLongitude: Double? = null,
+
+    // Magnetic / Compass live telemetry
+    val magneticStatus: SensorStatus = SensorStatus.READY,
+    val magneticFieldUt: Float = 0f,
+    val compassAzimuthDeg: Float? = null,
+
+    // Light detector live telemetry
+    val lightStatus: SensorStatus = SensorStatus.READY,
+    val lightLux: Float? = null
 ) {
+    val compassDirectionEn: String
+        get() {
+            val deg = compassAzimuthDeg ?: return "--"
+            val norm = ((deg % 360f) + 360f) % 360f
+            return when {
+                norm < 22.5f || norm >= 337.5f -> "N"
+                norm < 67.5f -> "NE"
+                norm < 112.5f -> "E"
+                norm < 157.5f -> "SE"
+                norm < 202.5f -> "S"
+                norm < 247.5f -> "SW"
+                norm < 292.5f -> "W"
+                else -> "NW"
+            }
+        }
+
+    val compassDirectionTe: String
+        get() {
+            return when (compassDirectionEn) {
+                "N" -> "ఉత్తరం"
+                "NE" -> "ఈశాన్యం"
+                "E" -> "తూర్పు"
+                "SE" -> "ఆగ్నేయం"
+                "S" -> "దక్షిణం"
+                "SW" -> "నైరుతి"
+                "W" -> "పడమర"
+                "NW" -> "వాయువ్యం"
+                else -> "--"
+            }
+        }
+
+    val lightLevelLabelTe: String
+        get() {
+            val lux = lightLux ?: return "సిద్ధం / Ready"
+            return when {
+                lux < 15f -> "చీకటి / Dark (జాగ్రత్త)"
+                lux < 80f -> "తక్కువ వెలుతురు / Dim"
+                lux < 1000f -> "సాధారణ వెలుతురు / Good"
+                lux < 15000f -> "పగటి వెలుతురు / Daylight"
+                else -> "ఎక్కువ ఎండ / Bright Sun"
+            }
+        }
+
+    val isLowLightWarning: Boolean
+        get() {
+            val lux = lightLux ?: return false
+            return lightStatus == SensorStatus.ACTIVE && lux < 15f
+        }
     /** Best available step count for the current session without double-counting. */
     val displaySteps: Int
         get() = if (stepCounterStatus == SensorStatus.ACTIVE && hardwareSteps > 0) {
@@ -92,11 +151,13 @@ data class WorkoutSensorSnapshot(
 }
 
 /**
- * Coordinates all four real Android sensors for Walking & Running sessions:
+ * Coordinates all six real Android sensors for Walking & Running sessions:
  * 1. Accelerometer (zero-permission fallback step detection + acceleration m/s²)
  * 2. Gyroscope (zero-permission rotational velocity rad/s + arm/body swing check)
  * 3. Step Counter (hardware pedometer with ACTIVITY_RECOGNITION on API 29+)
  * 4. GPS Sensor (foreground-only LocationManager distance, speed & accuracy)
+ * 5. Magnetic / Compass Sensor (zero-permission magnetometer + accel heading in degrees)
+ * 6. Light Detector (zero-permission ambient brightness in lux + low-light safety alert)
  */
 class WorkoutSensorTracker(context: Context) {
 
@@ -107,6 +168,8 @@ class WorkoutSensorTracker(context: Context) {
     private val accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val gyroSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val stepCounterSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+    private val magneticSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    private val lightSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_LIGHT)
 
     private val _snapshot = MutableStateFlow(buildInitialSnapshot())
     val snapshot: StateFlow<WorkoutSensorSnapshot> = _snapshot.asStateFlow()
@@ -127,6 +190,15 @@ class WorkoutSensorTracker(context: Context) {
     // Gyroscope swing timestamp for smooth status display
     private var lastGyroSwingMs = 0L
 
+    // Compass calculation buffers (gravity + geomagnetic vectors)
+    private val lastGravity = FloatArray(3)
+    private var hasGravitySample = false
+    private val lastGeomagnetic = FloatArray(3)
+    private var hasGeomagneticSample = false
+    private val rotationMatrix = FloatArray(9)
+    private val orientationAngles = FloatArray(3)
+    private var smoothedAzimuth: Float? = null
+
     private val sensorListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             if (!isTracking) return
@@ -134,6 +206,8 @@ class WorkoutSensorTracker(context: Context) {
                 Sensor.TYPE_ACCELEROMETER -> handleAccelerometer(event.values)
                 Sensor.TYPE_GYROSCOPE -> handleGyroscope(event.values)
                 Sensor.TYPE_STEP_COUNTER -> handleStepCounter(event.values)
+                Sensor.TYPE_MAGNETIC_FIELD -> handleMagnetometer(event.values)
+                Sensor.TYPE_LIGHT -> handleLight(event.values)
             }
         }
 
@@ -183,6 +257,8 @@ class WorkoutSensorTracker(context: Context) {
             hasGyroscope = gyroSensor != null,
             hasStepCounter = stepCounterSensor != null,
             hasGpsHardware = hasGps,
+            hasMagnetometer = magneticSensor != null,
+            hasLightSensor = lightSensor != null,
             hasActivityPermission = hasActivityPerm,
             hasLocationPermission = hasLocPerm,
             accelStatus = if (accelSensor != null) SensorStatus.READY else SensorStatus.UNAVAILABLE,
@@ -198,7 +274,9 @@ class WorkoutSensorTracker(context: Context) {
                 !hasLocPerm -> SensorStatus.PERMISSION_REQUIRED
                 !gpsEnabled -> SensorStatus.DISABLED
                 else -> SensorStatus.READY
-            }
+            },
+            magneticStatus = if (magneticSensor != null) SensorStatus.READY else SensorStatus.UNAVAILABLE,
+            lightStatus = if (lightSensor != null) SensorStatus.READY else SensorStatus.UNAVAILABLE
         )
     }
 
@@ -252,6 +330,8 @@ class WorkoutSensorTracker(context: Context) {
                 hasGyroscope = gyroSensor != null,
                 hasStepCounter = stepCounterSensor != null,
                 hasGpsHardware = hasGps,
+                hasMagnetometer = magneticSensor != null,
+                hasLightSensor = lightSensor != null,
                 hasActivityPermission = hasActivityPerm,
                 hasLocationPermission = hasLocPerm,
                 gpsProviderEnabled = gpsEnabled,
@@ -277,6 +357,16 @@ class WorkoutSensorTracker(context: Context) {
                     !gpsEnabled -> SensorStatus.DISABLED
                     isTracking && current.lastLatitude != null -> SensorStatus.ACTIVE
                     isTracking -> SensorStatus.SEARCHING
+                    else -> SensorStatus.READY
+                },
+                magneticStatus = when {
+                    magneticSensor == null -> SensorStatus.UNAVAILABLE
+                    isTracking -> SensorStatus.ACTIVE
+                    else -> SensorStatus.READY
+                },
+                lightStatus = when {
+                    lightSensor == null -> SensorStatus.UNAVAILABLE
+                    isTracking -> SensorStatus.ACTIVE
                     else -> SensorStatus.READY
                 }
             )
@@ -313,6 +403,10 @@ class WorkoutSensorTracker(context: Context) {
         previousLocation = null
         lastGyroSwingMs = 0L
 
+        hasGravitySample = false
+        hasGeomagneticSample = false
+        smoothedAzimuth = null
+
         val hasActivityPerm = hasActivityRecognitionPermission()
         val hasLocPerm = hasLocationPermission()
         val hasGps = hasGpsProvider()
@@ -323,6 +417,8 @@ class WorkoutSensorTracker(context: Context) {
             hasGyroscope = gyroSensor != null,
             hasStepCounter = stepCounterSensor != null,
             hasGpsHardware = hasGps,
+            hasMagnetometer = magneticSensor != null,
+            hasLightSensor = lightSensor != null,
             hasActivityPermission = hasActivityPerm,
             hasLocationPermission = hasLocPerm,
             accelStatus = if (accelSensor != null) SensorStatus.ACTIVE else SensorStatus.UNAVAILABLE,
@@ -338,7 +434,9 @@ class WorkoutSensorTracker(context: Context) {
                 !hasLocPerm -> SensorStatus.PERMISSION_REQUIRED
                 !gpsEnabled -> SensorStatus.DISABLED
                 else -> SensorStatus.SEARCHING
-            }
+            },
+            magneticStatus = if (magneticSensor != null) SensorStatus.ACTIVE else SensorStatus.UNAVAILABLE,
+            lightStatus = if (lightSensor != null) SensorStatus.ACTIVE else SensorStatus.UNAVAILABLE
         )
 
         sensorManager?.let { sm ->
@@ -355,6 +453,16 @@ class WorkoutSensorTracker(context: Context) {
             if (stepCounterSensor != null && hasActivityPerm) {
                 runCatching {
                     sm.registerListener(sensorListener, stepCounterSensor, SensorManager.SENSOR_DELAY_UI)
+                }
+            }
+            magneticSensor?.let {
+                runCatching {
+                    sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI)
+                }
+            }
+            lightSensor?.let {
+                runCatching {
+                    sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL)
                 }
             }
         }
@@ -423,6 +531,20 @@ class WorkoutSensorTracker(context: Context) {
         val x = values.getOrElse(0) { 0f }
         val y = values.getOrElse(1) { 0f }
         val z = values.getOrElse(2) { 0f }
+
+        // Save smoothed gravity vector for compass orientation matrix
+        val alpha = 0.8f
+        if (!hasGravitySample) {
+            lastGravity[0] = x
+            lastGravity[1] = y
+            lastGravity[2] = z
+            hasGravitySample = true
+        } else {
+            lastGravity[0] = alpha * lastGravity[0] + (1f - alpha) * x
+            lastGravity[1] = alpha * lastGravity[1] + (1f - alpha) * y
+            lastGravity[2] = alpha * lastGravity[2] + (1f - alpha) * z
+        }
+
         val magnitude = sqrt(x * x + y * y + z * z)
         val delta = magnitude - lastMagnitude
         lastMagnitude = magnitude
@@ -441,6 +563,66 @@ class WorkoutSensorTracker(context: Context) {
                 accelStatus = SensorStatus.ACTIVE,
                 accelMagnitude = magnitude,
                 accelSteps = if (detectedStep) current.accelSteps + 1 else current.accelSteps
+            )
+        }
+    }
+
+    private fun handleMagnetometer(values: FloatArray) {
+        val mx = values.getOrElse(0) { 0f }
+        val my = values.getOrElse(1) { 0f }
+        val mz = values.getOrElse(2) { 0f }
+        val fieldUt = sqrt(mx * mx + my * my + mz * mz)
+
+        val alpha = 0.75f
+        if (!hasGeomagneticSample) {
+            lastGeomagnetic[0] = mx
+            lastGeomagnetic[1] = my
+            lastGeomagnetic[2] = mz
+            hasGeomagneticSample = true
+        } else {
+            lastGeomagnetic[0] = alpha * lastGeomagnetic[0] + (1f - alpha) * mx
+            lastGeomagnetic[1] = alpha * lastGeomagnetic[1] + (1f - alpha) * my
+            lastGeomagnetic[2] = alpha * lastGeomagnetic[2] + (1f - alpha) * mz
+        }
+
+        var headingDeg: Float? = smoothedAzimuth
+        if (hasGravitySample && SensorManager.getRotationMatrix(
+                rotationMatrix,
+                null,
+                lastGravity,
+                lastGeomagnetic
+            )
+        ) {
+            SensorManager.getOrientation(rotationMatrix, orientationAngles)
+            val rawAzimuth = ((Math.toDegrees(orientationAngles[0].toDouble()).toFloat() + 360f) % 360f)
+            val prev = smoothedAzimuth
+            headingDeg = if (prev == null) {
+                rawAzimuth
+            } else {
+                // Shortest-angle smoothing across the 0/360 degree boundary
+                var diff = rawAzimuth - prev
+                if (diff > 180f) diff -= 360f
+                if (diff < -180f) diff += 360f
+                ((prev + diff * 0.25f) + 360f) % 360f
+            }
+            smoothedAzimuth = headingDeg
+        }
+
+        _snapshot.update { current ->
+            current.copy(
+                magneticStatus = SensorStatus.ACTIVE,
+                magneticFieldUt = fieldUt,
+                compassAzimuthDeg = headingDeg
+            )
+        }
+    }
+
+    private fun handleLight(values: FloatArray) {
+        val lux = values.getOrElse(0) { 0f }.coerceAtLeast(0f)
+        _snapshot.update { current ->
+            current.copy(
+                lightStatus = SensorStatus.ACTIVE,
+                lightLux = lux
             )
         }
     }

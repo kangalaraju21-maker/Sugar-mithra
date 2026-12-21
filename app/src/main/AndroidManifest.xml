@@ -38,6 +38,12 @@
     <uses-feature
         android:name="android.hardware.sensor.stepcounter"
         android:required="false" />
+    <uses-feature
+        android:name="android.hardware.sensor.compass"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.sensor.light"
+        android:required="false" />
 
     <queries>
         <intent>

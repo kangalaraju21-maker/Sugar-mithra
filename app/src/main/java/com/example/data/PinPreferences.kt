@@ -93,6 +93,12 @@ class PinPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_LANGUAGE_CHOSEN, chosen).apply()
     }
 
+    fun isCountryChosen(): Boolean = prefs.getBoolean(KEY_COUNTRY_CHOSEN, false)
+
+    fun setCountryChosen(chosen: Boolean) {
+        prefs.edit().putBoolean(KEY_COUNTRY_CHOSEN, chosen).apply()
+    }
+
     fun getUserRole(): UserRole? = UserRole.fromCode(prefs.getString(KEY_USER_ROLE, null))
 
     fun setUserRole(role: UserRole?) {
@@ -160,6 +166,7 @@ class PinPreferences(context: Context) {
         private const val KEY_FAMILY_CODE = "family_code_v1"
         private const val KEY_DPDP_AGREED = "dpdp_agreed_v1"
         private const val KEY_LANGUAGE_CHOSEN = "language_chosen_v1"
+        private const val KEY_COUNTRY_CHOSEN = "country_chosen_v1"
         private const val KEY_USER_ROLE = "user_role_v1"
         private const val KEY_USER_NAME = "user_name_v1"
         private const val KEY_LANGUAGE = "app_language_v1"

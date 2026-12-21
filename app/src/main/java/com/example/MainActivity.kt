@@ -49,6 +49,7 @@ import com.example.ui.components.FloatingEmergencyButton
 import com.example.ui.components.SahayamBottomNav
 import com.example.ui.screens.AshaDashboardScreen
 import com.example.ui.screens.BpLogScreen
+import com.example.ui.screens.CountrySelectScreen
 import com.example.ui.screens.DpdpConsentScreen
 import com.example.ui.screens.EmergencyCardScreen
 import com.example.ui.screens.FamilyPlusScreen
@@ -122,8 +123,10 @@ private fun SahayamAppRoot(
 
     val dpdpAgreed by viewModel.dpdpAgreed.collectAsStateWithLifecycle()
     val languageChosen by viewModel.languageChosen.collectAsStateWithLifecycle()
+    val countryChosen by viewModel.countryChosen.collectAsStateWithLifecycle()
     var showSplash by remember { mutableStateOf(true) }
     var editingLanguageOverlay by remember { mutableStateOf(false) }
+    var editingCountryOverlay by remember { mutableStateOf(false) }
     var showRolePickerFromSettings by remember { mutableStateOf(false) }
     val userRole by viewModel.userRole.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
@@ -250,6 +253,7 @@ private fun SahayamAppRoot(
 
     // Lightweight global ticker: checks every 30s if any tablet is due or missed (even on Home/Graph/Sugar screens!)
     val isAppUnlocked = !showSplash && languageChosen && !editingLanguageOverlay &&
+        !editingCountryOverlay && (countryChosen || dpdpAgreed) &&
         dpdpAgreed && pinStage == PinStage.UNLOCKED && !showRolePickerFromSettings
     LaunchedEffect(isAppUnlocked, medicines, snoozedUntilMap, dangerAlert) {
         if (!isAppUnlocked || dangerAlert != null) return@LaunchedEffect
@@ -292,20 +296,34 @@ private fun SahayamAppRoot(
                 )
             }
 
-            // 2. Mandatory DPDP/HIPAA Privacy Consent Gate
+            // 2. Country Selection Screen (during first-time signup, or opened from PIN setup)
+            editingCountryOverlay || (!countryChosen && !dpdpAgreed) -> {
+                CountrySelectScreen(
+                    selectedCountry = countryMode,
+                    onSelectCountry = viewModel::selectCountryMode,
+                    onContinue = {
+                        viewModel.confirmCountrySelection()
+                        editingCountryOverlay = false
+                    }
+                )
+            }
+
+            // 3. Mandatory DPDP/HIPAA Privacy Consent Gate
             !dpdpAgreed -> {
                 DpdpConsentScreen(onAgree = viewModel::agreeDpdp)
             }
 
-            // 3. 4-digit PIN Lock Gate (with 30-second lockout after 3 wrong tries)
+            // 4. 4-digit PIN Lock Gate (with 30-second lockout after 3 wrong tries)
             pinStage != PinStage.UNLOCKED -> {
                 PinLockScreen(
                     stage = pinStage,
                     errorMessage = pinError,
                     lockoutSecondsRemaining = lockoutSeconds,
                     language = language,
+                    countryMode = countryMode,
                     userName = userName,
                     onNameChange = viewModel::updateUserName,
+                    onChangeCountry = { editingCountryOverlay = true },
                     onPinComplete = viewModel::submitPin,
                     onClearError = viewModel::clearPinError
                 )

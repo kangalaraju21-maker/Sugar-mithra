@@ -78,6 +78,7 @@ import com.example.ui.theme.TealGradientDark
 import com.example.ui.theme.TealTint
 import com.example.ui.theme.WarmPaperBg
 import com.example.utils.AppLanguage
+import com.example.utils.CountryMode
 import kotlinx.coroutines.delay
 
 @Composable
@@ -86,8 +87,10 @@ fun PinLockScreen(
     errorMessage: String?,
     lockoutSecondsRemaining: Int = 0,
     language: AppLanguage = AppLanguage.TE,
+    countryMode: CountryMode = CountryMode.INDIA,
     userName: String = "",
     onNameChange: (String) -> Unit = {},
+    onChangeCountry: () -> Unit = {},
     onPinComplete: (String) -> Unit,
     onClearError: () -> Unit
 ) {
@@ -316,7 +319,53 @@ fun PinLockScreen(
                                     unfocusedContainerColor = WarmPaperBg
                                 )
                             )
-                            Spacer(modifier = Modifier.height(18.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
+                            if (stage == PinStage.CREATE_NEW) {
+                                Surface(
+                                    onClick = onChangeCountry,
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = TealTint.copy(alpha = 0.6f),
+                                    border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 50.dp)
+                                        .testTag("signup_pin_country_chip")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "దేశం: ${countryMode.labelPrimary}",
+                                                fontFamily = NotoTeluguFont,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 15.5.sp,
+                                                color = TealGradientDark
+                                            )
+                                            Text(
+                                                text = countryMode.labelSecondary,
+                                                fontFamily = JakartaFont,
+                                                fontSize = 12.sp,
+                                                color = InkSecondary
+                                            )
+                                        }
+                                        Text(
+                                            text = "మార్చు",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = PrimaryTeal
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(14.dp))
+                            } else {
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
                         } else if (nameDraft.isNotBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(20.dp),

@@ -127,6 +127,9 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     private val _countryMode = MutableStateFlow(repository.getCountryMode())
     val countryMode: StateFlow<CountryMode> = _countryMode.asStateFlow()
 
+    private val _countryChosen = MutableStateFlow(repository.isCountryChosen())
+    val countryChosen: StateFlow<Boolean> = _countryChosen.asStateFlow()
+
     private val _useWeightLbs = MutableStateFlow(repository.isWeightUnitLbs())
     val useWeightLbs: StateFlow<Boolean> = _useWeightLbs.asStateFlow()
 
@@ -199,6 +202,11 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     fun selectLanguage(lang: AppLanguage) {
         repository.setLanguage(lang)
         _language.value = lang
+    }
+
+    fun confirmCountrySelection() {
+        repository.setCountryChosen(true)
+        _countryChosen.value = true
     }
 
     fun selectCountryMode(mode: CountryMode) {
