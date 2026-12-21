@@ -619,8 +619,8 @@ fun HomeScreen(
                     )
                     QuickServiceCard(
                         emoji = "🏥",
-                        titleTe = "ఆసుపత్రి & ల్యాబ్",
-                        titleEn = "Map • Store • Lab",
+                        titleTe = "ఆసుపత్రి & స్టోర్",
+                        titleEn = "Hospital & Store",
                         bgColor = TealTint,
                         borderColor = PrimaryTeal.copy(alpha = 0.45f),
                         testTag = "home_clinics_button",

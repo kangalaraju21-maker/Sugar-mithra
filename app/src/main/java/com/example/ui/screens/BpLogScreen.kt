@@ -226,13 +226,13 @@ fun BpLogScreen(
                     )
                 }
 
-                // Hands-Free Offline Auto-Listening Voice (starts automatically — zero button press!)
+                // Manual Start / Google Popup Mic (prevents mic lockup on Oppo/Realme/OnePlus/Vivo/Samsung)
                 VoiceNumberButton(
                     accentColor = CardTeal,
-                    autoStart = true,
+                    autoStart = false,
                     pauseRestartToken = pauseVoiceToken,
                     exampleHintTe = "ఉదా: \"120 బై 80\" అని చెప్పండి",
-                    exampleHintEn = "Offline auto-listen • Say both numbers together",
+                    exampleHintEn = "Tap Speak or Google Mic • Say both numbers",
                     onNumbersRecognized = { nums ->
                         if (nums.size >= 2) {
                             val sys = nums[0].toString().take(3)

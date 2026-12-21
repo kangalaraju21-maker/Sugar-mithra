@@ -1,11 +1,12 @@
 package com.example.ui.screens
 
-import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -28,9 +29,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,9 +62,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.WalkLogEntity
+import com.example.sensors.WorkoutSensorTracker
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.SahayamTopBar
+import com.example.ui.components.WorkoutSensorsPanel
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.CardTeal
 import com.example.ui.theme.CardTealTint
@@ -84,7 +91,7 @@ import com.example.utils.AppStrings
 import com.example.utils.CountryMode
 import com.example.utils.HealthSafetyUtils
 import kotlinx.coroutines.delay
-import kotlin.math.sqrt
+import java.util.Locale
 
 @Composable
 fun WalkingScreen(
@@ -107,50 +114,64 @@ fun WalkingScreen(
     }
 
     var isWalking by remember { mutableStateOf(false) }
+    var activityMode by remember { mutableStateOf("WALK") } // "WALK" or "RUN"
     var elapsedSeconds by remember { mutableIntStateOf(0) }
-    var liveSteps by remember { mutableIntStateOf(0) }
     var manualMinutesText by remember { mutableStateOf("") }
-    var hasAccel by remember { mutableStateOf(true) }
+
+    val sensorTracker = remember(context) { WorkoutSensorTracker(context) }
+    val sensorSnapshot by sensorTracker.snapshot.collectAsState()
+    val liveSteps = sensorSnapshot.displaySteps
+    val distanceKm = sensorSnapshot.distanceKm
+    val calories = sensorSnapshot.estimatedCalories(activityMode)
+
+    val permissionsToRequest = remember {
+        buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(Manifest.permission.ACTIVITY_RECOGNITION)
+            }
+        }.toTypedArray()
+    }
+
+    val sensorPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        sensorTracker.refreshAvailabilityAndPermissions()
+    }
+
+    val startActivityWithSensors: (String) -> Unit = { mode ->
+        activityMode = mode
+        elapsedSeconds = 0
+        sensorTracker.resetSession()
+        isWalking = true
+        sensorTracker.start(mode)
+        val needsPerm =
+            (sensorSnapshot.hasStepCounter && !sensorTracker.hasActivityRecognitionPermission()) ||
+                (sensorSnapshot.hasGpsHardware && !sensorTracker.hasFineLocationPermission())
+        if (needsPerm) {
+            sensorPermissionLauncher.launch(permissionsToRequest)
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, sensorTracker) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                sensorTracker.refreshAvailabilityAndPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            sensorTracker.stop()
+        }
+    }
 
     LaunchedEffect(isWalking) {
         while (isWalking) {
             delay(1000L)
             elapsedSeconds += 1
-        }
-    }
-
-    // Zero-permission accelerometer step detector
-    DisposableEffect(isWalking) {
-        if (!isWalking) return@DisposableEffect onDispose { }
-        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val accel = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (sensorManager == null || accel == null) {
-            hasAccel = false
-            return@DisposableEffect onDispose { }
-        }
-        hasAccel = true
-        var lastMagnitude = 9.8f
-        var lastStepTime = 0L
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                val x = event.values[0]
-                val y = event.values[1]
-                val z = event.values[2]
-                val magnitude = sqrt(x * x + y * y + z * z)
-                val delta = magnitude - lastMagnitude
-                lastMagnitude = magnitude
-                val now = System.currentTimeMillis()
-                if (delta > 3.2f && now - lastStepTime > 420L) {
-                    liveSteps += 1
-                    lastStepTime = now
-                }
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        sensorManager.registerListener(listener, accel, SensorManager.SENSOR_DELAY_NORMAL)
-        onDispose {
-            sensorManager.unregisterListener(listener)
         }
     }
 
@@ -168,7 +189,7 @@ fun WalkingScreen(
     ) {
         SahayamTopBar(
             titleTe = strings.walkingTitle,
-            titleEn = "Walking & Exercise (30 min Goal)",
+            titleEn = "Walking & Running (30 min Goal)",
             accentColor = CardTeal,
             onBack = onBack
         )
@@ -248,76 +269,162 @@ fun WalkingScreen(
                             modifier = Modifier.testTag("walk_timer_text")
                         )
                         Text(
-                            text = "అడుగులు / Steps: $liveSteps" + if (!hasAccel) " (manual entry available)" else "",
+                            text = "అడుగులు / Steps: $liveSteps",
                             fontFamily = NotoTeluguFont,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
                             color = InkSecondary
                         )
 
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Live Distance, Speed & Calories strip
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(CardTealTint, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            WorkoutMetricItem(
+                                label = "దూరం / km",
+                                value = String.format(Locale.US, "%.2f", distanceKm)
+                            )
+                            WorkoutMetricItem(
+                                label = "వేగం / km/h",
+                                value = String.format(Locale.US, "%.1f", sensorSnapshot.gpsSpeedKmh)
+                            )
+                            WorkoutMetricItem(
+                                label = "కేలరీలు / kcal",
+                                value = "$calories"
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    elapsedSeconds = 0
-                                    liveSteps = 0
-                                    isWalking = true
-                                },
-                                enabled = !isWalking,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 66.dp)
-                                    .testTag("walk_start_button"),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MedGreen)
+                        if (isWalking) {
+                            val isRun = activityMode == "RUN"
+                            val activeColor = if (isRun) Color(0xFFEA580C) else MedGreen
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = activeColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.5.dp, activeColor)
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = "Start", modifier = Modifier.size(26.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "ప్రారంభించు\nStart Walk",
+                                    text = if (isRun) "🏃 పరుగు నడుస్తోంది... (Running)" else "🚶 నడక నడుస్తోంది... (Walking)",
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    textAlign = TextAlign.Center,
-                                    color = Color.White
+                                    fontSize = 14.5.sp,
+                                    color = if (isRun) Color(0xFFC2410C) else MedGreenDark,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 )
                             }
+                            Spacer(modifier = Modifier.height(10.dp))
                             Button(
                                 onClick = {
-                                    isWalking = false
                                     val minutesToSave = (elapsedSeconds / 60).coerceAtLeast(1)
-                                    if (elapsedSeconds > 0 || liveSteps > 0) {
-                                        onSaveWalk(minutesToSave, liveSteps)
+                                    val stepsToSave = liveSteps
+                                    isWalking = false
+                                    sensorTracker.resetSession()
+                                    if (elapsedSeconds > 0 || stepsToSave > 0) {
+                                        onSaveWalk(minutesToSave, stepsToSave)
                                     }
                                     elapsedSeconds = 0
-                                    liveSteps = 0
                                 },
-                                enabled = isWalking,
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 66.dp)
+                                    .fillMaxWidth()
+                                    .heightIn(min = 64.dp)
                                     .testTag("walk_stop_button"),
                                 shape = RoundedCornerShape(18.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = SugarRed)
                             ) {
-                                Icon(Icons.Rounded.Stop, contentDescription = "Stop", modifier = Modifier.size(26.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(Icons.Rounded.Stop, contentDescription = "Stop", modifier = Modifier.size(28.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "ఆపి భద్రపరచు\nStop & Save",
+                                    text = "ఆపి భద్రపరచు / Stop & Save",
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                     textAlign = TextAlign.Center,
                                     color = Color.White
                                 )
                             }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Button(
+                                    onClick = { startActivityWithSensors("WALK") },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 68.dp)
+                                        .testTag("walk_start_button"),
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MedGreen)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                        contentDescription = "Start Walk",
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "నడక\nStart Walk",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.5.sp,
+                                        lineHeight = 19.sp,
+                                        textAlign = TextAlign.Center,
+                                        color = Color.White
+                                    )
+                                }
+
+                                Button(
+                                    onClick = { startActivityWithSensors("RUN") },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 68.dp)
+                                        .testTag("run_start_button"),
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C))
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.DirectionsRun,
+                                        contentDescription = "Start Run",
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "పరుగు\nStart Run",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.5.sp,
+                                        lineHeight = 19.sp,
+                                        textAlign = TextAlign.Center,
+                                        color = Color.White
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+            }
+
+            item {
+                WorkoutSensorsPanel(
+                    snapshot = sensorSnapshot,
+                    isTracking = isWalking,
+                    activityMode = activityMode,
+                    onRequestPermissions = {
+                        sensorPermissionLauncher.launch(permissionsToRequest)
+                    },
+                    onOpenLocationSettings = {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        }
+                    }
+                )
             }
 
             item {
@@ -497,5 +604,28 @@ fun WalkingScreen(
         Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
             DisclaimerFooter(language = language)
         }
+    }
+}
+
+@Composable
+private fun WorkoutMetricItem(
+    label: String,
+    value: String
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            fontFamily = JakartaFont,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 19.sp,
+            color = InkPrimary
+        )
+        Text(
+            text = label,
+            fontFamily = NotoTeluguFont,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.5.sp,
+            color = CardTeal
+        )
     }
 }

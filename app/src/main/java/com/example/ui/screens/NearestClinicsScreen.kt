@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.LocalPharmacy
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.AlertDialog
@@ -69,6 +70,7 @@ import com.example.data.ClinicItem
 import com.example.data.ClinicType
 import com.example.data.CustomClinicEntity
 import com.example.data.MedicineEntity
+import com.example.data.NearbyLivePlacesRepository
 import com.example.data.OfflineDirectoryStorage
 import com.example.data.RefillOrderHistory
 import com.example.firebase.CloudConnectedBadge
@@ -145,9 +147,11 @@ fun NearestClinicsScreen(
     var phoneEditInput by remember { mutableStateOf("") }
     var phoneEditError by remember { mutableStateOf<String?>(null) }
 
-    // Live coarse GPS location state
+    // Live coarse GPS location state + worldwide live Hospitals/Stores/Labs from OpenStreetMap
     var detectedLocation by remember { mutableStateOf<DetectedLocation?>(null) }
+    var liveNearbyPlaces by remember { mutableStateOf(NearbyLivePlacesRepository.loadCachedPlaces(context)) }
     var isLocating by remember { mutableStateOf(false) }
+    var isFetchingLivePlaces by remember { mutableStateOf(false) }
     var locationStatusMsg by remember { mutableStateOf<String?>(null) }
 
     // Registration form state
@@ -174,7 +178,6 @@ fun NearestClinicsScreen(
                 val label = loc.areaName.ifBlank {
                     String.format(Locale.US, "%.3f, %.3f", loc.latitude, loc.longitude)
                 }
-                locationStatusMsg = "📍 గుర్తించిన ప్రాంతం: $label (దగ్గరివి మొదట చూపిస్తున్నాము)"
                 if (loc.areaName.isNotBlank() && currentUserUid != null) {
                     onSaveCloudArea(loc.areaName)
                 }
@@ -184,6 +187,25 @@ fun NearestClinicsScreen(
                     if (loc.areaName.isNotBlank() && villageInput.isBlank()) {
                         villageInput = loc.areaName
                     }
+                }
+                isFetchingLivePlaces = true
+                locationStatusMsg = "📡 $label చుట్టూ ఆసుపత్రులు, స్టోర్లు & ల్యాబ్స్ వెతుకుతున్నాము..."
+                val liveResult = NearbyLivePlacesRepository.fetchNearbyPlaces(
+                    context = context,
+                    latitude = loc.latitude,
+                    longitude = loc.longitude,
+                    areaName = loc.areaName
+                )
+                isFetchingLivePlaces = false
+                if (liveResult.places.isNotEmpty()) {
+                    liveNearbyPlaces = liveResult.places
+                    val hospCount = liveResult.places.count { it.type != ClinicType.PHARMACY && !it.isLab }
+                    val storeCount = liveResult.places.count { it.type == ClinicType.PHARMACY }
+                    val labCount = liveResult.places.count { it.isLab }
+                    val sourceNote = if (liveResult.fromCache) "సేవ్ అయినవి" else "${liveResult.radiusKm}km లైవ్"
+                    locationStatusMsg = "📍 $label ($sourceNote): $hospCount ఆసుపత్రులు • $storeCount స్టోర్లు • $labCount ల్యాబ్స్"
+                } else {
+                    locationStatusMsg = "📍 గుర్తించిన ప్రాంతం: $label (లైవ్ ఫలితాలు దొరకలేదు — Google Maps బటన్ వాడండి)"
                 }
             } else {
                 locationStatusMsg = "GPS ఆఫ్‌లో ఉంది. కింది ప్రాంతాలలో మీ ఊరును ఎంచుకోండి లేదా సెర్చ్ చేయండి."
@@ -221,7 +243,7 @@ fun NearestClinicsScreen(
         OfflineDirectoryStorage.loadOfflineDirectory(context)
     }
 
-    val resolvedClinics = remember(customClinics, cloudClinics, offlineDefaults, villageQuery, filterMode, detectedLocation) {
+    val resolvedClinics = remember(customClinics, cloudClinics, offlineDefaults, liveNearbyPlaces, villageQuery, filterMode, detectedLocation) {
         val customMapped = customClinics.map {
             val type = ClinicType.fromCode(it.type)
             ClinicItem(
@@ -239,10 +261,10 @@ fun NearestClinicsScreen(
                 supportsTeleOrder = it.supportsTeleOrder || type == ClinicType.PHARMACY
             )
         }
-        val combined = (cloudClinics + customMapped + offlineDefaults + ClinicCatalog.DEMO_CLINICS)
+        val combined = (cloudClinics + customMapped + liveNearbyPlaces + offlineDefaults + ClinicCatalog.DEMO_CLINICS)
             .sortedByDescending { it.phone.isNotBlank() }
             .distinctBy {
-                "${it.name.trim().lowercase()}_${it.address.trim().lowercase()}_${it.village.trim().lowercase()}"
+                "${it.name.trim().lowercase()}_${it.village.trim().lowercase()}_${it.isLab}"
             }
         LocationUtils.resolveClinicsForLocation(
             clinics = combined,
@@ -267,8 +289,8 @@ fun NearestClinicsScreen(
                 .fillMaxSize()
         ) {
             SahayamTopBar(
-                titleTe = "ఆసుపత్రులు, స్టోర్లు & ల్యాబ్స్",
-                titleEn = "Nearby Map: Hospitals, Stores & Labs",
+                titleTe = "ఆసుపత్రులు & మెడికల్ స్టోర్లు",
+                titleEn = "Nearby Hospitals & Medical Stores",
                 accentColor = CardTeal,
                 onBack = onBack
             )
@@ -359,7 +381,7 @@ fun NearestClinicsScreen(
                                     locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                                 }
                             },
-                            enabled = !isLocating,
+                            enabled = !isLocating && !isFetchingLivePlaces,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = PrimaryTeal,
@@ -370,7 +392,7 @@ fun NearestClinicsScreen(
                                 .heightIn(min = 52.dp)
                                 .testTag("detect_location_button")
                         ) {
-                            if (isLocating) {
+                            if (isLocating || isFetchingLivePlaces) {
                                 CircularProgressIndicator(
                                     color = Color.White,
                                     strokeWidth = 2.5.dp,
@@ -378,10 +400,10 @@ fun NearestClinicsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "గుర్తిస్తున్నాము... / Locating...",
+                                    text = if (isFetchingLivePlaces) "దగ్గరివి వెతుకుతున్నాము..." else "గుర్తిస్తున్నాము... / Locating...",
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
+                                    fontSize = 15.5.sp
                                 )
                             } else {
                                 Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -569,16 +591,17 @@ fun NearestClinicsScreen(
                     }
                 }
 
-                // Filter Tabs: All / Hospitals / Medical Stores
+                // Filter Tabs: All / Hospitals / Stores / Labs
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ClinicFilterMode.entries.forEach { mode ->
                         val selected = filterMode == mode
                         val accent = when (mode) {
                             ClinicFilterMode.PHARMACIES -> MedGreen
                             ClinicFilterMode.HOSPITALS -> BpBlue
+                            ClinicFilterMode.LABS -> Color(0xFF7E22CE)
                             ClinicFilterMode.ALL -> CardTeal
                         }
                         Surface(
@@ -592,7 +615,7 @@ fun NearestClinicsScreen(
                             border = BorderStroke(if (selected) 2.dp else 1.5.dp, accent)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -600,7 +623,7 @@ fun NearestClinicsScreen(
                                     text = mode.labelTe,
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                                    fontSize = 12.5.sp,
                                     color = if (selected) Color.White else InkPrimary,
                                     textAlign = TextAlign.Center
                                 )
@@ -1275,7 +1298,10 @@ private fun NearbyClinicCard(
 ) {
     val clinic = resolved.item
     val isPharmacy = clinic.type == ClinicType.PHARMACY
+    val isLab = clinic.isLab
+    val labPurple = Color(0xFF7E22CE)
     val borderColor = when {
+        isLab -> labPurple
         isPharmacy -> MedGreen
         clinic.isCustom -> BpBlue
         else -> BorderStone
@@ -1284,7 +1310,7 @@ private fun NearbyClinicCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = SurfaceWhite,
-        border = BorderStroke(if (isPharmacy || clinic.isCustom) 2.dp else 1.5.dp, borderColor),
+        border = BorderStroke(if (isLab || isPharmacy || clinic.isCustom) 2.dp else 1.5.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("clinic_card_${clinic.id}")
@@ -1299,9 +1325,17 @@ private fun NearbyClinicCard(
                 verticalAlignment = Alignment.Top
             ) {
                 Icon(
-                    imageVector = if (isPharmacy) Icons.Rounded.LocalPharmacy else Icons.Rounded.LocalHospital,
-                    contentDescription = clinic.type.labelEn,
-                    tint = if (isPharmacy) MedGreenDark else CardTeal,
+                    imageVector = when {
+                        isLab -> Icons.Rounded.Science
+                        isPharmacy -> Icons.Rounded.LocalPharmacy
+                        else -> Icons.Rounded.LocalHospital
+                    },
+                    contentDescription = if (isLab) "Diagnostic Lab" else clinic.type.labelEn,
+                    tint = when {
+                        isLab -> labPurple
+                        isPharmacy -> MedGreenDark
+                        else -> CardTeal
+                    },
                     modifier = Modifier.size(30.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1354,16 +1388,43 @@ private fun NearbyClinicCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isPharmacy) MedGreenTint else CardTealTint
+                    color = when {
+                        isLab -> Color(0xFFF3E8FF)
+                        isPharmacy -> MedGreenTint
+                        else -> CardTealTint
+                    }
                 ) {
                     Text(
-                        text = if (isPharmacy) "💊 మెడికల్ స్టోర్ • టెలి-ఆర్డర్" else "${clinic.type.labelTe} / ${clinic.type.labelEn}",
+                        text = when {
+                            isLab -> "🧪 ల్యాబ్ / Diagnostic Lab"
+                            isPharmacy -> "💊 మెడికల్ స్టోర్ • టెలి-ఆర్డర్"
+                            else -> "${clinic.type.labelTe} / ${clinic.type.labelEn}"
+                        },
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = if (isPharmacy) MedGreenDark else CardTeal,
+                        color = when {
+                            isLab -> Color(0xFF6B21A8)
+                            isPharmacy -> MedGreenDark
+                            else -> CardTeal
+                        },
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
+                }
+                if (clinic.isLiveOsm) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = TealTint
+                    ) {
+                        Text(
+                            text = "Live",
+                            fontFamily = JakartaFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            color = TealGradientDark,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
                 }
                 if (resolved.matchesAreaName) {
                     Surface(shape = RoundedCornerShape(8.dp), color = TealTint) {

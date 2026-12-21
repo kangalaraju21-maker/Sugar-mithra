@@ -15,7 +15,8 @@ enum class ClinicType(val code: String, val labelTe: String, val labelEn: String
 enum class ClinicFilterMode(val labelTe: String, val labelEn: String) {
     ALL("అన్నీ", "All"),
     HOSPITALS("ఆసుపత్రులు", "Hospitals"),
-    PHARMACIES("మెడికల్ స్టోర్లు", "Medical Stores")
+    PHARMACIES("స్టోర్లు", "Stores"),
+    LABS("ల్యాబ్స్", "Labs")
 }
 
 data class AreaChip(
@@ -43,7 +44,9 @@ data class ClinicItem(
     val isCloud: Boolean = false,
     val cloudId: String? = null,
     val isOwnedByCurrentUser: Boolean = false,
-    val openTimeText: String = ""
+    val openTimeText: String = "",
+    val isLab: Boolean = false,
+    val isLiveOsm: Boolean = false
 )
 
 object ClinicCatalog {

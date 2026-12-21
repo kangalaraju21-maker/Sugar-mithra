@@ -1,0 +1,521 @@
+package com.example.sensors
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Looper
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlin.math.sqrt
+
+enum class SensorStatus {
+    ACTIVE,
+    READY,
+    SEARCHING,
+    PERMISSION_REQUIRED,
+    DISABLED,
+    UNAVAILABLE
+}
+
+data class WorkoutSensorSnapshot(
+    // Hardware presence
+    val hasAccelerometer: Boolean = false,
+    val hasGyroscope: Boolean = false,
+    val hasStepCounter: Boolean = false,
+    val hasGpsHardware: Boolean = false,
+
+    // Permission states
+    val hasActivityPermission: Boolean = true,
+    val hasLocationPermission: Boolean = false,
+
+    // Accelerometer live telemetry
+    val accelStatus: SensorStatus = SensorStatus.READY,
+    val accelMagnitude: Float = 0f,
+    val accelSteps: Int = 0,
+
+    // Gyroscope live telemetry
+    val gyroStatus: SensorStatus = SensorStatus.READY,
+    val gyroRateRadSec: Float = 0f,
+    val gyroMotionActive: Boolean = false,
+
+    // Hardware Step Counter telemetry
+    val stepCounterStatus: SensorStatus = SensorStatus.READY,
+    val hardwareSteps: Int = 0,
+
+    // GPS live telemetry
+    val gpsStatus: SensorStatus = SensorStatus.READY,
+    val gpsProviderEnabled: Boolean = false,
+    val gpsDistanceMeters: Double = 0.0,
+    val gpsSpeedKmh: Float = 0f,
+    val gpsAccuracyMeters: Float? = null,
+    val lastLatitude: Double? = null,
+    val lastLongitude: Double? = null
+) {
+    /** Best available step count for the current session without double-counting. */
+    val displaySteps: Int
+        get() = if (stepCounterStatus == SensorStatus.ACTIVE && hardwareSteps > 0) {
+            hardwareSteps
+        } else {
+            accelSteps
+        }
+
+    val distanceKm: Double
+        get() = if (gpsDistanceMeters > 5.0) {
+            gpsDistanceMeters / 1000.0
+        } else {
+            // Stride-length fallback (~0.70m per step for elderly walking) when indoors / no GPS fix
+            (displaySteps * 0.70) / 1000.0
+        }
+
+    fun estimatedCalories(activityMode: String): Int {
+        val isRun = activityMode == "RUN"
+        return if (gpsDistanceMeters >= 50.0) {
+            val km = gpsDistanceMeters / 1000.0
+            (km * if (isRun) 75.0 else 55.0).toInt()
+        } else {
+            (displaySteps * if (isRun) 0.06 else 0.04).toInt()
+        }
+    }
+}
+
+/**
+ * Coordinates all four real Android sensors for Walking & Running sessions:
+ * 1. Accelerometer (zero-permission fallback step detection + acceleration m/s²)
+ * 2. Gyroscope (zero-permission rotational velocity rad/s + arm/body swing check)
+ * 3. Step Counter (hardware pedometer with ACTIVITY_RECOGNITION on API 29+)
+ * 4. GPS Sensor (foreground-only LocationManager distance, speed & accuracy)
+ */
+class WorkoutSensorTracker(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val sensorManager = appContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val locationManager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+
+    private val accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    private val gyroSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val stepCounterSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+
+    private val _snapshot = MutableStateFlow(buildInitialSnapshot())
+    val snapshot: StateFlow<WorkoutSensorSnapshot> = _snapshot.asStateFlow()
+
+    private var isTracking = false
+    private var currentMode = "WALK"
+
+    // Accelerometer step detection state
+    private var lastMagnitude = 9.8f
+    private var lastAccelStepTime = 0L
+
+    // Hardware step counter baseline for the current workout session
+    private var initialHardwareSteps: Float? = null
+
+    // GPS tracking state
+    private var previousLocation: Location? = null
+
+    // Gyroscope swing timestamp for smooth status display
+    private var lastGyroSwingMs = 0L
+
+    private val sensorListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (!isTracking) return
+            when (event.sensor.type) {
+                Sensor.TYPE_ACCELEROMETER -> handleAccelerometer(event.values)
+                Sensor.TYPE_GYROSCOPE -> handleGyroscope(event.values)
+                Sensor.TYPE_STEP_COUNTER -> handleStepCounter(event.values)
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    private val locationListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            if (!isTracking) return
+            handleLocationUpdate(location)
+        }
+
+        override fun onProviderEnabled(provider: String) {
+            if (provider == LocationManager.GPS_PROVIDER) {
+                _snapshot.update {
+                    it.copy(
+                        gpsProviderEnabled = true,
+                        gpsStatus = if (isTracking) SensorStatus.SEARCHING else SensorStatus.READY
+                    )
+                }
+            }
+        }
+
+        override fun onProviderDisabled(provider: String) {
+            if (provider == LocationManager.GPS_PROVIDER) {
+                _snapshot.update {
+                    it.copy(
+                        gpsProviderEnabled = false,
+                        gpsStatus = SensorStatus.DISABLED
+                    )
+                }
+            }
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+    }
+
+    private fun buildInitialSnapshot(): WorkoutSensorSnapshot {
+        val hasActivityPerm = hasActivityRecognitionPermission()
+        val hasLocPerm = hasLocationPermission()
+        val hasGps = hasGpsProvider()
+        val gpsEnabled = isGpsEnabled()
+
+        return WorkoutSensorSnapshot(
+            hasAccelerometer = accelSensor != null,
+            hasGyroscope = gyroSensor != null,
+            hasStepCounter = stepCounterSensor != null,
+            hasGpsHardware = hasGps,
+            hasActivityPermission = hasActivityPerm,
+            hasLocationPermission = hasLocPerm,
+            accelStatus = if (accelSensor != null) SensorStatus.READY else SensorStatus.UNAVAILABLE,
+            gyroStatus = if (gyroSensor != null) SensorStatus.READY else SensorStatus.UNAVAILABLE,
+            stepCounterStatus = when {
+                stepCounterSensor == null -> SensorStatus.UNAVAILABLE
+                !hasActivityPerm -> SensorStatus.PERMISSION_REQUIRED
+                else -> SensorStatus.READY
+            },
+            gpsProviderEnabled = gpsEnabled,
+            gpsStatus = when {
+                !hasGps -> SensorStatus.UNAVAILABLE
+                !hasLocPerm -> SensorStatus.PERMISSION_REQUIRED
+                !gpsEnabled -> SensorStatus.DISABLED
+                else -> SensorStatus.READY
+            }
+        )
+    }
+
+    fun hasActivityRecognitionPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.ACTIVITY_RECOGNITION
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    fun hasFineLocationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun hasLocationPermission(): Boolean {
+        val coarse = ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        return hasFineLocationPermission() || coarse
+    }
+
+    private fun hasGpsProvider(): Boolean {
+        return runCatching {
+            locationManager?.allProviders?.contains(LocationManager.GPS_PROVIDER) == true
+        }.getOrDefault(false)
+    }
+
+    private fun isGpsEnabled(): Boolean {
+        return runCatching {
+            locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true
+        }.getOrDefault(false)
+    }
+
+    fun refreshAvailabilityAndPermissions() {
+        val hasActivityPerm = hasActivityRecognitionPermission()
+        val hasLocPerm = hasLocationPermission()
+        val gpsEnabled = isGpsEnabled()
+        val hasGps = hasGpsProvider()
+
+        _snapshot.update { current ->
+            current.copy(
+                hasAccelerometer = accelSensor != null,
+                hasGyroscope = gyroSensor != null,
+                hasStepCounter = stepCounterSensor != null,
+                hasGpsHardware = hasGps,
+                hasActivityPermission = hasActivityPerm,
+                hasLocationPermission = hasLocPerm,
+                gpsProviderEnabled = gpsEnabled,
+                accelStatus = when {
+                    accelSensor == null -> SensorStatus.UNAVAILABLE
+                    isTracking -> SensorStatus.ACTIVE
+                    else -> SensorStatus.READY
+                },
+                gyroStatus = when {
+                    gyroSensor == null -> SensorStatus.UNAVAILABLE
+                    isTracking -> SensorStatus.ACTIVE
+                    else -> SensorStatus.READY
+                },
+                stepCounterStatus = when {
+                    stepCounterSensor == null -> SensorStatus.UNAVAILABLE
+                    !hasActivityPerm -> SensorStatus.PERMISSION_REQUIRED
+                    isTracking -> SensorStatus.ACTIVE
+                    else -> SensorStatus.READY
+                },
+                gpsStatus = when {
+                    !hasGps -> SensorStatus.UNAVAILABLE
+                    !hasLocPerm -> SensorStatus.PERMISSION_REQUIRED
+                    !gpsEnabled -> SensorStatus.DISABLED
+                    isTracking && current.lastLatitude != null -> SensorStatus.ACTIVE
+                    isTracking -> SensorStatus.SEARCHING
+                    else -> SensorStatus.READY
+                }
+            )
+        }
+
+        // If user granted permissions mid-session, register the newly allowed sensors immediately.
+        if (isTracking) {
+            if (stepCounterSensor != null && hasActivityPerm) {
+                runCatching {
+                    sensorManager?.unregisterListener(sensorListener, stepCounterSensor)
+                    sensorManager?.registerListener(
+                        sensorListener,
+                        stepCounterSensor,
+                        SensorManager.SENSOR_DELAY_UI
+                    )
+                }
+            }
+            if (hasLocPerm) {
+                startGpsUpdates()
+            }
+        }
+    }
+
+    fun start(activityMode: String) {
+        currentMode = activityMode
+        if (isTracking) {
+            refreshAvailabilityAndPermissions()
+            return
+        }
+        isTracking = true
+        lastMagnitude = 9.8f
+        lastAccelStepTime = 0L
+        initialHardwareSteps = null
+        previousLocation = null
+        lastGyroSwingMs = 0L
+
+        val hasActivityPerm = hasActivityRecognitionPermission()
+        val hasLocPerm = hasLocationPermission()
+        val hasGps = hasGpsProvider()
+        val gpsEnabled = isGpsEnabled()
+
+        _snapshot.value = WorkoutSensorSnapshot(
+            hasAccelerometer = accelSensor != null,
+            hasGyroscope = gyroSensor != null,
+            hasStepCounter = stepCounterSensor != null,
+            hasGpsHardware = hasGps,
+            hasActivityPermission = hasActivityPerm,
+            hasLocationPermission = hasLocPerm,
+            accelStatus = if (accelSensor != null) SensorStatus.ACTIVE else SensorStatus.UNAVAILABLE,
+            gyroStatus = if (gyroSensor != null) SensorStatus.ACTIVE else SensorStatus.UNAVAILABLE,
+            stepCounterStatus = when {
+                stepCounterSensor == null -> SensorStatus.UNAVAILABLE
+                !hasActivityPerm -> SensorStatus.PERMISSION_REQUIRED
+                else -> SensorStatus.ACTIVE
+            },
+            gpsProviderEnabled = gpsEnabled,
+            gpsStatus = when {
+                !hasGps -> SensorStatus.UNAVAILABLE
+                !hasLocPerm -> SensorStatus.PERMISSION_REQUIRED
+                !gpsEnabled -> SensorStatus.DISABLED
+                else -> SensorStatus.SEARCHING
+            }
+        )
+
+        sensorManager?.let { sm ->
+            accelSensor?.let {
+                runCatching {
+                    sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_GAME)
+                }
+            }
+            gyroSensor?.let {
+                runCatching {
+                    sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI)
+                }
+            }
+            if (stepCounterSensor != null && hasActivityPerm) {
+                runCatching {
+                    sm.registerListener(sensorListener, stepCounterSensor, SensorManager.SENSOR_DELAY_UI)
+                }
+            }
+        }
+
+        if (hasLocPerm) {
+            startGpsUpdates()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startGpsUpdates() {
+        val lm = locationManager ?: return
+        val fineGranted = hasFineLocationPermission()
+        val hasAnyLoc = hasLocationPermission()
+        if (!hasAnyLoc) return
+
+        val gpsEnabled = isGpsEnabled()
+        val networkEnabled = runCatching { lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }
+            .getOrDefault(false)
+
+        if (!gpsEnabled && !networkEnabled) {
+            _snapshot.update { it.copy(gpsProviderEnabled = false, gpsStatus = SensorStatus.DISABLED) }
+            return
+        }
+
+        runCatching {
+            lm.removeUpdates(locationListener)
+            if (fineGranted && gpsEnabled) {
+                lm.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    2000L,
+                    2f,
+                    locationListener,
+                    Looper.getMainLooper()
+                )
+            } else if (networkEnabled) {
+                lm.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER,
+                    4000L,
+                    5f,
+                    locationListener,
+                    Looper.getMainLooper()
+                )
+            }
+        }.onFailure {
+            _snapshot.update { it.copy(gpsStatus = SensorStatus.PERMISSION_REQUIRED) }
+        }
+    }
+
+    fun stop() {
+        isTracking = false
+        runCatching { sensorManager?.unregisterListener(sensorListener) }
+        runCatching { locationManager?.removeUpdates(locationListener) }
+        refreshAvailabilityAndPermissions()
+    }
+
+    fun resetSession() {
+        stop()
+        initialHardwareSteps = null
+        previousLocation = null
+        lastGyroSwingMs = 0L
+        _snapshot.value = buildInitialSnapshot()
+    }
+
+    private fun handleAccelerometer(values: FloatArray) {
+        val x = values.getOrElse(0) { 0f }
+        val y = values.getOrElse(1) { 0f }
+        val z = values.getOrElse(2) { 0f }
+        val magnitude = sqrt(x * x + y * y + z * z)
+        val delta = magnitude - lastMagnitude
+        lastMagnitude = magnitude
+
+        val now = System.currentTimeMillis()
+        val stepThreshold = if (currentMode == "RUN") 4.0f else 3.2f
+        val minStepGapMs = if (currentMode == "RUN") 260L else 420L
+
+        val detectedStep = delta > stepThreshold && now - lastAccelStepTime > minStepGapMs
+        if (detectedStep) {
+            lastAccelStepTime = now
+        }
+
+        _snapshot.update { current ->
+            current.copy(
+                accelStatus = SensorStatus.ACTIVE,
+                accelMagnitude = magnitude,
+                accelSteps = if (detectedStep) current.accelSteps + 1 else current.accelSteps
+            )
+        }
+    }
+
+    private fun handleGyroscope(values: FloatArray) {
+        val gx = values.getOrElse(0) { 0f }
+        val gy = values.getOrElse(1) { 0f }
+        val gz = values.getOrElse(2) { 0f }
+        val rate = sqrt(gx * gx + gy * gy + gz * gz)
+        val now = System.currentTimeMillis()
+        val swingThreshold = if (currentMode == "RUN") 1.1f else 0.55f
+        if (rate >= swingThreshold) {
+            lastGyroSwingMs = now
+        }
+        val activeSwing = (now - lastGyroSwingMs) < 1500L
+
+        _snapshot.update { current ->
+            current.copy(
+                gyroStatus = SensorStatus.ACTIVE,
+                gyroRateRadSec = rate,
+                gyroMotionActive = activeSwing
+            )
+        }
+    }
+
+    private fun handleStepCounter(values: FloatArray) {
+        val totalSinceBoot = values.getOrElse(0) { 0f }
+        val baseline = initialHardwareSteps ?: totalSinceBoot.also { initialHardwareSteps = it }
+        val sessionSteps = (totalSinceBoot - baseline).toInt().coerceAtLeast(0)
+
+        _snapshot.update { current ->
+            current.copy(
+                stepCounterStatus = SensorStatus.ACTIVE,
+                hardwareSteps = sessionSteps
+            )
+        }
+    }
+
+    private fun handleLocationUpdate(location: Location) {
+        val accuracy = if (location.hasAccuracy()) location.accuracy else null
+        // Ignore very coarse indoor jumps when computing distance so numbers stay trustworthy.
+        val accurateEnough = accuracy == null || accuracy <= 35f
+
+        var addedMeters = 0.0
+        val prev = previousLocation
+        if (accurateEnough) {
+            if (prev != null) {
+                val delta = prev.distanceTo(location).toDouble()
+                val maxJump = if (currentMode == "RUN") 100.0 else 60.0
+                if (delta in 1.5..maxJump) {
+                    addedMeters = delta
+                }
+            }
+            previousLocation = location
+        }
+
+        val speedKmh = if (location.hasSpeed() && location.speed > 0.2f) {
+            location.speed * 3.6f
+        } else if (prev != null && addedMeters > 0.0) {
+            val dtSec = ((location.time - prev.time) / 1000.0).coerceAtLeast(0.5)
+            ((addedMeters / dtSec) * 3.6).toFloat().coerceAtMost(30f)
+        } else {
+            0f
+        }
+
+        _snapshot.update { current ->
+            current.copy(
+                gpsStatus = SensorStatus.ACTIVE,
+                gpsProviderEnabled = true,
+                gpsDistanceMeters = current.gpsDistanceMeters + addedMeters,
+                gpsSpeedKmh = speedKmh,
+                gpsAccuracyMeters = accuracy,
+                lastLatitude = location.latitude,
+                lastLongitude = location.longitude
+            )
+        }
+    }
+}

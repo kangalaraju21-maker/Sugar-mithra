@@ -192,13 +192,13 @@ fun SugarLogScreen(
                     }
                 }
 
-                // Hands-Free Offline Auto-Listening Voice (starts automatically — zero button press!)
+                // Manual Start / Google Popup Mic (prevents mic lockup on Oppo/Realme/OnePlus/Vivo/Samsung)
                 VoiceNumberButton(
                     accentColor = CardTeal,
-                    autoStart = true,
+                    autoStart = false,
                     pauseRestartToken = pauseVoiceToken,
                     exampleHintTe = "ఉదా: \"145\" లేదా \"తిన్న తర్వాత 180\"",
-                    exampleHintEn = "Offline auto-listen • Tap to pause or restart",
+                    exampleHintEn = "Tap Speak or Google Mic to enter by voice",
                     onNumbersRecognized = { nums ->
                         val parsed = nums.first().toString().take(3)
                         digits = parsed

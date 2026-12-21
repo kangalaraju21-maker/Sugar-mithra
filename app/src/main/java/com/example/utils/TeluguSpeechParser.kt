@@ -9,7 +9,7 @@ object TeluguSpeechParser {
     )
 
     private val numberRegex = Regex("\\d{1,3}")
-    private val pairSplitRegex = Regex("(?i)\\s*(?:/|\\\\|\\bby\\b|\\bover\\b|\\band\\b|బై|మరియు|ఓవర్)\\s*")
+    private val pairSplitRegex = Regex("(?i)\\s*(?:/|\\\\|-|–|\\bby\\b|\\bover\\b|\\band\\b|\\bto\\b|బై|మరియు|ఓవర్|నుండి)\\s*")
 
     /**
      * Extracts up to 2 spoken numbers from Telugu/English speech transcripts.

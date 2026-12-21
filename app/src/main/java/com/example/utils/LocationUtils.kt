@@ -132,8 +132,9 @@ object LocationUtils {
             .filter { item ->
                 when (filterMode) {
                     ClinicFilterMode.ALL -> true
-                    ClinicFilterMode.HOSPITALS -> item.type != ClinicType.PHARMACY
+                    ClinicFilterMode.HOSPITALS -> item.type != ClinicType.PHARMACY && !item.isLab
                     ClinicFilterMode.PHARMACIES -> item.type == ClinicType.PHARMACY
+                    ClinicFilterMode.LABS -> item.isLab
                 }
             }
             .filter { item ->
@@ -171,9 +172,15 @@ object LocationUtils {
                 )
             }
             .sortedWith(
-                compareByDescending<ResolvedClinic> { it.matchesAreaName }
-                    .thenByDescending { it.isLiveDistance }
-                    .thenBy { it.computedDistanceKm }
+                if (userLat != null && userLng != null && cleanQuery.isBlank()) {
+                    compareByDescending<ResolvedClinic> { it.isLiveDistance && it.computedDistanceKm <= 25.0 }
+                        .thenByDescending { it.matchesAreaName }
+                        .thenBy { it.computedDistanceKm }
+                } else {
+                    compareByDescending<ResolvedClinic> { it.matchesAreaName }
+                        .thenByDescending { it.isLiveDistance }
+                        .thenBy { it.computedDistanceKm }
+                }
             )
     }
 
