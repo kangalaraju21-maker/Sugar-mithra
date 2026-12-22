@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -10,22 +11,32 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.SahayamUserStore
 import com.example.notifications.MedicineAlarmScheduler
 import com.example.ui.SahayamViewModel
+import com.example.ui.sahayam.EmPalette
 import com.example.ui.sahayam.EmeraldBottomNav
 import com.example.ui.sahayam.SahayamAddReadingScreen
 import com.example.ui.sahayam.SahayamHomeScreen
@@ -94,7 +105,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
     val context = LocalContext.current
     val userStore = remember(context) { SahayamUserStore(context) }
 
-    var showSplash by remember { mutableStateOf(true) }
+    var showSplash by rememberSaveable { mutableStateOf(true) }
     var activeUser by remember { mutableStateOf(userStore.loadCurrentUser()) }
     var familyMembers by remember { mutableStateOf(userStore.loadFamilyMembers()) }
     var activeTab by remember { mutableStateOf(SahayamTab.HOME) }
@@ -147,6 +158,19 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
             if (language != mapped) viewModel.selectLanguage(mapped)
             viewModel.seedDemoDataIfEmpty(userStore, profile.name)
         }
+    }
+
+    val view = LocalView.current
+    val useLightStatusBarIcons = showSplash ||
+        activeUser == null ||
+        overlay == SahayamOverlay.REFERRAL ||
+        overlay == SahayamOverlay.FAMILY_PLUS
+
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !useLightStatusBarIcons
+        controller.isAppearanceLightNavigationBars = !showSplash
     }
 
     CompositionLocalProvider(
@@ -391,7 +415,18 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                 BackHandler { activeTab = SahayamTab.HOME }
             }
 
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(EmPalette.MintBg)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .align(Alignment.TopCenter)
+                ) {
                 Crossfade(
                     targetState = activeTab,
                     animationSpec = tween(180),
@@ -491,6 +526,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                             }
                         )
                     }
+                }
                 }
 
                 // Persistent 5-slot Bottom Nav (Home | Medicine | BIG + Add | Reports | Profile)

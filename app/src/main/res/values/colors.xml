@@ -7,4 +7,7 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="sahayam_deep_green">#FF14532D</color>
+    <color name="sahayam_warm_cream">#FFFAF6E3</color>
+    <color name="sahayam_orange">#FFFF7A00</color>
 </resources>

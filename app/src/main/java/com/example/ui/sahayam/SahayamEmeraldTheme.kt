@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -516,8 +517,13 @@ fun EmeraldBottomNav(
                 .testTag("emerald_bottom_nav")
         ) {
             val s = LocalSahayamStrings.current
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
             Row(
                 modifier = Modifier
+                    .widthIn(max = 640.dp)
                     .fillMaxSize()
                     .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -560,6 +566,7 @@ fun EmeraldBottomNav(
                     modifier = Modifier.weight(1f)
                 )
             }
+            }
         }
 
         val s = LocalSahayamStrings.current
@@ -595,7 +602,9 @@ fun EmeraldBottomNav(
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
-                color = EmPalette.Orange
+                color = EmPalette.Orange,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -641,7 +650,8 @@ private fun BottomNavItem(
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             fontSize = 11.sp,
             color = tint,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
