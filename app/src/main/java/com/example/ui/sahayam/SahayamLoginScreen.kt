@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,16 +68,21 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.MpinVerifyResult
 import com.example.data.SahayamUserProfile
 import com.example.data.SahayamUserStore
 import com.example.ui.components.ProfileAvatar
@@ -85,6 +91,8 @@ import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
+import com.example.utils.LocalSahayamLang
+import com.example.utils.LocalSahayamStrings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -107,7 +115,7 @@ private val LOGIN_COUNTRIES = listOf(
     LoginCountry("🇺🇸", "USA", "+1", 10, 10)
 )
 
-private enum class SahayamLoginStep { MOBILE, OTP, PROFILE }
+private enum class SahayamLoginStep { MPIN_LOGIN, MOBILE, OTP, PROFILE, SET_MPIN }
 
 /**
  * Screen 1 — Corporate Premium Sahayam Login Gate (Offline-first).
@@ -117,19 +125,41 @@ private enum class SahayamLoginStep { MOBILE, OTP, PROFILE }
 fun SahayamLoginScreen(
     profilePhotoPath: String? = null,
     onUpdateProfilePhoto: (String) -> Unit = {},
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onLoginSuccess: (SahayamUserProfile) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val userStore = remember(context) { SahayamUserStore(context) }
-    val speakTe = rememberLocalizedSpeaker(AppLanguage.TE)
+    val activeLang = LocalSahayamLang.current
+    val s = LocalSahayamStrings.current
+    val speakActive = rememberLocalizedSpeaker(activeLang)
     val openPhotoPicker = rememberProfilePhotoPicker(onPhotoSaved = onUpdateProfilePhoto)
 
-    var step by remember { mutableStateOf(SahayamLoginStep.MOBILE) }
+    val rememberedUser = remember(userStore) { userStore.getLastRegisteredUser() }
+    val rememberedHasMpin = remember(rememberedUser) {
+        rememberedUser != null && userStore.hasMpin(rememberedUser.fullNumber)
+    }
+
+    var step by remember {
+        mutableStateOf(if (rememberedHasMpin) SahayamLoginStep.MPIN_LOGIN else SahayamLoginStep.MOBILE)
+    }
     var selectedCountry by remember { mutableStateOf(LOGIN_COUNTRIES.first()) }
     var countryMenuOpen by remember { mutableStateOf(false) }
     var mobileInput by remember { mutableStateOf("") }
     var mobileError by remember { mutableStateOf<String?>(null) }
+
+    // MPIN Login state
+    val mpinDigits = remember { mutableStateListOf("", "", "", "") }
+    val mpinFocus = remember { List(4) { FocusRequester() } }
+    var mpinError by remember { mutableStateOf<String?>(null) }
+    var mpinLockSeconds by remember { mutableIntStateOf(userStore.mpinLockRemainingSeconds()) }
+
+    // Optional Set MPIN state (after registration or OTP login without MPIN)
+    var pendingProfile by remember { mutableStateOf<SahayamUserProfile?>(null) }
+    var newMpinInput by remember { mutableStateOf("") }
+    var confirmMpinInput by remember { mutableStateOf("") }
+    var setMpinError by remember { mutableStateOf<String?>(null) }
 
     // Step 2: 4-box OTP
     val otpDigits = remember { mutableStateListOf("", "", "", "") }
@@ -142,8 +172,22 @@ fun SahayamLoginScreen(
     var nameInput by remember { mutableStateOf("") }
     var ageInput by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf("Patient") }
-    var selectedLanguage by remember { mutableStateOf("Telugu") }
+    var selectedLanguage by remember { mutableStateOf("English") }
     var profileError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(rememberedUser, rememberedHasMpin) {
+        if (rememberedHasMpin && rememberedUser != null) {
+            val mapped = when (rememberedUser.language.lowercase()) {
+                "telugu" -> AppLanguage.TE
+                "hindi" -> AppLanguage.HI
+                "tamil" -> AppLanguage.TA
+                "kannada" -> AppLanguage.KN
+                "spanish" -> AppLanguage.ES
+                else -> AppLanguage.EN
+            }
+            onSelectLanguage(mapped)
+        }
+    }
 
     LaunchedEffect(step, resendSeconds) {
         if (step == SahayamLoginStep.OTP && resendSeconds > 0) {
@@ -152,10 +196,26 @@ fun SahayamLoginScreen(
         }
     }
 
+    LaunchedEffect(step, mpinLockSeconds) {
+        if (step == SahayamLoginStep.MPIN_LOGIN && mpinLockSeconds > 0) {
+            delay(1000L)
+            mpinLockSeconds = userStore.mpinLockRemainingSeconds()
+            if (mpinLockSeconds == 0) mpinError = null
+        }
+    }
+
     LaunchedEffect(step) {
-        if (step == SahayamLoginStep.OTP) {
-            delay(150L)
-            runCatching { otpFocus[0].requestFocus() }
+        when (step) {
+            SahayamLoginStep.OTP -> {
+                delay(150L)
+                runCatching { otpFocus[0].requestFocus() }
+            }
+            SahayamLoginStep.MPIN_LOGIN -> {
+                mpinLockSeconds = userStore.mpinLockRemainingSeconds()
+                delay(150L)
+                runCatching { mpinFocus[0].requestFocus() }
+            }
+            else -> Unit
         }
     }
 
@@ -189,18 +249,31 @@ fun SahayamLoginScreen(
                 .padding(horizontal = 24.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            SahayamEmLogo(size = 70.dp, inverted = true)
+            Surface(
+                shape = CircleShape,
+                color = EmPalette.Mint,
+                border = BorderStroke(3.dp, EmPalette.White),
+                shadowElevation = 6.dp,
+                modifier = Modifier.size(78.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_health_shield_1797913273586),
+                    contentDescription = "Sahayam Health Shield",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "సహాయం కి స్వాగతం",
+                text = s.loginWelcomeTitle,
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 28.sp,
+                fontSize = 27.sp,
                 color = EmPalette.White,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Sahayam ki Swagatam • Sugar & BP Care",
+                text = s.loginSubtitle,
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
@@ -208,21 +281,25 @@ fun SahayamLoginScreen(
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(14.dp))
-            // 3-step pill bar
-            val stepIdx = when (step) {
-                SahayamLoginStep.MOBILE -> 0
-                SahayamLoginStep.OTP -> 1
-                SahayamLoginStep.PROFILE -> 2
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (i in 0..2) {
-                    Box(
-                        modifier = Modifier
-                            .width(if (i == stepIdx) 32.dp else 10.dp)
-                            .height(6.dp)
-                            .clip(CircleShape)
-                            .background(if (i <= stepIdx) EmPalette.Mint else EmPalette.White.copy(alpha = 0.25f))
-                    )
+            // Step pill bar
+            if (step != SahayamLoginStep.MPIN_LOGIN) {
+                val stepIdx = when (step) {
+                    SahayamLoginStep.MOBILE -> 0
+                    SahayamLoginStep.OTP -> 1
+                    SahayamLoginStep.PROFILE -> 2
+                    SahayamLoginStep.SET_MPIN -> 3
+                    SahayamLoginStep.MPIN_LOGIN -> 0
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in 0..3) {
+                        Box(
+                            modifier = Modifier
+                                .width(if (i == stepIdx) 28.dp else 10.dp)
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(if (i <= stepIdx) EmPalette.Mint else EmPalette.White.copy(alpha = 0.25f))
+                        )
+                    }
                 }
             }
         }
@@ -255,28 +332,273 @@ fun SahayamLoginScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         when (activeStep) {
+                            SahayamLoginStep.MPIN_LOGIN -> {
+                                val targetUser = rememberedUser
+                                if (targetUser == null) {
+                                    step = SahayamLoginStep.MOBILE
+                                } else {
+                                    val userMasked = if (targetUser.mobile.length >= 4) {
+                                        "${targetUser.countryCode} ${"X".repeat(targetUser.mobile.length - 4)}${targetUser.mobile.takeLast(4)}"
+                                    } else targetUser.fullNumber
+
+                                    Text(
+                                        text = s.mpinTitle,
+                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 21.sp,
+                                        color = EmPalette.Deep,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    Surface(
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = EmPalette.Mint,
+                                        border = BorderStroke(1.dp, EmPalette.Border),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            ProfileAvatar(
+                                                photoPath = profilePhotoPath,
+                                                size = 52.dp,
+                                                borderColor = EmPalette.Deep,
+                                                borderWidth = 2.dp,
+                                                showCameraBadge = false,
+                                                contentDescription = targetUser.name
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = targetUser.name,
+                                                    fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 18.sp,
+                                                    color = EmPalette.Deep
+                                                )
+                                                Text(
+                                                    text = userMasked,
+                                                    fontFamily = JakartaFont,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 13.5.sp,
+                                                    color = EmPalette.Muted
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(18.dp))
+                                    Text(
+                                        text = s.mpinEnterPrompt,
+                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.5.sp,
+                                        color = EmPalette.Ink
+                                    )
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    Row(
+                                        modifier = Modifier.offset { IntOffset(shake.value.roundToInt(), 0) },
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        for (i in 0..3) {
+                                            val filled = mpinDigits[i].isNotEmpty()
+                                            Surface(
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = if (filled) EmPalette.Mint else EmPalette.MintBg,
+                                                border = BorderStroke(
+                                                    width = 2.dp,
+                                                    color = if (filled) EmPalette.Deep else EmPalette.Border
+                                                ),
+                                                modifier = Modifier.size(62.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    BasicTextField(
+                                                        value = mpinDigits[i],
+                                                        onValueChange = { raw ->
+                                                            if (mpinLockSeconds > 0) return@BasicTextField
+                                                            val digits = raw.filter { it.isDigit() }
+                                                            mpinError = null
+                                                            when {
+                                                                digits.length > 1 -> {
+                                                                    val p = digits.take(4)
+                                                                    for (idx in 0..3) mpinDigits[idx] = p.getOrNull(idx)?.toString().orEmpty()
+                                                                    runCatching { mpinFocus[p.length.coerceAtMost(3)].requestFocus() }
+                                                                }
+                                                                digits.isEmpty() -> mpinDigits[i] = ""
+                                                                else -> {
+                                                                    mpinDigits[i] = digits.last().toString()
+                                                                    if (i < 3) runCatching { mpinFocus[i + 1].requestFocus() }
+                                                                }
+                                                            }
+                                                        },
+                                                        enabled = mpinLockSeconds == 0,
+                                                        singleLine = true,
+                                                        visualTransformation = PasswordVisualTransformation('●'),
+                                                        cursorBrush = SolidColor(EmPalette.Deep),
+                                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                                        textStyle = TextStyle(
+                                                            fontFamily = JakartaFont,
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 26.sp,
+                                                            color = EmPalette.Deep,
+                                                            textAlign = TextAlign.Center
+                                                        ),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .focusRequester(mpinFocus[i])
+                                                            .onPreviewKeyEvent { e ->
+                                                                if (e.type == KeyEventType.KeyDown &&
+                                                                    e.key == Key.Backspace &&
+                                                                    mpinDigits[i].isEmpty() &&
+                                                                    i > 0
+                                                                ) {
+                                                                    mpinDigits[i - 1] = ""
+                                                                    runCatching { mpinFocus[i - 1].requestFocus() }
+                                                                    true
+                                                                } else false
+                                                            }
+                                                            .testTag("login_mpin_box_$i")
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (mpinLockSeconds > 0 || mpinError != null) {
+                                        Spacer(modifier = Modifier.height(14.dp))
+                                        val alertText = if (mpinLockSeconds > 0) {
+                                            "${s.mpinLockedMsg} ${mpinLockSeconds}s"
+                                        } else mpinError.orEmpty()
+                                        Text(
+                                            text = alertText,
+                                            fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = EmPalette.AlertRed,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(EmPalette.AlertTint, RoundedCornerShape(12.dp))
+                                                .padding(10.dp)
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(22.dp))
+
+                                    Button(
+                                        onClick = {
+                                            val pin = mpinDigits.joinToString("")
+                                            if (pin.length != 4) {
+                                                mpinError = s.mpinErrFourDigits
+                                                triggerShake()
+                                            } else {
+                                                when (val res = userStore.verifyMpin(targetUser.fullNumber, pin)) {
+                                                    is MpinVerifyResult.Success -> {
+                                                        val refreshed = res.profile.copy(loginTime = System.currentTimeMillis())
+                                                        userStore.saveUser(refreshed)
+                                                        onLoginSuccess(refreshed)
+                                                    }
+                                                    is MpinVerifyResult.WrongPin -> {
+                                                        for (i in 0..3) mpinDigits[i] = ""
+                                                        runCatching { mpinFocus[0].requestFocus() }
+                                                        mpinError = "${s.mpinWrongPrefix} (${res.remainingAttempts} ${s.mpinAttemptsLeft})"
+                                                        triggerShake()
+                                                    }
+                                                    is MpinVerifyResult.LockedOut -> {
+                                                        for (i in 0..3) mpinDigits[i] = ""
+                                                        mpinLockSeconds = res.remainingSeconds
+                                                        triggerShake()
+                                                    }
+                                                    MpinVerifyResult.NotConfigured -> {
+                                                        step = SahayamLoginStep.MOBILE
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        enabled = mpinLockSeconds == 0,
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = EmPalette.Orange,
+                                            contentColor = EmPalette.White,
+                                            disabledContainerColor = EmPalette.Mint,
+                                            disabledContentColor = EmPalette.Deep
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(56.dp)
+                                            .testTag("login_mpin_unlock_button")
+                                    ) {
+                                        Text(
+                                            text = s.mpinUnlockButton,
+                                            fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 17.sp
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = {
+                                            for (i in 0..3) mpinDigits[i] = ""
+                                            mpinError = null
+                                            step = SahayamLoginStep.MOBILE
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.5.dp, EmPalette.Deep),
+                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(52.dp)
+                                            .testTag("login_switch_to_otp_button")
+                                    ) {
+                                        Text(
+                                            text = s.mpinUseOtpButton,
+                                            fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Text(
+                                        text = s.mpinForgotHint,
+                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                        fontSize = 12.5.sp,
+                                        color = EmPalette.Muted,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+
                             SahayamLoginStep.MOBILE -> {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    BilingualLabel(
-                                        te = "మీ మొబైల్ నంబర్ ఇవ్వండి",
-                                        en = "Enter your mobile number",
-                                        teSize = 21.sp,
-                                        enSize = 13.5.sp
+                                    Text(
+                                        text = s.loginEnterMobile,
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 19.sp,
+                                        color = EmPalette.Deep,
+                                        modifier = Modifier.weight(1f)
                                     )
                                     Surface(
                                         onClick = {
-                                            speakTe(
+                                            speakActive(
                                                 "దయచేసి మీ మొబైల్ నంబర్ ఎంటర్ చేసి ఓటీపీ పంపండి బటన్ నొక్కండి.",
                                                 "Please enter your mobile number and tap Send OTP.",
                                                 1
                                             )
                                         },
                                         shape = CircleShape,
-                                        color = EmPalette.Mint,
+                                        color = EmPalette.IconYellow,
                                         modifier = Modifier.size(48.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -411,7 +733,7 @@ fun SahayamLoginScreen(
                                 Button(
                                     onClick = {
                                         if (mobileInput.length !in selectedCountry.minDigits..selectedCountry.maxDigits) {
-                                            mobileError = "${selectedCountry.name} కు ${selectedCountry.maxDigits} అంకెల నంబర్ ఇవ్వండి / Enter ${selectedCountry.maxDigits} digits"
+                                            mobileError = "${selectedCountry.name}: ${selectedCountry.maxDigits} digits"
                                         } else {
                                             mobileError = null
                                             for (i in 0..3) otpDigits[i] = ""
@@ -420,22 +742,47 @@ fun SahayamLoginScreen(
                                             step = SahayamLoginStep.OTP
                                         }
                                     },
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(60.dp)
+                                        .height(56.dp)
                                         .testTag("login_send_otp_button")
                                 ) {
-                                    BilingualLabel(
-                                        te = "OTP పంపించండి",
-                                        en = "Send OTP",
-                                        teSize = 19.sp,
-                                        enSize = 12.sp,
-                                        teColor = EmPalette.White,
-                                        enColor = EmPalette.Mint,
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    Text(
+                                        text = s.loginSendOtp,
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp,
+                                        color = EmPalette.White
                                     )
+                                }
+
+                                if (rememberedHasMpin && rememberedUser != null) {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = {
+                                            for (i in 0..3) mpinDigits[i] = ""
+                                            mpinError = null
+                                            mpinLockSeconds = userStore.mpinLockRemainingSeconds()
+                                            step = SahayamLoginStep.MPIN_LOGIN
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.5.dp, EmPalette.Deep),
+                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(52.dp)
+                                            .testTag("login_switch_to_mpin_button")
+                                    ) {
+                                        Text(
+                                            text = s.mpinUseMpinButton,
+                                            fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.5.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                    }
                                 }
 
                                 Spacer(modifier = Modifier.height(22.dp))
@@ -458,11 +805,11 @@ fun SahayamLoginScreen(
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Text(
-                                            text = "మీ డేటా 100% ఈ ఫోన్‌లోనే సురక్షితంగా సేవ్ అవుతుంది.\nSaved offline safely on your phone.",
+                                            text = s.loginOfflineTrust,
                                             fontFamily = NotoTeluguFont,
-                                            fontSize = 13.sp,
+                                            fontSize = 13.5.sp,
                                             color = EmPalette.Muted,
-                                            lineHeight = 18.sp
+                                            lineHeight = 19.sp
                                         )
                                     }
                                 }
@@ -481,12 +828,21 @@ fun SahayamLoginScreen(
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    BilingualLabel(
-                                        te = "OTP నమోదు చేయండి",
-                                        en = "Sent to $maskedPhone",
-                                        teSize = 21.sp,
-                                        enSize = 13.5.sp
-                                    )
+                                    Column {
+                                        Text(
+                                            text = s.loginEnterOtp,
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                        Text(
+                                            text = maskedPhone,
+                                            fontFamily = JakartaFont,
+                                            fontSize = 13.sp,
+                                            color = EmPalette.Muted
+                                        )
+                                    }
                                 }
 
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -497,7 +853,7 @@ fun SahayamLoginScreen(
                                     border = BorderStroke(1.dp, EmPalette.Border)
                                 ) {
                                     Text(
-                                        text = "Demo OTP: $LOGIN_DEMO_OTP (Offline Preview / SMS కాదు)",
+                                        text = s.loginDemoOtpHint,
                                         fontFamily = NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
@@ -593,7 +949,7 @@ fun SahayamLoginScreen(
 
                                 if (resendSeconds > 0) {
                                     Text(
-                                        text = "మళ్ళీ OTP పంపండి 00:${resendSeconds.toString().padStart(2, '0')}",
+                                        text = "${s.loginResendIn} 00:${resendSeconds.toString().padStart(2, '0')}",
                                         fontFamily = NotoTeluguFont,
                                         fontSize = 15.sp,
                                         color = EmPalette.Muted
@@ -609,7 +965,7 @@ fun SahayamLoginScreen(
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Text(
-                                            text = "మళ్ళీ OTP పంపండి / Resend OTP",
+                                            text = s.loginResendOtp,
                                             fontFamily = NotoTeluguFont,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.5.sp,
@@ -623,44 +979,51 @@ fun SahayamLoginScreen(
                                 Button(
                                     onClick = {
                                         if (otpDigits.joinToString("") != LOGIN_DEMO_OTP) {
-                                            otpError = "OTP తప్పు, మళ్ళీ try చేయండి"
+                                            otpError = s.loginWrongOtp
                                             triggerShake()
                                         } else {
                                             val existing = userStore.findExistingUserByPhone(fullNumber)
                                             if (existing != null) {
                                                 val refreshed = existing.copy(loginTime = System.currentTimeMillis())
                                                 userStore.saveUser(refreshed)
-                                                onLoginSuccess(refreshed)
+                                                if (userStore.hasMpin(refreshed.fullNumber)) {
+                                                    onLoginSuccess(refreshed)
+                                                } else {
+                                                    pendingProfile = refreshed
+                                                    newMpinInput = ""
+                                                    confirmMpinInput = ""
+                                                    setMpinError = null
+                                                    step = SahayamLoginStep.SET_MPIN
+                                                }
                                             } else {
                                                 step = SahayamLoginStep.PROFILE
                                             }
                                         }
                                     },
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(60.dp)
+                                        .height(56.dp)
                                         .testTag("login_verify_button")
                                 ) {
-                                    BilingualLabel(
-                                        te = "నిర్ధారించండి & లాగిన్",
-                                        en = "Verify & Login",
-                                        teSize = 19.sp,
-                                        enSize = 12.sp,
-                                        teColor = EmPalette.White,
-                                        enColor = EmPalette.Mint,
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    Text(
+                                        text = s.loginVerifyLogin,
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp,
+                                        color = EmPalette.White
                                     )
                                 }
                             }
 
                             SahayamLoginStep.PROFILE -> {
-                                BilingualLabel(
-                                    te = "మీ వివరాలు ఇవ్వండి",
-                                    en = "Quick one-time setup",
-                                    teSize = 22.sp,
-                                    enSize = 13.5.sp,
+                                Text(
+                                    text = s.loginSetupTitle,
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 21.sp,
+                                    color = EmPalette.Deep,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Spacer(modifier = Modifier.height(14.dp))
@@ -677,7 +1040,7 @@ fun SahayamLoginScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "ఫోటో ఎంచుకోండి / Add Photo (Optional)",
+                                    text = s.loginAddPhoto,
                                     fontFamily = NotoTeluguFont,
                                     fontSize = 12.5.sp,
                                     color = EmPalette.Muted
@@ -687,7 +1050,7 @@ fun SahayamLoginScreen(
                                 OutlinedTextField(
                                     value = nameInput,
                                     onValueChange = { nameInput = it.take(40); profileError = null },
-                                    label = { Text("మీ పేరు / Full Name", fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold) },
+                                    label = { Text(s.loginFullName, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                                     textStyle = TextStyle(fontFamily = NotoTeluguFont, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = EmPalette.Ink),
@@ -705,7 +1068,7 @@ fun SahayamLoginScreen(
                                 OutlinedTextField(
                                     value = ageInput,
                                     onValueChange = { ageInput = it.filter { c -> c.isDigit() }.take(3); profileError = null },
-                                    label = { Text("వయసు / Age", fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold) },
+                                    label = { Text(s.loginAge, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     textStyle = TextStyle(fontFamily = JakartaFont, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = EmPalette.Ink),
@@ -722,7 +1085,7 @@ fun SahayamLoginScreen(
 
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = "మీరు ఎవరు? / Role",
+                                    text = s.loginRoleTitle,
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp,
@@ -734,7 +1097,11 @@ fun SahayamLoginScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    listOf("Patient" to "రోగి", "Family" to "కుటుంబం", "ASHA" to "ASHA").forEach { (key, teLabel) ->
+                                    listOf(
+                                        "Patient" to s.loginRolePatient,
+                                        "Family" to s.loginRoleFamily,
+                                        "ASHA" to s.loginRoleAsha
+                                    ).forEach { (key, label) ->
                                         val active = selectedRole == key
                                         Surface(
                                             onClick = { selectedRole = key },
@@ -743,25 +1110,24 @@ fun SahayamLoginScreen(
                                             border = BorderStroke(1.5.dp, if (active) EmPalette.Primary else EmPalette.Border),
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 54.dp)
+                                                .heightIn(min = 50.dp)
                                         ) {
-                                            BilingualLabel(
-                                                te = teLabel,
-                                                en = key,
-                                                teSize = 14.5.sp,
-                                                enSize = 11.sp,
-                                                teColor = if (active) EmPalette.White else EmPalette.Ink,
-                                                enColor = if (active) EmPalette.Mint else EmPalette.Muted,
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                modifier = Modifier.padding(vertical = 8.dp)
-                                            )
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)) {
+                                                Text(
+                                                    text = label,
+                                                    fontFamily = NotoTeluguFont,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.5.sp,
+                                                    color = if (active) EmPalette.White else EmPalette.Ink
+                                                )
+                                            }
                                         }
                                     }
                                 }
 
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = "భాష / Language",
+                                    text = s.loginLangTitle,
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp,
@@ -773,10 +1139,17 @@ fun SahayamLoginScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    listOf("Telugu" to "తెలుగు", "English" to "English", "Hindi" to "हिन्दी").forEach { (key, label) ->
+                                    listOf(
+                                        Triple("English", "English", AppLanguage.EN),
+                                        Triple("Telugu", "తెలుగు", AppLanguage.TE),
+                                        Triple("Hindi", "हिन्दी", AppLanguage.HI)
+                                    ).forEach { (key, label, appLang) ->
                                         val active = selectedLanguage == key
                                         Surface(
-                                            onClick = { selectedLanguage = key },
+                                            onClick = {
+                                                selectedLanguage = key
+                                                onSelectLanguage(appLang)
+                                            },
                                             shape = RoundedCornerShape(14.dp),
                                             color = if (active) EmPalette.Primary else EmPalette.MintBg,
                                             border = BorderStroke(1.5.dp, if (active) EmPalette.Primary else EmPalette.Border),
@@ -827,8 +1200,8 @@ fun SahayamLoginScreen(
                                         val clean = nameInput.trim()
                                         val ageVal = ageInput.toIntOrNull()
                                         when {
-                                            clean.isBlank() -> profileError = "మీ పేరు నమోదు చేయండి / Enter your name"
-                                            ageVal == null || ageVal !in 1..120 -> profileError = "సరైన వయసు ఇవ్వండి (1-120)"
+                                            clean.isBlank() -> profileError = s.loginFullName
+                                            ageVal == null || ageVal !in 1..120 -> profileError = "${s.loginAge} (1-120)"
                                             else -> {
                                                 val profile = SahayamUserProfile(
                                                     name = clean,
@@ -843,25 +1216,172 @@ fun SahayamLoginScreen(
                                                     loginTime = System.currentTimeMillis()
                                                 )
                                                 userStore.saveUser(profile)
-                                                onLoginSuccess(profile)
+                                                pendingProfile = profile
+                                                newMpinInput = ""
+                                                confirmMpinInput = ""
+                                                setMpinError = null
+                                                step = SahayamLoginStep.SET_MPIN
                                             }
                                         }
                                     },
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(60.dp)
+                                        .height(56.dp)
                                         .testTag("login_save_continue_button")
                                 ) {
-                                    BilingualLabel(
-                                        te = "సేవ్ చేసి హోమ్‌కి వెళ్లండి",
-                                        en = "Save & Go Home",
-                                        teSize = 18.sp,
-                                        enSize = 12.sp,
-                                        teColor = EmPalette.White,
-                                        enColor = EmPalette.Mint,
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    Text(
+                                        text = s.loginSaveGoHome,
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp,
+                                        color = EmPalette.White
+                                    )
+                                }
+                            }
+
+                            SahayamLoginStep.SET_MPIN -> {
+                                val target = pendingProfile
+                                Text(
+                                    text = s.mpinSetupTitle,
+                                    fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 21.sp,
+                                    color = EmPalette.Deep,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = s.mpinSetupSub,
+                                    fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                    fontSize = 14.sp,
+                                    color = EmPalette.Muted,
+                                    lineHeight = 20.sp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(18.dp))
+
+                                OutlinedTextField(
+                                    value = newMpinInput,
+                                    onValueChange = {
+                                        newMpinInput = it.filter { c -> c.isDigit() }.take(4)
+                                        setMpinError = null
+                                    },
+                                    label = { Text(s.mpinNewLabel, fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont) },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                    textStyle = TextStyle(
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 22.sp,
+                                        letterSpacing = 6.sp,
+                                        color = EmPalette.Deep
+                                    ),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = EmPalette.Deep,
+                                        unfocusedBorderColor = EmPalette.Border
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 58.dp)
+                                        .testTag("login_set_mpin_input")
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                OutlinedTextField(
+                                    value = confirmMpinInput,
+                                    onValueChange = {
+                                        confirmMpinInput = it.filter { c -> c.isDigit() }.take(4)
+                                        setMpinError = null
+                                    },
+                                    label = { Text(s.mpinConfirmLabel, fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont) },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                    textStyle = TextStyle(
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 22.sp,
+                                        letterSpacing = 6.sp,
+                                        color = EmPalette.Deep
+                                    ),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = EmPalette.Deep,
+                                        unfocusedBorderColor = EmPalette.Border
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 58.dp)
+                                        .testTag("login_confirm_mpin_input")
+                                )
+
+                                if (setMpinError != null) {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Text(
+                                        text = setMpinError.orEmpty(),
+                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                        color = EmPalette.AlertRed,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(EmPalette.AlertTint, RoundedCornerShape(12.dp))
+                                            .padding(10.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(22.dp))
+                                Button(
+                                    onClick = {
+                                        when {
+                                            newMpinInput.length != 4 -> setMpinError = s.mpinErrFourDigits
+                                            newMpinInput != confirmMpinInput -> setMpinError = s.mpinErrMismatch
+                                            target != null -> {
+                                                userStore.setMpin(target.fullNumber, newMpinInput)
+                                                android.widget.Toast.makeText(context, s.mpinSavedToast, android.widget.Toast.LENGTH_SHORT).show()
+                                                onLoginSuccess(target)
+                                            }
+                                            else -> step = SahayamLoginStep.MOBILE
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp)
+                                        .testTag("login_save_mpin_button")
+                                ) {
+                                    Text(
+                                        text = s.mpinSaveButton,
+                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.5.sp,
+                                        color = EmPalette.White
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+                                TextButton(
+                                    onClick = {
+                                        if (target != null) {
+                                            onLoginSuccess(target)
+                                        } else {
+                                            step = SahayamLoginStep.MOBILE
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("login_skip_mpin_button")
+                                ) {
+                                    Text(
+                                        text = s.mpinSkipButton,
+                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = EmPalette.Deep
                                     )
                                 }
                             }

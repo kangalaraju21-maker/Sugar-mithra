@@ -395,6 +395,7 @@ fun EmergencyCardScreen(
                                         labelTe = "షుగర్ ఉందా",
                                         labelEn = "Sugar",
                                         yes = card.hasSugar,
+                                        bgColor = EmPalette.Mint,
                                         modifier = Modifier.weight(1f)
                                     )
                                     ConditionMintTile(
@@ -402,6 +403,7 @@ fun EmergencyCardScreen(
                                         labelTe = "బీపీ ఉందా",
                                         labelEn = "BP",
                                         yes = card.hasBp,
+                                        bgColor = EmPalette.CardCream,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -440,7 +442,7 @@ fun EmergencyCardScreen(
                                 // Family Phone Number Highlight Mint Box
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
-                                    color = SoftMintSurface,
+                                    color = EmPalette.CardPeach,
                                     border = BorderStroke(1.dp, CardMintBorder),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -573,18 +575,18 @@ fun EmergencyCardScreen(
                                             .weight(1f)
                                             .heightIn(min = 52.dp)
                                             .testTag("emergency_sms_family_button"),
-                                        shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(1.5.dp, ButtonMidTeal),
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.5.dp, EmPalette.Deep),
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             containerColor = EmPalette.White,
-                                            contentColor = ButtonDeepGreen
+                                            contentColor = EmPalette.Deep
                                         ),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Sms,
                                             contentDescription = "SMS",
-                                            tint = ButtonMidTeal,
+                                            tint = EmPalette.Deep,
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -593,7 +595,7 @@ fun EmergencyCardScreen(
                                             fontFamily = JakartaFont,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.5.sp,
-                                            color = ButtonDeepGreen
+                                            color = EmPalette.Deep
                                         )
                                     }
                                 }
@@ -691,25 +693,21 @@ fun EmergencyCardScreen(
                             }
                         }
 
-                        // === EDIT CARD DEEP EMERALD GRADIENT BUTTON ===
+                        // === EDIT CARD SOLID ORANGE MAIN BUTTON (#FF7A00) ===
                         Surface(
                             onClick = { isEditing = true },
                             shape = RoundedCornerShape(16.dp),
+                            color = EmPalette.Orange,
                             shadowElevation = 4.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 58.dp)
+                                .heightIn(min = 56.dp)
                                 .testTag("emergency_edit_button")
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(ButtonDeepGreen, ButtonMidTeal)
-                                        )
-                                    )
                                     .padding(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Row(
@@ -755,11 +753,11 @@ fun EmergencyCardScreen(
                                     .weight(1f)
                                     .heightIn(min = 52.dp)
                                     .testTag("emergency_share_button"),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, CardMintBorder),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.5.dp, EmPalette.Deep),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = EmPalette.White,
-                                    contentColor = EmPalette.Ink
+                                    contentColor = EmPalette.Deep
                                 ),
                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
@@ -767,7 +765,7 @@ fun EmergencyCardScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Share,
                                     contentDescription = "Share",
-                                    tint = ButtonMidTeal,
+                                    tint = EmPalette.Deep,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -786,11 +784,11 @@ fun EmergencyCardScreen(
                                     .weight(1f)
                                     .heightIn(min = 52.dp)
                                     .testTag("emergency_download_button"),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, CardMintBorder),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.5.dp, EmPalette.Deep),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = EmPalette.White,
-                                    contentColor = EmPalette.Ink
+                                    contentColor = EmPalette.Deep
                                 ),
                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
@@ -798,7 +796,7 @@ fun EmergencyCardScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Download,
                                     contentDescription = "Download",
-                                    tint = ButtonMidTeal,
+                                    tint = EmPalette.Deep,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -813,11 +811,13 @@ fun EmergencyCardScreen(
                             }
                         }
 
-                        // === BIG RED EMERGENCY 108 BUTTON ===
+                        // === EMERGENCY 108 PINK DANGER CARD (#FFE1E1, Red Text) ===
                         Surface(
                             onClick = { HealthSafetyUtils.dialPhone(context, activeEmergencyNum) },
                             shape = RoundedCornerShape(18.dp),
-                            shadowElevation = 6.dp,
+                            color = EmPalette.AlertTint,
+                            border = BorderStroke(1.5.dp, EmergencyRed.copy(alpha = 0.55f)),
+                            shadowElevation = 3.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 66.dp)
@@ -826,11 +826,6 @@ fun EmergencyCardScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(EmergencyRedBright, EmergencyRedDark)
-                                        )
-                                    )
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Row(
@@ -840,14 +835,15 @@ fun EmergencyCardScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = EmPalette.White.copy(alpha = 0.2f),
+                                        color = EmPalette.White,
+                                        shadowElevation = 1.dp,
                                         modifier = Modifier.size(44.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Call,
                                                 contentDescription = "Emergency Call",
-                                                tint = EmPalette.White,
+                                                tint = EmergencyRed,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -862,7 +858,7 @@ fun EmergencyCardScreen(
                                             fontFamily = NotoTeluguFont,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 20.sp,
-                                            color = EmPalette.White,
+                                            color = EmergencyRed,
                                             lineHeight = 24.sp
                                         )
                                         Text(
@@ -871,20 +867,20 @@ fun EmergencyCardScreen(
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 12.sp,
                                             textDecoration = TextDecoration.Underline,
-                                            color = EmPalette.White.copy(alpha = 0.94f)
+                                            color = EmergencyRed.copy(alpha = 0.90f)
                                         )
                                     }
 
                                     Surface(
                                         shape = CircleShape,
-                                        color = EmPalette.White.copy(alpha = 0.2f),
+                                        color = EmPalette.White,
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                                 contentDescription = null,
-                                                tint = EmPalette.White,
+                                                tint = EmergencyRed,
                                                 modifier = Modifier.size(22.dp)
                                             )
                                         }
@@ -1120,11 +1116,11 @@ fun EmergencyCardScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 58.dp)
+                                        .heightIn(min = 56.dp)
                                         .testTag("emergency_save_button"),
                                     shape = RoundedCornerShape(16.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = EmPalette.Deep,
+                                        containerColor = EmPalette.Orange,
                                         contentColor = EmPalette.White
                                     )
                                 ) {
@@ -1377,21 +1373,17 @@ private fun ConditionMintTile(
     labelTe: String,
     labelEn: String,
     yes: Boolean,
+    bgColor: Color = SoftMintSurface,
     modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier,
-        color = Color.Transparent,
+        color = bgColor,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, CardMintBorder)
     ) {
         Column(
             modifier = Modifier
-                .background(
-                    Brush.verticalGradient(
-                        listOf(SoftMintLight, SoftMintSurface)
-                    )
-                )
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1597,7 +1589,7 @@ private fun EmergencyQrCode(
             for (c in 0 until gridSize) {
                 if (matrix[r][c]) {
                     drawRect(
-                        color = Color(0xFF0F172A),
+                        color = Color(0xFF111827),
                         topLeft = Offset(c * cell, r * cell),
                         size = Size(cell + 0.5f, cell + 0.5f)
                     )
@@ -1685,12 +1677,12 @@ private fun downloadEmergencyCardPdf(context: Context, card: EmergencyCardEntity
         val page = doc.startPage(pageInfo)
         val canvas = page.canvas
 
-        val deepEmerald = android.graphics.Color.parseColor("#0B4F4A")
-        val mint = android.graphics.Color.parseColor("#E6F4F1")
+        val deepEmerald = android.graphics.Color.parseColor("#14532D")
+        val mint = android.graphics.Color.parseColor("#D9F2DF")
         val red = android.graphics.Color.parseColor("#DC2626")
-        val redTint = android.graphics.Color.parseColor("#FEF2F2")
-        val ink = android.graphics.Color.parseColor("#0F172A")
-        val muted = android.graphics.Color.parseColor("#475569")
+        val redTint = android.graphics.Color.parseColor("#FFE1E1")
+        val ink = android.graphics.Color.parseColor("#111827")
+        val muted = android.graphics.Color.parseColor("#6B7280")
 
         val bgPaint = Paint().apply { color = deepEmerald }
         canvas.drawRect(0f, 0f, 595f, 118f, bgPaint)
@@ -1703,13 +1695,13 @@ private fun downloadEmergencyCardPdf(context: Context, card: EmergencyCardEntity
         canvas.drawText("Sahayam — Emergency Medical Card", 36f, 56f, titlePaint)
 
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#D5E6E2")
+            color = android.graphics.Color.parseColor("#D9F2DF")
             textSize = 14f
         }
         canvas.drawText("Show this card in emergency  •  Health ID", 36f, 84f, subPaint)
 
         val cardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#D2E6E1")
+            color = android.graphics.Color.parseColor("#EDE6C8")
             style = Paint.Style.STROKE
             strokeWidth = 2f
         }

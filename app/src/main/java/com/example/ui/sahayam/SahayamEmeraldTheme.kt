@@ -52,51 +52,66 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
+import com.example.utils.AppLanguage
+import com.example.utils.LocalSahayamLang
+import com.example.utils.LocalSahayamStrings
 
-// Strict single-family Emerald Green Corporate Premium Palette (EXACT user spec)
+// Exact Sahayam Warm Cream & Deep Green Palette (Orange reserved for Main Buttons & Active Nav)
 object EmPalette {
-    val Deep = Color(0xFF0B4F4A)           // --header start / --text-green
-    val Primary = Color(0xFF0F766E)        // --header end / --button-green
-    val ButtonDeep = Color(0xFF0B5C4D)     // --button-deep
-    val Mint = Color(0xFFD2EFE7)           // --card-mint (boosted clearly above white)
-    val MintBg = Color(0xFFEEF7F3)         // --bg
-    val PillMint = Color(0xFFBCE6D9)       // --pill-mint
-    val IconCircle = Color(0xFFC6EAE0)     // --icon-circle
-    val White = Color(0xFFFFFFFF)          // --card-white
-    val Ink = Color(0xFF0F172A)            // --text
-    val Muted = Color(0xFF64748B)          // --grey
-    val Border = Color(0xFF9FD7C6)         // --border-mint
-    // Danger Card: Blood & Call 108 only
-    val AlertRed = Color(0xFFDC2626)       // --red
-    val AlertTint = Color(0xFFFFF0F0)      // --card-red-light
-    // Warning Card: Doctor advice disclaimer only
-    val WarnYellowTint = Color(0xFFFFF6D6) // --card-yellow-light
+    val Deep = Color(0xFF14532D)           // --deep-green (Header, Headings, Active chips, Secondary borders)
+    val Primary = Color(0xFF14532D)        // --deep-green
+    val ButtonDeep = Color(0xFFFF7A00)     // --orange (Main Action Buttons ONLY)
+    val Orange = Color(0xFFFF7A00)         // --orange
+    val MintBg = Color(0xFFFAF6E3)         // --bg-cream (ALL screen backgrounds)
+    val White = Color(0xFFFFFFFF)          // --card-white (Big main cards & bottom nav)
+    val Mint = Color(0xFFD9F2DF)           // --card-mint (Small card rotation 1)
+    val CardCream = Color(0xFFFFF8D6)      // --card-cream (Small card rotation 2 & active nav pill)
+    val CardPeach = Color(0xFFFFE8D1)      // --card-peach (Small card rotation 3)
+    val PillMint = Color(0xFFD9F2DF)       // --card-mint (Pills & badges)
+    val IconCircle = Color(0xFFFFF3C4)     // --icon-yellow (Icon circle / box default)
+    val IconYellow = Color(0xFFFFF3C4)     // --icon-yellow
+    val Ink = Color(0xFF111827)            // --text-black (Numbers & primary body)
+    val Muted = Color(0xFF6B7280)          // --text-grey (Small labels & inactive nav)
+    val Border = Color(0xFFEDE6C8)         // --border (Warm cream border)
+    // Danger / Emergency ONLY: Blood & Call 108
+    val AlertRed = Color(0xFFDC2626)       // red text
+    val AlertTint = Color(0xFFFFE1E1)      // --card-pink
+    // Disclaimer / Note
+    val WarnYellowTint = Color(0xFFFFF8D6) // --card-cream
 
     val HeaderGradient: Brush
-        get() = Brush.linearGradient(colors = listOf(Deep, Primary))
+        get() = Brush.linearGradient(colors = listOf(Deep, Deep))
 }
 
 enum class SahayamTab {
     HOME, MEDICINE, ADD, REPORTS, PROFILE
 }
 
-/** Telugu big bold on top, smaller English underneath. */
+/**
+ * Pure single-language heading helper (no mixed Telugu + English!).
+ * Automatically renders ONLY `en` when English is active and ONLY `te` when Telugu is active.
+ */
 @Composable
 fun BilingualLabel(
     te: String,
     en: String,
     teSize: TextUnit = 18.sp,
     enSize: TextUnit = 12.5.sp,
-    teColor: Color = EmPalette.Ink,
+    teColor: Color = EmPalette.Deep,
     enColor: Color = EmPalette.Muted,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     textAlign: TextAlign = TextAlign.Start,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalSahayamLang.current
+    val primaryText = when (lang) {
+        AppLanguage.TE -> te
+        else -> en
+    }
     Column(modifier = modifier, horizontalAlignment = horizontalAlignment) {
         Text(
-            text = te,
-            fontFamily = NotoTeluguFont,
+            text = primaryText,
+            fontFamily = if (lang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
             fontWeight = FontWeight.Bold,
             fontSize = teSize,
             lineHeight = teSize * 1.25f,
@@ -105,29 +120,18 @@ fun BilingualLabel(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            text = en,
-            fontFamily = JakartaFont,
-            fontWeight = FontWeight.Medium,
-            fontSize = enSize,
-            lineHeight = enSize * 1.25f,
-            color = enColor,
-            textAlign = textAlign,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
-/** Card Type 1: Pedda Main Card — White #FFFFFF, radius 24dp, shadow 8dp, border 1dp #E6F4F1 */
+/** Pedda Main Card — White #FFFFFF, radius 24dp, soft shadow, border #EDE6C8 */
 @Composable
 fun EmeraldCard(
     modifier: Modifier = Modifier,
     backgroundColor: Color = EmPalette.White,
-    borderColor: Color = EmPalette.Mint,
+    borderColor: Color = EmPalette.Border,
     borderWidth: Dp = 1.dp,
     cornerRadius: Dp = 24.dp,
-    elevation: Dp = 6.dp,
+    elevation: Dp = 5.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -155,7 +159,7 @@ fun EmeraldCard(
     }
 }
 
-/** Card Type 2: Chinna Info Card — Mint #E6F4F1, radius 18dp, border 1dp #CDE8DD */
+/** Chinna Info Card — Mint #D9F2DF */
 @Composable
 fun EmeraldMintInfoCard(
     modifier: Modifier = Modifier,
@@ -175,32 +179,73 @@ fun EmeraldMintInfoCard(
     )
 }
 
-/** Card Type 4: Icon Circle — #E0F2EC circle with #0F766E icon */
+/** Chinna Info Card — Cream #FFF8D6 */
+@Composable
+fun EmeraldCreamInfoCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 18.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    EmeraldCard(
+        modifier = modifier,
+        backgroundColor = EmPalette.CardCream,
+        borderColor = EmPalette.Border,
+        borderWidth = 1.dp,
+        cornerRadius = cornerRadius,
+        elevation = 0.dp,
+        onClick = onClick,
+        content = content
+    )
+}
+
+/** Chinna Info Card — Peach #FFE8D1 */
+@Composable
+fun EmeraldPeachInfoCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 18.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    EmeraldCard(
+        modifier = modifier,
+        backgroundColor = EmPalette.CardPeach,
+        borderColor = EmPalette.Border,
+        borderWidth = 1.dp,
+        cornerRadius = cornerRadius,
+        elevation = 0.dp,
+        onClick = onClick,
+        content = content
+    )
+}
+
+/** Icon Circle — #FFF3C4 or #D9F2DF circle with Deep Green #14532D icon */
 @Composable
 fun EmeraldIconCircle(
     icon: ImageVector,
     contentDescription: String? = null,
     circleSize: Dp = 42.dp,
     iconSize: Dp = 22.dp,
+    bgColor: Color = EmPalette.IconYellow,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = CircleShape,
-        color = EmPalette.IconCircle,
+        color = bgColor,
         modifier = modifier.size(circleSize)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = EmPalette.Primary,
+                tint = EmPalette.Deep,
                 modifier = Modifier.size(iconSize)
             )
         }
     }
 }
 
-/** Card Type 6: Warning Card — Light Yellow #FFF6D6 (Doctor advice disclaimer only) */
+/** Warning / Disclaimer Card — Cream #FFF8D6 */
 @Composable
 fun EmeraldWarningCard(
     text: String,
@@ -209,7 +254,7 @@ fun EmeraldWarningCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = EmPalette.WarnYellowTint,
-        border = BorderStroke(1.dp, EmPalette.Border.copy(alpha = 0.6f)),
+        border = BorderStroke(1.dp, EmPalette.Border),
         modifier = modifier.fillMaxWidth()
     ) {
         Text(
@@ -224,7 +269,7 @@ fun EmeraldWarningCard(
     }
 }
 
-/** Card Type 3: Pill / Badge — Mint #D9EFE6, radius 999dp, text #0B4F4A */
+/** Pill / Badge — Mint #D9EFEF / Cream #FFF8D6, Deep Green #14532D text */
 @Composable
 fun EmeraldStatusPill(
     label: String,
@@ -233,7 +278,7 @@ fun EmeraldStatusPill(
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (isWarning) EmPalette.AlertTint else EmPalette.PillMint,
+        color = if (isWarning) EmPalette.AlertTint else EmPalette.Mint,
         border = BorderStroke(1.dp, if (isWarning) EmPalette.AlertRed.copy(alpha = 0.45f) else EmPalette.Border),
         modifier = modifier
     ) {
@@ -470,6 +515,7 @@ fun EmeraldBottomNav(
                 .height(74.dp)
                 .testTag("emerald_bottom_nav")
         ) {
+            val s = LocalSahayamStrings.current
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -479,8 +525,7 @@ fun EmeraldBottomNav(
             ) {
                 BottomNavItem(
                     icon = Icons.Rounded.Home,
-                    labelTe = "హోమ్",
-                    labelEn = "Home",
+                    label = s.navHome,
                     selected = activeTab == SahayamTab.HOME,
                     testTag = "nav_home",
                     onClick = { onSelectTab(SahayamTab.HOME) },
@@ -488,8 +533,7 @@ fun EmeraldBottomNav(
                 )
                 BottomNavItem(
                     icon = Icons.Rounded.Medication,
-                    labelTe = "మందులు",
-                    labelEn = "Meds",
+                    label = s.navMeds,
                     selected = activeTab == SahayamTab.MEDICINE,
                     testTag = "nav_medicine",
                     onClick = { onSelectTab(SahayamTab.MEDICINE) },
@@ -501,8 +545,7 @@ fun EmeraldBottomNav(
 
                 BottomNavItem(
                     icon = Icons.Rounded.Assessment,
-                    labelTe = "రిపోర్ట్స్",
-                    labelEn = "Reports",
+                    label = s.navReports,
                     selected = activeTab == SahayamTab.REPORTS,
                     testTag = "nav_reports",
                     onClick = { onSelectTab(SahayamTab.REPORTS) },
@@ -510,8 +553,7 @@ fun EmeraldBottomNav(
                 )
                 BottomNavItem(
                     icon = Icons.Rounded.Person,
-                    labelTe = "ప్రొఫైల్",
-                    labelEn = "Profile",
+                    label = s.navProfile,
                     selected = activeTab == SahayamTab.PROFILE,
                     testTag = "nav_profile",
                     onClick = { onSelectTab(SahayamTab.PROFILE) },
@@ -520,6 +562,7 @@ fun EmeraldBottomNav(
             }
         }
 
+        val s = LocalSahayamStrings.current
         // Elevated Center BIG + Add Button
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -530,7 +573,7 @@ fun EmeraldBottomNav(
             Surface(
                 onClick = { onSelectTab(SahayamTab.ADD) },
                 shape = CircleShape,
-                color = if (activeTab == SahayamTab.ADD) EmPalette.Deep else EmPalette.Primary,
+                color = EmPalette.Orange,
                 border = BorderStroke(4.dp, EmPalette.White),
                 shadowElevation = 10.dp,
                 modifier = Modifier
@@ -540,7 +583,7 @@ fun EmeraldBottomNav(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = "Add Reading",
+                        contentDescription = s.navAdd,
                         tint = EmPalette.White,
                         modifier = Modifier.size(34.dp)
                     )
@@ -548,11 +591,11 @@ fun EmeraldBottomNav(
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Add",
-                fontFamily = JakartaFont,
+                text = s.navAdd,
+                fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
-                color = if (activeTab == SahayamTab.ADD) EmPalette.Deep else EmPalette.Primary
+                color = EmPalette.Orange
             )
         }
     }
@@ -561,14 +604,13 @@ fun EmeraldBottomNav(
 @Composable
 private fun BottomNavItem(
     icon: ImageVector,
-    labelTe: String,
-    labelEn: String,
+    label: String,
     selected: Boolean,
     testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tint = if (selected) EmPalette.Primary else EmPalette.Muted
+    val tint = if (selected) EmPalette.Orange else EmPalette.Muted
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -583,18 +625,18 @@ private fun BottomNavItem(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(if (selected) EmPalette.Mint else Color.Transparent)
+                .background(if (selected) EmPalette.CardCream else Color.Transparent)
                 .padding(horizontal = 12.dp, vertical = 3.dp)
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = labelEn,
+                contentDescription = label,
                 tint = tint,
                 modifier = Modifier.size(23.dp)
             )
         }
         Text(
-            text = labelTe,
+            text = label,
             fontFamily = NotoTeluguFont,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             fontSize = 11.sp,

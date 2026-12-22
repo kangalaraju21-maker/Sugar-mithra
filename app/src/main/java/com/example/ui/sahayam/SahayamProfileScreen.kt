@@ -32,11 +32,14 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,18 +65,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.data.MpinVerifyResult
 import com.example.data.SahayamFamilyMember
 import com.example.data.SahayamUserProfile
+import com.example.data.SahayamUserStore
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
+import com.example.utils.LocalSahayamStrings
 import java.util.UUID
 
-private val PROFILE_LANGUAGES = listOf("Telugu", "English", "Hindi", "Tamil", "Kannada")
+private val PROFILE_LANGUAGES = listOf("English", "Telugu", "Hindi", "Tamil", "Kannada")
 
 /**
  * Screen 6 — Corporate Premium Profile & Family Hub.
@@ -90,14 +97,20 @@ fun SahayamProfileScreen(
     onSaveFamilyMembers: (List<SahayamFamilyMember>) -> Unit,
     onOpenEmergencyCard: () -> Unit,
     onOpenFamilyShare: () -> Unit,
+    onOpenUpgrade: () -> Unit = {},
+    onOpenReferral: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
+    val s = LocalSahayamStrings.current
+    val userStore = remember(context) { SahayamUserStore(context) }
     val openPhotoPicker = rememberProfilePhotoPicker(onPhotoSaved = onUpdatePhoto)
 
     var showEditHealth by remember { mutableStateOf(false) }
     var showAddFamily by remember { mutableStateOf(false) }
+    var showMpinDialog by remember { mutableStateOf(false) }
+    var hasMpin by remember(user.fullNumber) { mutableStateOf(userStore.hasMpin(user.fullNumber)) }
     var showHelpDialog by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
@@ -111,11 +124,12 @@ fun SahayamProfileScreen(
             .testTag("sahayam_profile_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        BilingualLabel(
-            te = "నా ప్రొఫైల్",
-            en = "Profile, Family & Preferences",
-            teSize = 25.sp,
-            enSize = 13.sp
+        Text(
+            text = s.profileTitle,
+            fontFamily = NotoTeluguFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
+            color = EmPalette.Deep
         )
 
         // User Hero Card
@@ -151,7 +165,7 @@ fun SahayamProfileScreen(
                     fontSize = 13.5.sp,
                     color = EmPalette.Muted
                 )
-                EmeraldStatusPill(label = "Age ${user.age} yrs")
+                EmeraldStatusPill(label = "${s.profileAgePrefix} ${user.age} ${s.yearsShort}")
             }
         }
 
@@ -163,25 +177,25 @@ fun SahayamProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BilingualLabel(te = "ఆరోగ్య వివరాలు", en = "Basic Health Metrics", teSize = 17.sp, enSize = 12.sp)
+                    Text(s.profileHealthMetrics, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
                     TextButton(onClick = { showEditHealth = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.Edit, null, tint = EmPalette.Primary, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Edit", color = EmPalette.Primary, fontWeight = FontWeight.Bold)
+                        Text(s.edit, color = EmPalette.Primary, fontWeight = FontWeight.Bold)
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MetricBox("బ్లడ్ గ్రూప్", "Blood", user.bloodGroup, Modifier.weight(1f))
-                    MetricBox("బరువు", "Weight", "${user.weightKg} kg", Modifier.weight(1f))
-                    MetricBox("ఎత్తు", "Height", "${user.heightCm} cm", Modifier.weight(1f))
+                    MetricBox(s.profileBlood, user.bloodGroup, Modifier.weight(1f), bgColor = EmPalette.AlertTint, valueColor = EmPalette.AlertRed)
+                    MetricBox(s.profileWeight, "${user.weightKg} kg", Modifier.weight(1f), bgColor = EmPalette.Mint, valueColor = EmPalette.Ink)
+                    MetricBox(s.profileHeight, "${user.heightCm} cm", Modifier.weight(1f), bgColor = EmPalette.CardPeach, valueColor = EmPalette.Ink)
                 }
             }
         }
 
-        // Language Switcher: Telugu, English, Hindi, Tamil, Kannada
+        // Language Switcher: English (Default), Telugu, Hindi, Tamil, Kannada
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BilingualLabel(te = "భాష మార్చండి", en = "App Language", teSize = 17.sp, enSize = 12.sp)
+                Text(s.profileAppLanguage, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,7 +206,7 @@ fun SahayamProfileScreen(
                         Surface(
                             onClick = {
                                 onUpdateUser(user.copy(language = lang))
-                                Toast.makeText(context, "భాష మార్చబడింది: $lang", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "${s.profileLangChanged}: $lang", Toast.LENGTH_SHORT).show()
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = if (active) EmPalette.Primary else EmPalette.MintBg,
@@ -201,8 +215,14 @@ fun SahayamProfileScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                                 Text(
-                                    text = lang,
-                                    fontFamily = JakartaFont,
+                                    text = when (lang) {
+                                        "Telugu" -> "తెలుగు"
+                                        "Hindi" -> "हिन्दी"
+                                        "Tamil" -> "தமிழ்"
+                                        "Kannada" -> "ಕನ್ನಡ"
+                                        else -> "English"
+                                    },
+                                    fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     color = if (active) EmPalette.White else EmPalette.Deep
@@ -222,7 +242,7 @@ fun SahayamProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BilingualLabel(te = "కుటుంబ సభ్యులు", en = "Family Contacts", teSize = 17.sp, enSize = 12.sp)
+                    Text(s.profileFamilyContacts, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
                     Surface(
                         onClick = { showAddFamily = true },
                         shape = RoundedCornerShape(10.dp),
@@ -234,14 +254,14 @@ fun SahayamProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Rounded.Add, null, tint = EmPalette.Deep, modifier = Modifier.size(18.dp))
-                            Text("Add", color = EmPalette.Deep, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                            Text(s.add, color = EmPalette.Deep, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                         }
                     }
                 }
 
                 if (familyMembers.isEmpty()) {
                     Text(
-                        text = "కుటుంబ సభ్యులను చేర్చడానికి + Add నొక్కండి.",
+                        text = s.profileFamilyEmpty,
                         fontFamily = NotoTeluguFont,
                         fontSize = 14.sp,
                         color = EmPalette.Muted
@@ -285,18 +305,28 @@ fun SahayamProfileScreen(
             }
         }
 
-        // Emergency Card | Family Share | Settings | Help | Logout
+        // Profile Action Rows (Pure Single-Language + Emoji Icons)
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                ProfileRow(Icons.Rounded.Badge, "అత్యవసర కార్డు", "Emergency Card", onOpenEmergencyCard)
+                ProfileRow(Icons.Rounded.Badge, s.profileEmergencyCard, onOpenEmergencyCard)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.Rounded.Groups, "కుటుంబం షేర్ కోడ్", "Family Share Code", onOpenFamilyShare)
+                ProfileRow(Icons.Rounded.Groups, s.profileFamilyCode, onOpenFamilyShare)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.Rounded.Settings, "సెట్టింగ్స్", "App Settings", onOpenSettings)
+                ProfileRow(Icons.Rounded.CardGiftcard, s.profileReferral, onOpenReferral)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.AutoMirrored.Rounded.HelpOutline, "సహాయం", "Help & 108 Emergency", { showHelpDialog = true })
+                ProfileRow(Icons.Rounded.WorkspacePremium, s.profileUpgrade, onOpenUpgrade)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.AutoMirrored.Rounded.Logout, "లాగౌట్", "Logout", { showLogoutConfirm = true }, isDanger = true)
+                ProfileRow(
+                    icon = Icons.Rounded.Lock,
+                    label = "${s.mpinProfileRow} (${if (hasMpin) s.mpinStatusOn else s.mpinStatusOff})",
+                    onClick = { showMpinDialog = true }
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                ProfileRow(Icons.Rounded.Settings, s.profileSettings, onOpenSettings)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                ProfileRow(Icons.AutoMirrored.Rounded.HelpOutline, s.profileHelp, { showHelpDialog = true })
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                ProfileRow(Icons.AutoMirrored.Rounded.Logout, s.profileLogout, { showLogoutConfirm = true }, isDanger = true)
             }
         }
 
@@ -331,14 +361,27 @@ fun SahayamProfileScreen(
         )
     }
 
+    if (showMpinDialog) {
+        ManageMpinDialog(
+            hasMpin = hasMpin,
+            userPhone = user.fullNumber,
+            userStore = userStore,
+            onDismiss = { showMpinDialog = false },
+            onUpdated = { enabled ->
+                hasMpin = enabled
+                showMpinDialog = false
+            }
+        )
+    }
+
     if (showHelpDialog) {
         AlertDialog(
             onDismissRequest = { showHelpDialog = false },
             containerColor = EmPalette.White,
-            title = { BilingualLabel(te = "సహాయం", en = "Help & Emergency Support") },
+            title = { Text(s.profileHelp, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, color = EmPalette.Deep) },
             text = {
                 Text(
-                    text = "• మీ డేటా అంతా ఈ ఫోన్‌లోనే ఆఫ్‌లైన్‌లో భద్రపరచబడుతుంది.\n• అత్యవసర పరిస్థితిలో 108 కి కాల్ చేయండి.\n• వాయిస్ ఐకాన్ నొక్కితే తెలుగులో వినవచ్చు.",
+                    text = s.profileHelpBody,
                     fontFamily = NotoTeluguFont,
                     fontSize = 15.sp,
                     color = EmPalette.Ink,
@@ -350,13 +393,13 @@ fun SahayamProfileScreen(
                     onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:108"))) }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary)
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.AlertTint, contentColor = EmPalette.AlertRed)
                 ) {
-                    Text("Call 108")
+                    Text(s.profileCall108, fontWeight = FontWeight.Bold, color = EmPalette.AlertRed)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showHelpDialog = false }) { Text("OK", color = EmPalette.Muted) }
+                TextButton(onClick = { showHelpDialog = false }) { Text(s.ok, color = EmPalette.Muted) }
             }
         )
     }
@@ -365,10 +408,10 @@ fun SahayamProfileScreen(
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
             containerColor = EmPalette.White,
-            title = { BilingualLabel(te = "లాగౌట్ చేయాలా?", en = "Confirm Logout") },
+            title = { Text(s.profileLogoutConfirmTitle, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, color = EmPalette.Deep) },
             text = {
                 Text(
-                    text = "మీ ఆరోగ్య రీడింగ్స్ ఫోన్‌లోనే సురక్షితంగా ఉంటాయి. మళ్ళీ మొబైల్ నంబర్‌తో లాగిన్ అవ్వవచ్చు.",
+                    text = s.profileLogoutConfirmBody,
                     fontFamily = NotoTeluguFont,
                     fontSize = 15.sp,
                     color = EmPalette.Ink
@@ -382,12 +425,12 @@ fun SahayamProfileScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmPalette.AlertRed)
                 ) {
-                    Text("Logout")
+                    Text(s.profileLogout, color = EmPalette.White)
                 }
             },
             dismissButton = {
                 OutlinedButton(onClick = { showLogoutConfirm = false }) {
-                    Text("Cancel", color = EmPalette.Ink)
+                    Text(s.cancel, color = EmPalette.Ink)
                 }
             }
         )
@@ -395,21 +438,26 @@ fun SahayamProfileScreen(
 }
 
 @Composable
-private fun MetricBox(te: String, en: String, value: String, modifier: Modifier = Modifier) {
+private fun MetricBox(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    bgColor: androidx.compose.ui.graphics.Color = EmPalette.Mint,
+    valueColor: androidx.compose.ui.graphics.Color = EmPalette.Ink
+) {
     Column(
         modifier = modifier
-            .background(EmPalette.MintBg, RoundedCornerShape(14.dp))
+            .background(bgColor, RoundedCornerShape(14.dp))
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = EmPalette.Deep)
-        Text(te, fontFamily = NotoTeluguFont, fontSize = 11.5.sp, color = EmPalette.Ink)
-        Text(en, fontFamily = JakartaFont, fontSize = 10.5.sp, color = EmPalette.Muted)
+        Text(value, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = valueColor)
+        Text(label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = EmPalette.Deep)
     }
 }
 
 @Composable
-private fun ProfileRow(icon: ImageVector, te: String, en: String, onClick: () -> Unit, isDanger: Boolean = false) {
+private fun ProfileRow(icon: ImageVector, label: String, onClick: () -> Unit, isDanger: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -419,13 +467,23 @@ private fun ProfileRow(icon: ImageVector, te: String, en: String, onClick: () ->
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(shape = CircleShape, color = if (isDanger) EmPalette.AlertTint else EmPalette.Mint, modifier = Modifier.size(40.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Surface(shape = CircleShape, color = if (isDanger) EmPalette.AlertTint else EmPalette.IconYellow, modifier = Modifier.size(40.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = if (isDanger) EmPalette.AlertRed else EmPalette.Deep, modifier = Modifier.size(20.dp))
                 }
             }
-            BilingualLabel(te = te, en = en, teSize = 16.sp, enSize = 11.5.sp, teColor = if (isDanger) EmPalette.AlertRed else EmPalette.Ink)
+            Text(
+                text = label,
+                fontFamily = NotoTeluguFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp,
+                color = if (isDanger) EmPalette.AlertRed else EmPalette.Ink
+            )
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = EmPalette.Muted)
     }
@@ -437,6 +495,7 @@ private fun EditHealthDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, age: String, bg: String, wt: String, ht: String) -> Unit
 ) {
+    val s = LocalSahayamStrings.current
     var name by remember { mutableStateOf(user.name) }
     var age by remember { mutableStateOf(user.age) }
     var bg by remember { mutableStateOf(user.bloodGroup) }
@@ -445,11 +504,11 @@ private fun EditHealthDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(22.dp), color = EmPalette.White, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BilingualLabel(te = "ప్రొఫైల్ & ఆరోగ్య వివరాలు", en = "Update Profile & Health Metrics")
+                Text(s.profileEditTitle, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = EmPalette.Deep)
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(40) },
-                    label = { Text("Name / పేరు") },
+                    label = { Text(s.profileNameLabel) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
@@ -459,7 +518,7 @@ private fun EditHealthDialog(
                     OutlinedTextField(
                         value = age,
                         onValueChange = { age = it.filter { c -> c.isDigit() }.take(3) },
-                        label = { Text("Age / వయసు") },
+                        label = { Text(s.loginAge) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
@@ -468,7 +527,7 @@ private fun EditHealthDialog(
                     OutlinedTextField(
                         value = bg,
                         onValueChange = { bg = it.take(5) },
-                        label = { Text("Blood (O+)") },
+                        label = { Text(s.profileBlood) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
                         modifier = Modifier.weight(1f)
@@ -478,7 +537,7 @@ private fun EditHealthDialog(
                     OutlinedTextField(
                         value = wt,
                         onValueChange = { wt = it.filter { c -> c.isDigit() }.take(3) },
-                        label = { Text("Weight (kg)") },
+                        label = { Text("${s.profileWeight} (kg)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
@@ -487,7 +546,7 @@ private fun EditHealthDialog(
                     OutlinedTextField(
                         value = ht,
                         onValueChange = { ht = it.filter { c -> c.isDigit() }.take(3) },
-                        label = { Text("Height (cm)") },
+                        label = { Text("${s.profileHeight} (cm)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
@@ -495,7 +554,7 @@ private fun EditHealthDialog(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel", color = EmPalette.Muted) }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(s.cancel, color = EmPalette.Muted) }
                     Button(
                         onClick = {
                             onSave(
@@ -506,9 +565,10 @@ private fun EditHealthDialog(
                                 ht.ifBlank { "165" }
                             )
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Save") }
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                    ) { Text(s.save, color = EmPalette.White, fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -517,23 +577,195 @@ private fun EditHealthDialog(
 
 @Composable
 private fun AddFamilyDialog(onDismiss: () -> Unit, onAdd: (String, String, String) -> Unit) {
+    val s = LocalSahayamStrings.current
     var name by remember { mutableStateOf("") }
-    var relation by remember { mutableStateOf("Son / కొడుకు") }
+    var relation by remember { mutableStateOf("Son") }
     var phone by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(22.dp), color = EmPalette.White, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BilingualLabel(te = "కుటుంబ సభ్యుడిని చేర్చండి", en = "Add Family Member")
-                OutlinedTextField(value = name, onValueChange = { name = it.take(30) }, label = { Text("Name / పేరు") }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = relation, onValueChange = { relation = it.take(24) }, label = { Text("Relation / బంధుత్వం") }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(14) }, label = { Text("Phone / ఫోన్") }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border), modifier = Modifier.fillMaxWidth())
+                Text(s.profileAddFamilyTitle, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = EmPalette.Deep)
+                OutlinedTextField(value = name, onValueChange = { name = it.take(30) }, label = { Text(s.profileNameLabel) }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = relation, onValueChange = { relation = it.take(24) }, label = { Text(s.profileRelationLabel) }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(14) }, label = { Text(s.profilePhoneLabel) }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border), modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel", color = EmPalette.Muted) }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(s.cancel, color = EmPalette.Muted) }
                     Button(
                         onClick = { if (name.isNotBlank() && phone.length >= 8) onAdd(name.trim(), relation.trim(), phone.trim()) },
-                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Add") }
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                    ) { Text(s.add, color = EmPalette.White, fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManageMpinDialog(
+    hasMpin: Boolean,
+    userPhone: String,
+    userStore: SahayamUserStore,
+    onDismiss: () -> Unit,
+    onUpdated: (Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    val s = LocalSahayamStrings.current
+    var currentPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(22.dp), color = EmPalette.White, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = if (hasMpin) s.mpinUpdateButton else s.mpinSetupTitle,
+                    fontFamily = NotoTeluguFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = EmPalette.Deep
+                )
+                Text(
+                    text = s.mpinSetupSub,
+                    fontFamily = NotoTeluguFont,
+                    fontSize = 13.sp,
+                    color = EmPalette.Muted
+                )
+
+                if (hasMpin) {
+                    OutlinedTextField(
+                        value = currentPin,
+                        onValueChange = {
+                            currentPin = it.filter { c -> c.isDigit() }.take(4)
+                            errorMsg = null
+                        },
+                        label = { Text(s.mpinCurrentLabel) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = EmPalette.Deep,
+                            unfocusedBorderColor = EmPalette.Border
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_mpin_current_input")
+                    )
+                }
+
+                OutlinedTextField(
+                    value = newPin,
+                    onValueChange = {
+                        newPin = it.filter { c -> c.isDigit() }.take(4)
+                        errorMsg = null
+                    },
+                    label = { Text(s.mpinNewLabel) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = EmPalette.Deep,
+                        unfocusedBorderColor = EmPalette.Border
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_mpin_new_input")
+                )
+                OutlinedTextField(
+                    value = confirmPin,
+                    onValueChange = {
+                        confirmPin = it.filter { c -> c.isDigit() }.take(4)
+                        errorMsg = null
+                    },
+                    label = { Text(s.mpinConfirmLabel) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = EmPalette.Deep,
+                        unfocusedBorderColor = EmPalette.Border
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_mpin_confirm_input")
+                )
+
+                errorMsg?.let { msg ->
+                    Text(
+                        text = msg,
+                        color = EmPalette.AlertRed,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text(s.cancel, color = EmPalette.Muted)
+                    }
+                    Button(
+                        onClick = {
+                            if (hasMpin) {
+                                when (val verify = userStore.verifyMpin(userPhone, currentPin)) {
+                                    is MpinVerifyResult.WrongPin -> {
+                                        errorMsg = "${s.mpinErrWrongCurrent} (${verify.remainingAttempts} ${s.mpinAttemptsLeft})"
+                                        return@Button
+                                    }
+                                    is MpinVerifyResult.LockedOut -> {
+                                        errorMsg = "${s.mpinLockedMsg} ${verify.remainingSeconds}s"
+                                        return@Button
+                                    }
+                                    else -> Unit
+                                }
+                            }
+                            when {
+                                newPin.length != 4 -> errorMsg = s.mpinErrFourDigits
+                                newPin != confirmPin -> errorMsg = s.mpinErrMismatch
+                                else -> {
+                                    userStore.setMpin(userPhone, newPin)
+                                    Toast.makeText(context, s.mpinSavedToast, Toast.LENGTH_SHORT).show()
+                                    onUpdated(true)
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .testTag("profile_mpin_save_button")
+                    ) {
+                        Text(s.save, color = EmPalette.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (hasMpin) {
+                    TextButton(
+                        onClick = {
+                            when (val verify = userStore.verifyMpin(userPhone, currentPin)) {
+                                is MpinVerifyResult.Success -> {
+                                    userStore.removeMpin(userPhone)
+                                    Toast.makeText(context, s.mpinRemovedToast, Toast.LENGTH_SHORT).show()
+                                    onUpdated(false)
+                                }
+                                is MpinVerifyResult.WrongPin -> {
+                                    errorMsg = "${s.mpinErrWrongCurrent} (${verify.remainingAttempts} ${s.mpinAttemptsLeft})"
+                                }
+                                is MpinVerifyResult.LockedOut -> {
+                                    errorMsg = "${s.mpinLockedMsg} ${verify.remainingSeconds}s"
+                                }
+                                MpinVerifyResult.NotConfigured -> onUpdated(false)
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .heightIn(min = 48.dp)
+                            .testTag("profile_mpin_remove_button")
+                    ) {
+                        Text(s.mpinRemoveButton, color = EmPalette.AlertRed, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

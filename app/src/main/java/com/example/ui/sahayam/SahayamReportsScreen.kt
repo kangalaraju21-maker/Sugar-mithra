@@ -53,6 +53,9 @@ import com.example.data.WalkLogEntity
 import com.example.data.WeightLogEntity
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
+import com.example.utils.AppLanguage
+import com.example.utils.LocalSahayamLang
+import com.example.utils.LocalSahayamStrings
 import com.example.utils.PdfReportGenerator
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -74,6 +77,9 @@ fun SahayamReportsScreen(
     emergencyCard: EmergencyCardEntity
 ) {
     val context = LocalContext.current
+    val s = LocalSahayamStrings.current
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont
     var selectedDays by remember { mutableIntStateOf(7) }
 
     val cutoffMs = remember(selectedDays) {
@@ -122,11 +128,12 @@ fun SahayamReportsScreen(
             .testTag("sahayam_reports_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        BilingualLabel(
-            te = "ఆరోగ్య రిపోర్ట్స్",
-            en = "Sugar, BP, Weight & Walk + Doctor PDF",
-            teSize = 25.sp,
-            enSize = 13.sp
+        Text(
+            text = s.reportsTitle,
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 25.sp,
+            color = EmPalette.Deep
         )
 
         // 7 Days / 30 Days Toggle
@@ -137,7 +144,7 @@ fun SahayamReportsScreen(
                 .padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf(7 to ("7 రోజులు" to "Last 7 Days"), 30 to ("30 రోజులు" to "Last 30 Days")).forEach { (days, labels) ->
+            listOf(7 to s.reports7Days, 30 to s.reports30Days).forEach { (days, label) ->
                 val active = selectedDays == days
                 Surface(
                     onClick = { selectedDays = days },
@@ -148,52 +155,51 @@ fun SahayamReportsScreen(
                         .heightIn(min = 50.dp)
                         .testTag("reports_days_$days")
                 ) {
-                    BilingualLabel(
-                        te = labels.first,
-                        en = labels.second,
-                        teSize = 15.sp,
-                        enSize = 11.sp,
-                        teColor = if (active) EmPalette.White else EmPalette.Deep,
-                        enColor = if (active) EmPalette.Mint else EmPalette.Muted,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                        Text(
+                            text = label,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = if (active) EmPalette.White else EmPalette.Deep
+                        )
+                    }
                 }
             }
         }
 
         // Average Sugar & Average BP Cards
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            EmeraldCard(modifier = Modifier.weight(1f)) {
+            EmeraldMintInfoCard(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BilingualLabel(te = "సగటు షుగర్", en = "Avg Sugar", teSize = 14.sp, enSize = 11.5.sp)
-                    Text("$avgSugar", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, color = EmPalette.Deep)
-                    EmeraldStatusPill(label = if (avgSugar >= 180) "High" else "Normal", isWarning = avgSugar >= 180)
+                    Text(s.reportsAvgSugar, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = EmPalette.Deep)
+                    Text("$avgSugar", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, color = EmPalette.Ink)
+                    EmeraldStatusPill(label = if (avgSugar >= 180) s.high else s.normal, isWarning = avgSugar >= 180)
                 }
             }
-            EmeraldCard(modifier = Modifier.weight(1f)) {
+            EmeraldPeachInfoCard(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BilingualLabel(te = "సగటు బీపీ", en = "Avg BP", teSize = 14.sp, enSize = 11.5.sp)
-                    Text("$avgSys/$avgDia", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = EmPalette.Deep)
-                    EmeraldStatusPill(label = if (avgSys >= 145) "Elevated" else "Normal", isWarning = avgSys >= 160)
+                    Text(s.reportsAvgBp, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = EmPalette.Deep)
+                    Text("$avgSys/$avgDia", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = EmPalette.Ink)
+                    EmeraldStatusPill(label = if (avgSys >= 145) s.elevated else s.normal, isWarning = avgSys >= 160)
                 }
             }
         }
 
         // Walking & Weight Summary Row
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            EmeraldCard(modifier = Modifier.weight(1f)) {
+            EmeraldCreamInfoCard(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    BilingualLabel(te = "మొత్తం నడక", en = "$selectedDays-Day Walk", teSize = 13.5.sp, enSize = 11.sp)
-                    Text("$totalWalkMins min", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = EmPalette.Deep)
+                    Text(s.reportsWalkTotal, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = EmPalette.Deep)
+                    Text("$totalWalkMins min", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = EmPalette.Ink)
                     Text("$totalWalkSteps steps", fontFamily = JakartaFont, fontSize = 12.sp, color = EmPalette.Muted)
                 }
             }
-            EmeraldCard(modifier = Modifier.weight(1f)) {
+            EmeraldMintInfoCard(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    BilingualLabel(te = "బరువు", en = "Latest Weight", teSize = 13.5.sp, enSize = 11.sp)
-                    Text(if (latestWeightKg != null) "$latestWeightKg kg" else "-- kg", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = EmPalette.Deep)
-                    Text("${weightLogs.size} logs saved", fontFamily = JakartaFont, fontSize = 12.sp, color = EmPalette.Muted)
+                    Text(s.reportsLatestWeight, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = EmPalette.Deep)
+                    Text(if (latestWeightKg != null) "$latestWeightKg kg" else "-- kg", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = EmPalette.Ink)
+                    Text("${weightLogs.size} ${s.reportsLogsSaved}", fontFamily = fontFamily, fontSize = 12.sp, color = EmPalette.Muted)
                 }
             }
         }
@@ -201,7 +207,7 @@ fun SahayamReportsScreen(
         // Sugar Graph Card
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BilingualLabel(te = "షుగర్ గ్రాఫ్", en = "Sugar Readings (mg/dL)", teSize = 18.sp, enSize = 12.sp)
+                Text(s.reportsSugarGraph, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
                 EmeraldTrendChart(primaryValues = sugarVals, labels = sugarLabels, height = 160.dp)
             }
         }
@@ -214,7 +220,7 @@ fun SahayamReportsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BilingualLabel(te = "బీపీ గ్రాఫ్", en = "Systolic & Diastolic (mmHg)", teSize = 18.sp, enSize = 12.sp)
+                    Text(s.reportsBpGraph, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(EmPalette.Primary))
@@ -238,9 +244,15 @@ fun SahayamReportsScreen(
         // Compact Recent Logs Table
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BilingualLabel(te = "రీడింగ్స్ వివరాలు", en = "Recent Sugar & BP Entries", teSize = 17.sp, enSize = 12.sp)
-                filteredSugar.reversed().take(5).forEach { s ->
-                    val high = s.value >= 200 || s.value <= 70
+                Text(s.reportsRecentEntries, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
+                filteredSugar.reversed().take(5).forEach { entry ->
+                    val high = entry.value >= 200 || entry.value <= 70
+                    val mealLbl = when (SugarMealType.fromCode(entry.mealType)) {
+                        SugarMealType.FASTING -> s.addFasting
+                        SugarMealType.AFTER_FOOD -> s.addPostMeal
+                        SugarMealType.RANDOM -> s.addRandom
+                        SugarMealType.NIGHT -> "🌙 ${s.night}"
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -250,10 +262,10 @@ fun SahayamReportsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Sugar: ${s.value} mg/dL", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (high) EmPalette.AlertRed else EmPalette.Deep)
-                            Text("${tableFmt.format(Date(s.timestamp))} • ${SugarMealType.fromCode(s.mealType).labelEn}", fontSize = 11.5.sp, color = EmPalette.Muted)
+                            Text("${s.homeSugar}: ${entry.value} mg/dL", fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (high) EmPalette.AlertRed else EmPalette.Deep)
+                            Text("${tableFmt.format(Date(entry.timestamp))} • $mealLbl", fontFamily = fontFamily, fontSize = 11.5.sp, color = EmPalette.Muted)
                         }
-                        EmeraldStatusPill(label = if (high) "High" else "Normal", isWarning = high)
+                        EmeraldStatusPill(label = if (high) s.high else s.normal, isWarning = high)
                     }
                 }
                 filteredBp.reversed().take(3).forEach { b ->
@@ -267,10 +279,10 @@ fun SahayamReportsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("BP: ${b.systolic}/${b.diastolic} mmHg", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (high) EmPalette.AlertRed else EmPalette.Deep)
+                            Text("${s.homeBp}: ${b.systolic}/${b.diastolic} mmHg", fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (high) EmPalette.AlertRed else EmPalette.Deep)
                             Text(tableFmt.format(Date(b.timestamp)), fontSize = 11.5.sp, color = EmPalette.Muted)
                         }
-                        EmeraldStatusPill(label = if (high) "High" else "Normal", isWarning = high)
+                        EmeraldStatusPill(label = if (high) s.high else s.normal, isWarning = high)
                     }
                 }
             }
@@ -289,37 +301,34 @@ fun SahayamReportsScreen(
                     card = emergencyCard.copy(name = emergencyCard.name.ifBlank { userName })
                 )
                 res.onSuccess { pdfFile ->
-                    Toast.makeText(context, "PDF రిపోర్ట్ తయారైంది! / PDF generated", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, s.reportsPdfReady, Toast.LENGTH_SHORT).show()
                     PdfReportGenerator.sharePdfFile(context, pdfFile)
                 }.onFailure {
-                    Toast.makeText(context, "PDF తయారీలో సమస్య వచ్చింది / Could not create PDF", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, s.reportsPdfFailed, Toast.LENGTH_SHORT).show()
                 }
             },
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
-            modifier = Modifier.fillMaxWidth().height(58.dp).testTag("reports_download_pdf_button")
+            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("reports_download_pdf_button")
         ) {
-            Icon(Icons.Rounded.PictureAsPdf, null, tint = EmPalette.White, modifier = Modifier.size(22.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("PDF రిపోర్ట్ డౌన్‌లోడ్ / Download PDF Report", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = EmPalette.White)
+            Text(s.reportsDownloadPdf, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = EmPalette.White)
         }
 
         OutlinedButton(
             onClick = {
-                val summary = "Sahayam Health Report ($userName - Last $selectedDays Days)\nAvg Sugar: $avgSugar mg/dL\nAvg BP: $avgSys/$avgDia mmHg\nWalk: $totalWalkMins min ($totalWalkSteps steps)\nActive Medicines: ${medicines.size}"
+                val summary = "${s.reportsTitle} ($userName - ${if (selectedDays == 7) s.reports7Days else s.reports30Days})\n${s.reportsAvgSugar}: $avgSugar mg/dL\n${s.reportsAvgBp}: $avgSys/$avgDia mmHg\n${s.reportsWalkTotal}: $totalWalkMins min ($totalWalkSteps steps)\n${s.homeMedsLabel}: ${medicines.size}"
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, summary)
                 }
-                runCatching { context.startActivity(Intent.createChooser(sendIntent, "Share Health Report")) }
+                runCatching { context.startActivity(Intent.createChooser(sendIntent, s.reportsShareSummary)) }
             },
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.5.dp, EmPalette.Primary),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+            border = BorderStroke(1.5.dp, EmPalette.Deep),
             modifier = Modifier.fillMaxWidth().height(54.dp).testTag("reports_share_button")
         ) {
-            Icon(Icons.Rounded.Share, null, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("షేర్ చేయండి / Share Summary", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = EmPalette.Primary)
+            Text(s.reportsShareSummary, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = EmPalette.Deep)
         }
 
         Spacer(modifier = Modifier.height(104.dp))

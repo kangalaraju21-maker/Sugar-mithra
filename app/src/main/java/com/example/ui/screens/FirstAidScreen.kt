@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,13 +60,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.FirstAidCatalog
 import com.example.data.FirstAidGuide
 import com.example.ui.components.rememberLocalizedSpeaker
@@ -427,12 +431,29 @@ fun FirstAidScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            // Large mint circle illustration (no tiny emoji!)
-                            MintIllustrationMedallion(
-                                icon = firstAidIconFor(active.id),
-                                outerSize = 126.dp,
-                                iconSize = 62.dp
-                            )
+                            // Large crisp illustration medallion (real PNG/JPG artwork!)
+                            if (active.id == "delivery") {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = EmPalette.Mint,
+                                    border = BorderStroke(2.dp, EmPalette.Border),
+                                    shadowElevation = 3.dp,
+                                    modifier = Modifier.size(144.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.img_firstaid_mother_1797913272212),
+                                        contentDescription = active.titleEn,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                    )
+                                }
+                            } else {
+                                MintIllustrationMedallion(
+                                    icon = firstAidIconFor(active.id),
+                                    outerSize = 126.dp,
+                                    iconSize = 62.dp
+                                )
+                            }
 
                             // Telugu step BIG on top
                             Text(
@@ -467,15 +488,15 @@ fun FirstAidScreen(
 
                             Spacer(modifier = Modifier.height(2.dp))
 
-                            // Mint Green Voice Button (NO blue!)
+                            // Warm Cream Voice Button (NO blue!)
                             Surface(
                                 onClick = { speak(step.stepTe, step.stepEn, 1) },
-                                shape = RoundedCornerShape(18.dp),
-                                color = EmPalette.Mint,
-                                border = BorderStroke(1.2.dp, EmPalette.Primary.copy(alpha = 0.45f)),
+                                shape = RoundedCornerShape(16.dp),
+                                color = EmPalette.CardCream,
+                                border = BorderStroke(1.2.dp, EmPalette.Border),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 60.dp)
+                                    .heightIn(min = 58.dp)
                                     .testTag("first_aid_voice_button")
                             ) {
                                 Row(
@@ -541,13 +562,13 @@ fun FirstAidScreen(
                             Surface(
                                 onClick = { if (canGoPrev) stepIndex -= 1 },
                                 enabled = canGoPrev,
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = EmPalette.White,
-                                border = BorderStroke(1.2.dp, EmPalette.Border),
+                                border = BorderStroke(1.5.dp, if (canGoPrev) EmPalette.Deep else EmPalette.Border),
                                 shadowElevation = if (canGoPrev) 2.dp else 0.dp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 66.dp)
+                                    .heightIn(min = 60.dp)
                                     .testTag("first_aid_prev_button")
                             ) {
                                 Row(
@@ -591,12 +612,12 @@ fun FirstAidScreen(
                                         stepIndex = 0
                                     }
                                 },
-                                shape = RoundedCornerShape(18.dp),
-                                color = EmPalette.Deep,
+                                shape = RoundedCornerShape(16.dp),
+                                color = EmPalette.Orange,
                                 shadowElevation = 4.dp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 66.dp)
+                                    .heightIn(min = 60.dp)
                                     .testTag("first_aid_next_button")
                             ) {
                                 Row(
@@ -617,7 +638,7 @@ fun FirstAidScreen(
                                             fontFamily = JakartaFont,
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 12.sp,
-                                            color = EmPalette.Mint
+                                            color = EmPalette.White.copy(alpha = 0.9f)
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -625,7 +646,7 @@ fun FirstAidScreen(
                                         modifier = Modifier
                                             .size(28.dp)
                                             .clip(CircleShape)
-                                            .background(EmPalette.Primary),
+                                            .background(EmPalette.White.copy(alpha = 0.22f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -663,7 +684,7 @@ fun FirstAidScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = EmPalette.Mint,
+                    color = EmPalette.CardPeach,
                     border = BorderStroke(1.dp, EmPalette.Border),
                     modifier = Modifier
                         .fillMaxWidth()

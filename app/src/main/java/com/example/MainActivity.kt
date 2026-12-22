@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,10 +35,12 @@ import com.example.ui.sahayam.SahayamProfileScreen
 import com.example.ui.sahayam.SahayamReportsScreen
 import com.example.ui.sahayam.SahayamTab
 import com.example.ui.screens.EmergencyCardScreen
+import com.example.ui.screens.FamilyPlusScreen
 import com.example.ui.screens.FamilyScreen
 import com.example.ui.screens.FirstAidScreen
 import com.example.ui.screens.FoodScreen
 import com.example.ui.screens.NearestClinicsScreen
+import com.example.ui.screens.ReferralScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.SymptomCheckerScreen
@@ -47,6 +50,9 @@ import com.example.ui.screens.WalkingScreen
 import com.example.ui.theme.SahayamTheme
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
+import com.example.utils.LocalSahayamLang
+import com.example.utils.LocalSahayamStrings
+import com.example.utils.SahayamCopy
 
 enum class SahayamOverlay {
     NONE,
@@ -59,7 +65,9 @@ enum class SahayamOverlay {
     FIRST_AID,
     CLINICS,
     EMERGENCY_CARD,
-    FAMILY
+    FAMILY,
+    FAMILY_PLUS,
+    REFERRAL
 }
 
 class MainActivity : ComponentActivity() {
@@ -123,13 +131,28 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
         MedicineAlarmScheduler.syncAllReminders(context, medicines)
     }
 
-    // Ensure starter demo readings exist once logged in on an empty phone
+    val sahayamStrings = remember(language) { SahayamCopy.of(language) }
+
+    // Ensure starter demo readings exist once logged in on an empty phone and sync chosen language
     LaunchedEffect(activeUser) {
         activeUser?.let { profile ->
+            val mapped = when (profile.language.lowercase()) {
+                "telugu" -> AppLanguage.TE
+                "hindi" -> AppLanguage.HI
+                "tamil" -> AppLanguage.TA
+                "kannada" -> AppLanguage.KN
+                "spanish" -> AppLanguage.ES
+                else -> AppLanguage.EN
+            }
+            if (language != mapped) viewModel.selectLanguage(mapped)
             viewModel.seedDemoDataIfEmpty(userStore, profile.name)
         }
     }
 
+    CompositionLocalProvider(
+        LocalSahayamLang provides language,
+        LocalSahayamStrings provides sahayamStrings
+    ) {
     when {
         showSplash -> {
             SplashScreen(onFinished = { showSplash = false })
@@ -140,9 +163,19 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
             SahayamLoginScreen(
                 profilePhotoPath = profilePhotoPath,
                 onUpdateProfilePhoto = viewModel::updateProfilePhoto,
+                onSelectLanguage = viewModel::selectLanguage,
                 onLoginSuccess = { profile ->
                     activeUser = profile
                     viewModel.updateUserName(profile.name)
+                    val mapped = when (profile.language.lowercase()) {
+                        "telugu" -> AppLanguage.TE
+                        "hindi" -> AppLanguage.HI
+                        "tamil" -> AppLanguage.TA
+                        "kannada" -> AppLanguage.KN
+                        "spanish" -> AppLanguage.ES
+                        else -> AppLanguage.EN
+                    }
+                    viewModel.selectLanguage(mapped)
                     val matchedMode = when (profile.countryCode) {
                         "+1" -> CountryMode.USA
                         "+971", "+966", "+974" -> CountryMode.UAE
@@ -152,9 +185,10 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     viewModel.seedDemoDataIfEmpty(userStore, profile.name)
                     activeTab = SahayamTab.HOME
                     overlay = SahayamOverlay.NONE
+                    val s = SahayamCopy.of(mapped)
                     Toast.makeText(
                         context,
-                        "లాగిన్ అయ్యారు, స్వాగతం ${profile.name} గారు",
+                        "${s.loginSuccessPrefix}, ${profile.name}!",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -284,7 +318,27 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     currentUserEmail = null,
                     familyMembers = familyMembers,
                     onRegenerateCode = viewModel::regenerateFamilyCode,
-                    onOpenFamilyPlus = goBack,
+                    onOpenFamilyPlus = { overlay = SahayamOverlay.FAMILY_PLUS },
+                    onBack = goBack,
+                    onSelectTab = { tab ->
+                        overlay = SahayamOverlay.NONE
+                        activeTab = tab
+                    }
+                )
+
+                SahayamOverlay.FAMILY_PLUS -> FamilyPlusScreen(
+                    countryMode = countryMode,
+                    language = language,
+                    onBack = goBack,
+                    onSelectTab = { tab ->
+                        overlay = SahayamOverlay.NONE
+                        activeTab = tab
+                    }
+                )
+
+                SahayamOverlay.REFERRAL -> ReferralScreen(
+                    userName = current.name,
+                    userMobile = current.mobile,
                     onBack = goBack,
                     onSelectTab = { tab ->
                         overlay = SahayamOverlay.NONE
@@ -311,7 +365,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     },
                     onSwitchRole = {},
                     onOpenPrivacy = goBack,
-                    onOpenFamilyPlus = goBack,
+                    onOpenFamilyPlus = { overlay = SahayamOverlay.FAMILY_PLUS },
                     onBuildBackupJson = viewModel::buildBackupJson,
                     onRestoreBackupJson = viewModel::restoreBackupJson,
                     onNotify = viewModel::notify,
@@ -422,12 +476,14 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                             },
                             onOpenEmergencyCard = { overlay = SahayamOverlay.EMERGENCY_CARD },
                             onOpenFamilyShare = { overlay = SahayamOverlay.FAMILY },
+                            onOpenUpgrade = { overlay = SahayamOverlay.FAMILY_PLUS },
+                            onOpenReferral = { overlay = SahayamOverlay.REFERRAL },
                             onOpenSettings = { overlay = SahayamOverlay.SETTINGS },
                             onLogout = {
                                 userStore.clearCurrentUser()
                                 activeUser = null
                                 activeTab = SahayamTab.HOME
-                                Toast.makeText(context, "లాగౌట్ అయ్యారు / Logged out", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, sahayamStrings.profileLoggedOut, Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
@@ -441,5 +497,6 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                 )
             }
         }
+    }
     }
 }

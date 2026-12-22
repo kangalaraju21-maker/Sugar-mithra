@@ -1,8 +1,11 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
 
 data class SahayamFamilyMember(
     val id: String,
@@ -51,7 +54,7 @@ data class SahayamUserProfile(
                 name = name,
                 age = json.optString("age"),
                 role = json.optString("role", "Patient"),
-                language = json.optString("language", "Telugu"),
+                language = json.optString("language", "English"),
                 healthIssue = json.optString("healthIssue", "Sugar + BP"),
                 countryCode = json.optString("countryCode", "+91"),
                 countryName = json.optString("countryName", "India"),
@@ -66,9 +69,16 @@ data class SahayamUserProfile(
     }
 }
 
+sealed class MpinVerifyResult {
+    data class Success(val profile: SahayamUserProfile) : MpinVerifyResult()
+    data class WrongPin(val remainingAttempts: Int) : MpinVerifyResult()
+    data class LockedOut(val remainingSeconds: Int) : MpinVerifyResult()
+    data object NotConfigured : MpinVerifyResult()
+}
+
 /**
  * Offline-first local persistence for Sahayam user profile, family members,
- * and one-time starter data flag (Android SharedPreferences equivalent of localStorage).
+ * salted SHA-256 MPIN authentication, and one-time starter data flag.
  */
 class SahayamUserStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(
@@ -90,6 +100,31 @@ class SahayamUserStore(context: Context) {
         }.getOrNull()
     }
 
+    /**
+     * Returns the most recently registered/logged-in user on this phone,
+     * falling back to the first known user if KEY_LAST_USER_PHONE wasn't saved yet.
+     */
+    fun getLastRegisteredUser(): SahayamUserProfile? {
+        val lastPhone = prefs.getString(KEY_LAST_USER_PHONE, null)
+        if (!lastPhone.isNullOrBlank()) {
+            findExistingUserByPhone(lastPhone)?.let { return it }
+        }
+        val rawMap = prefs.getString(KEY_KNOWN_USERS, null) ?: return null
+        return runCatching {
+            val root = JSONObject(rawMap)
+            val keys = root.keys()
+            var latest: SahayamUserProfile? = null
+            while (keys.hasNext()) {
+                val entry = root.optJSONObject(keys.next()) ?: continue
+                val profile = SahayamUserProfile.fromJson(entry) ?: continue
+                if (latest == null || profile.loginTime > latest.loginTime) {
+                    latest = profile
+                }
+            }
+            latest
+        }.getOrNull()
+    }
+
     fun saveUser(profile: SahayamUserProfile) {
         val profileJson = profile.toJson()
         val knownRoot = runCatching {
@@ -100,11 +135,124 @@ class SahayamUserStore(context: Context) {
         prefs.edit()
             .putString(KEY_SAHAYAM_USER, profileJson.toString())
             .putString(KEY_KNOWN_USERS, knownRoot.toString())
+            .putString(KEY_LAST_USER_PHONE, profile.fullNumber)
             .apply()
     }
 
     fun clearCurrentUser() {
         prefs.edit().remove(KEY_SAHAYAM_USER).apply()
+    }
+
+    // --- MPIN (Salted SHA-256 + Lockout) ---
+
+    fun hasMpin(fullNumber: String): Boolean {
+        if (fullNumber.isBlank()) return false
+        val root = loadMpinRoot()
+        val entry = root.optJSONObject(fullNumber) ?: return false
+        return entry.optString("hash").isNotBlank() && entry.optString("salt").isNotBlank()
+    }
+
+    fun setMpin(fullNumber: String, pin: String): Boolean {
+        val cleanPin = pin.trim()
+        if (fullNumber.isBlank() || !PIN_REGEX.matches(cleanPin)) return false
+        val saltBytes = ByteArray(16)
+        SecureRandom().nextBytes(saltBytes)
+        val saltB64 = Base64.encodeToString(saltBytes, Base64.NO_WRAP)
+        val hashB64 = hashPin(saltB64, cleanPin)
+
+        val root = loadMpinRoot()
+        root.put(
+            fullNumber,
+            JSONObject().apply {
+                put("salt", saltB64)
+                put("hash", hashB64)
+                put("updatedAt", System.currentTimeMillis())
+            }
+        )
+        prefs.edit()
+            .putString(KEY_MPIN_BY_PHONE, root.toString())
+            .remove(KEY_MPIN_FAILS)
+            .remove(KEY_MPIN_LOCK_UNTIL)
+            .apply()
+        return true
+    }
+
+    fun removeMpin(fullNumber: String) {
+        if (fullNumber.isBlank()) return
+        val root = loadMpinRoot()
+        root.remove(fullNumber)
+        prefs.edit()
+            .putString(KEY_MPIN_BY_PHONE, root.toString())
+            .remove(KEY_MPIN_FAILS)
+            .remove(KEY_MPIN_LOCK_UNTIL)
+            .apply()
+    }
+
+    fun mpinLockRemainingSeconds(): Int {
+        val lockUntil = prefs.getLong(KEY_MPIN_LOCK_UNTIL, 0L)
+        val diff = lockUntil - System.currentTimeMillis()
+        return if (diff > 0L) ((diff + 999L) / 1000L).toInt() else 0
+    }
+
+    fun verifyMpin(fullNumber: String, pin: String): MpinVerifyResult {
+        val lockedSecs = mpinLockRemainingSeconds()
+        if (lockedSecs > 0) return MpinVerifyResult.LockedOut(lockedSecs)
+
+        val profile = findExistingUserByPhone(fullNumber) ?: return MpinVerifyResult.NotConfigured
+        val entry = loadMpinRoot().optJSONObject(fullNumber) ?: return MpinVerifyResult.NotConfigured
+        val salt = entry.optString("salt")
+        val expectedHash = entry.optString("hash")
+        if (salt.isBlank() || expectedHash.isBlank()) return MpinVerifyResult.NotConfigured
+
+        val cleanPin = pin.trim()
+        if (!PIN_REGEX.matches(cleanPin)) {
+            return registerFailedAttempt()
+        }
+
+        val actualHashBytes = Base64.decode(hashPin(salt, cleanPin), Base64.NO_WRAP)
+        val expectedHashBytes = runCatching { Base64.decode(expectedHash, Base64.NO_WRAP) }.getOrNull()
+            ?: return MpinVerifyResult.NotConfigured
+
+        return if (MessageDigest.isEqual(actualHashBytes, expectedHashBytes)) {
+            prefs.edit()
+                .remove(KEY_MPIN_FAILS)
+                .remove(KEY_MPIN_LOCK_UNTIL)
+                .apply()
+            MpinVerifyResult.Success(profile)
+        } else {
+            registerFailedAttempt()
+        }
+    }
+
+    private fun registerFailedAttempt(): MpinVerifyResult {
+        val attempts = prefs.getInt(KEY_MPIN_FAILS, 0) + 1
+        return if (attempts >= MAX_MPIN_ATTEMPTS) {
+            val lockUntil = System.currentTimeMillis() + MPIN_LOCKOUT_MS
+            prefs.edit()
+                .putInt(KEY_MPIN_FAILS, 0)
+                .putLong(KEY_MPIN_LOCK_UNTIL, lockUntil)
+                .apply()
+            MpinVerifyResult.LockedOut((MPIN_LOCKOUT_MS / 1000L).toInt())
+        } else {
+            prefs.edit().putInt(KEY_MPIN_FAILS, attempts).apply()
+            MpinVerifyResult.WrongPin(MAX_MPIN_ATTEMPTS - attempts)
+        }
+    }
+
+    private fun loadMpinRoot(): JSONObject = runCatching {
+        JSONObject(prefs.getString(KEY_MPIN_BY_PHONE, "{}") ?: "{}")
+    }.getOrDefault(JSONObject())
+
+    private fun hashPin(saltB64: String, pin: String): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val input = "$saltB64:$pin".toByteArray(Charsets.UTF_8)
+        // Multiple rounds to slow offline brute-force against 4-digit PINs
+        var digest = md.digest(input)
+        repeat(2048) {
+            md.reset()
+            digest = md.digest(digest)
+        }
+        return Base64.encodeToString(digest, Base64.NO_WRAP)
     }
 
     fun loadFamilyMembers(): List<SahayamFamilyMember> {
@@ -161,7 +309,14 @@ class SahayamUserStore(context: Context) {
         private const val PREFS_NAME = "sahayam_local_prefs"
         private const val KEY_SAHAYAM_USER = "sahayamUser"
         private const val KEY_KNOWN_USERS = "sahayamUsersByPhone"
+        private const val KEY_LAST_USER_PHONE = "sahayamLastUserPhone"
+        private const val KEY_MPIN_BY_PHONE = "sahayamMpinByPhone"
+        private const val KEY_MPIN_FAILS = "sahayamMpinFailedCount"
+        private const val KEY_MPIN_LOCK_UNTIL = "sahayamMpinLockUntilMs"
         private const val KEY_FAMILY_MEMBERS = "sahayamFamilyMembers"
         private const val KEY_DUMMY_SEEDED = "sahayam_dummy_seeded_v1"
+        private const val MAX_MPIN_ATTEMPTS = 5
+        private const val MPIN_LOCKOUT_MS = 30_000L
+        private val PIN_REGEX = Regex("^[0-9]{4}$")
     }
 }

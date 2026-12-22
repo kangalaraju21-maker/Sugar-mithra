@@ -443,7 +443,7 @@ fun WalkingScreen(
                                             fontFamily = JakartaFont,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 31.sp,
-                                            color = EmPalette.Deep
+                                            color = EmPalette.Ink
                                         )
                                         Text(
                                             text = " / $goalMinutes",
@@ -601,6 +601,7 @@ fun WalkingScreen(
                         value = String.format(Locale.US, "%.2f", distanceKm),
                         unit = "km",
                         label = "దూరం | Distance",
+                        bgColor = EmPalette.Mint,
                         modifier = Modifier.weight(1f)
                     )
                     WalkStatCard(
@@ -608,6 +609,7 @@ fun WalkingScreen(
                         value = String.format(Locale.US, "%.1f", sensorSnapshot.gpsSpeedKmh),
                         unit = "km/h",
                         label = "వేగం | Speed",
+                        bgColor = EmPalette.CardCream,
                         modifier = Modifier.weight(1f)
                     )
                     WalkStatCard(
@@ -615,6 +617,7 @@ fun WalkingScreen(
                         value = "$calories",
                         unit = "kcal",
                         label = "క్యాలరీలు | Cal",
+                        bgColor = EmPalette.CardPeach,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -659,11 +662,11 @@ fun WalkingScreen(
                                 }
                                 elapsedSeconds = 0
                             },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 64.dp)
+                                .heightIn(min = 56.dp)
                                 .testTag("walk_stop_button")
                         ) {
                             Icon(
@@ -679,7 +682,7 @@ fun WalkingScreen(
                                 teSize = 17.sp,
                                 enSize = 12.sp,
                                 teColor = EmPalette.White,
-                                enColor = EmPalette.Mint,
+                                enColor = EmPalette.White.copy(alpha = 0.9f),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             )
                         }
@@ -688,15 +691,15 @@ fun WalkingScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Deep Green Start Walk Button (#0B4F4A)
+                            // Orange Main Action Start Walk Button (#FF7A00)
                             Surface(
                                 onClick = { startActivityWithSensors("WALK") },
-                                shape = RoundedCornerShape(20.dp),
-                                color = EmPalette.Deep,
+                                shape = RoundedCornerShape(16.dp),
+                                color = EmPalette.Orange,
                                 shadowElevation = 4.dp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 70.dp)
+                                    .heightIn(min = 68.dp)
                                     .testTag("walk_start_button")
                             ) {
                                 Row(
@@ -714,7 +717,7 @@ fun WalkingScreen(
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
                                             contentDescription = "Start Walk",
-                                            tint = EmPalette.Deep,
+                                            tint = EmPalette.Orange,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -733,7 +736,7 @@ fun WalkingScreen(
                                             fontFamily = JakartaFont,
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 11.5.sp,
-                                            color = EmPalette.Mint
+                                            color = EmPalette.White.copy(alpha = 0.9f)
                                         )
                                     }
                                 }
@@ -952,7 +955,7 @@ fun WalkingScreen(
                 Surface(
                     onClick = { showTipDialog = true },
                     shape = RoundedCornerShape(20.dp),
-                    color = EmPalette.Mint,
+                    color = EmPalette.CardPeach,
                     border = BorderStroke(1.dp, EmPalette.Border),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1129,10 +1132,10 @@ fun WalkingScreen(
                                         manualMinutesText = ""
                                     }
                                 },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                                 modifier = Modifier
-                                    .heightIn(min = 58.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("walk_manual_save_button")
                             ) {
                                 BilingualLabel(
@@ -1141,7 +1144,7 @@ fun WalkingScreen(
                                     teSize = 13.5.sp,
                                     enSize = 11.sp,
                                     teColor = EmPalette.White,
-                                    enColor = EmPalette.Mint,
+                                    enColor = EmPalette.White.copy(alpha = 0.9f),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 )
                             }
@@ -1277,11 +1280,12 @@ private fun WalkStatCard(
     value: String,
     unit: String,
     label: String,
+    bgColor: Color = EmPalette.White,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = EmPalette.White,
+        color = bgColor,
         border = BorderStroke(1.dp, EmPalette.Border),
         shadowElevation = 2.dp,
         modifier = modifier
@@ -1297,13 +1301,13 @@ private fun WalkStatCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(EmPalette.Mint),
+                    .background(EmPalette.White),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = EmPalette.Primary,
+                    tint = EmPalette.Deep,
                     modifier = Modifier.size(21.dp)
                 )
             }

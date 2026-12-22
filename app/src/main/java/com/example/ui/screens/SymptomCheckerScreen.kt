@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,9 +58,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.SymptomCatalog
 import com.example.data.SymptomCheckEntity
 import com.example.data.SymptomResultLevel
@@ -323,14 +327,19 @@ fun SymptomCheckerScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(92.dp)
-                                    .clip(CircleShape)
-                                    .background(EmPalette.Mint),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                shape = CircleShape,
+                                color = EmPalette.IconYellow,
+                                border = BorderStroke(1.5.dp, EmPalette.Border),
+                                shadowElevation = 2.dp,
+                                modifier = Modifier.size(94.dp)
                             ) {
-                                Text(text = q.emoji, fontSize = 46.sp)
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_health_shield_1797913273586),
+                                    contentDescription = q.en,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
                             }
 
                             Spacer(modifier = Modifier.height(2.dp))
@@ -359,12 +368,12 @@ fun SymptomCheckerScreen(
 
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            // Mint Green Voice Pill Button (NO blue!)
+                            // Cream Voice Pill Button (NO blue!)
                             Surface(
                                 onClick = { speak(q.te, q.en, 1) },
                                 shape = RoundedCornerShape(999.dp),
-                                color = EmPalette.Mint,
-                                border = BorderStroke(1.2.dp, EmPalette.Primary.copy(alpha = 0.35f)),
+                                color = EmPalette.CardCream,
+                                border = BorderStroke(1.2.dp, EmPalette.Border),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("symptom_speak_button")
@@ -583,12 +592,12 @@ fun SymptomCheckerScreen(
                 item {
                     Button(
                         onClick = onFindHospital,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
-                            .heightIn(min = 58.dp)
+                            .heightIn(min = 56.dp)
                             .testTag("symptom_find_hospital_button")
                     ) {
                         Icon(Icons.Rounded.LocalHospital, contentDescription = null, tint = EmPalette.White)
@@ -631,8 +640,8 @@ fun SymptomCheckerScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = EmPalette.Mint,
-                    border = BorderStroke(1.dp, EmPalette.Border),
+                    color = EmPalette.AlertTint,
+                    border = BorderStroke(1.2.dp, EmPalette.AlertRed.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -669,13 +678,13 @@ fun SymptomCheckerScreen(
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.5.sp,
-                                    color = EmPalette.Deep
+                                    color = EmPalette.AlertRed
                                 )
                                 Text(
                                     text = "Need emergency help? Call $emergencyNumber",
                                     fontFamily = JakartaFont,
                                     fontSize = 11.5.sp,
-                                    color = EmPalette.Muted
+                                    color = EmPalette.AlertRed.copy(alpha = 0.85f)
                                 )
                             }
                         }

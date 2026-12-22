@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +73,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,6 +82,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.BpLogEntity
 import com.example.data.EmergencyCardEntity
 import com.example.data.MedicineEntity
@@ -333,7 +337,7 @@ fun FamilyScreen(
                                 .fillMaxWidth()
                                 .background(
                                     Brush.horizontalGradient(
-                                        colors = listOf(EmPalette.Deep, Color(0xFF0E645D), EmPalette.Deep)
+                                        colors = listOf(EmPalette.Deep, Color(0xFF1A6B3A), EmPalette.Deep)
                                     )
                                 )
                         ) {
@@ -434,18 +438,18 @@ fun FamilyScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape)
-                                    .background(EmPalette.Mint),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                shape = CircleShape,
+                                color = EmPalette.IconYellow,
+                                border = BorderStroke(1.5.dp, EmPalette.Border),
+                                shadowElevation = 2.dp,
+                                modifier = Modifier.size(62.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Groups,
-                                    contentDescription = null,
-                                    tint = EmPalette.Deep,
-                                    modifier = Modifier.size(30.dp)
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_health_shield_1797913273586),
+                                    contentDescription = "Family Share Shield",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
                                 )
                             }
 
@@ -470,13 +474,13 @@ fun FamilyScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(EmPalette.MintBg)
+                                    .background(EmPalette.CardCream)
                                     .padding(2.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.matchParentSize()) {
                                     drawRoundRect(
-                                        color = Color(0xFF8EC5B9),
+                                        color = EmPalette.Deep.copy(alpha = 0.35f),
                                         style = Stroke(
                                             width = 3f,
                                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f)
@@ -505,11 +509,11 @@ fun FamilyScreen(
                                     val msg = "సహాయం / Sahayam కుటుంబ కోడ్ ($name): $familyCode\nఈ కోడ్ ఉపయోగించి నా షుగర్, బీపీ మరియు మందుల వివరాలు చూడవచ్చు.\nUse this code in Sahayam Family View."
                                     DateCalcUtils.shareOnWhatsApp(context, msg)
                                 },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 54.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("family_share_code_button")
                             ) {
                                 Icon(
@@ -542,8 +546,9 @@ fun FamilyScreen(
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     },
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.2.dp, EmPalette.Border),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                                    border = BorderStroke(1.5.dp, EmPalette.Deep),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
@@ -578,8 +583,9 @@ fun FamilyScreen(
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     },
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.2.dp, EmPalette.Border),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                                    border = BorderStroke(1.5.dp, EmPalette.Deep),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
@@ -751,7 +757,7 @@ fun FamilyScreen(
                                                 modifier = Modifier
                                                     .size(40.dp)
                                                     .clip(CircleShape)
-                                                    .background(EmPalette.Mint),
+                                                    .background(EmPalette.IconYellow),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
@@ -943,14 +949,14 @@ fun FamilyScreen(
                                         }
                                     }
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (ready) EmPalette.Deep else EmPalette.Mint,
+                                    containerColor = if (ready) EmPalette.Orange else EmPalette.Mint,
                                     contentColor = if (ready) EmPalette.White else EmPalette.Deep
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("family_open_view_button")
                             ) {
                                 Text(
@@ -1018,8 +1024,8 @@ fun FamilyScreen(
                                     color = EmPalette.Deep
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                    SummaryVitalTile("చివరి షుగర్", activeRemote.latestSugar, activeRemote.latestSugarDate, Modifier.weight(1f))
-                                    SummaryVitalTile("చివరి బీపీ", activeRemote.latestBp, activeRemote.latestBpDate, Modifier.weight(1f))
+                                    SummaryVitalTile("చివరి షుగర్", activeRemote.latestSugar, activeRemote.latestSugarDate, Modifier.weight(1f), bgColor = EmPalette.Mint)
+                                    SummaryVitalTile("చివరి బీపీ", activeRemote.latestBp, activeRemote.latestBpDate, Modifier.weight(1f), bgColor = EmPalette.CardCream)
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
@@ -1062,13 +1068,15 @@ fun FamilyScreen(
                                         "చివరి షుగర్",
                                         lastSugar?.let { "${it.value} mg/dL" } ?: "--",
                                         lastSugar?.let { HealthSafetyUtils.formatShortDate(it.timestamp) } ?: "No entry",
-                                        Modifier.weight(1f)
+                                        Modifier.weight(1f),
+                                        bgColor = EmPalette.Mint
                                     )
                                     SummaryVitalTile(
                                         "చివరి బీపీ",
                                         lastBp?.let { "${it.systolic}/${it.diastolic}" } ?: "--/--",
                                         lastBp?.let { HealthSafetyUtils.formatShortDate(it.timestamp) } ?: "No entry",
-                                        Modifier.weight(1f)
+                                        Modifier.weight(1f),
+                                        bgColor = EmPalette.CardCream
                                     )
                                 }
 
@@ -1230,16 +1238,17 @@ private fun SummaryVitalTile(
     label: String,
     value: String,
     date: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bgColor: Color = EmPalette.Mint
 ) {
     Column(
         modifier = modifier
-            .background(EmPalette.MintBg, RoundedCornerShape(14.dp))
+            .background(bgColor, RoundedCornerShape(14.dp))
             .padding(vertical = 12.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = EmPalette.Primary)
-        Text(value, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = EmPalette.Deep, textAlign = TextAlign.Center)
+        Text(label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = EmPalette.Deep)
+        Text(value, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = EmPalette.Ink, textAlign = TextAlign.Center)
         Text(date, fontFamily = JakartaFont, fontSize = 11.5.sp, color = EmPalette.Muted)
     }
 }

@@ -4,11 +4,13 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,12 +20,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Share
@@ -41,78 +46,94 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.DisclaimerFooter
-import com.example.ui.components.SahayamTopBar
-import com.example.ui.theme.BorderStone
-import com.example.ui.theme.CardTeal
-import com.example.ui.theme.CautionAmber
-import com.example.ui.theme.CautionAmberTint
-import com.example.ui.theme.InkPrimary
-import com.example.ui.theme.InkSecondary
+import com.example.ui.sahayam.BilingualLabel
+import com.example.ui.sahayam.EmPalette
+import com.example.ui.sahayam.EmeraldBottomNav
+import com.example.ui.sahayam.EmeraldCard
+import com.example.ui.sahayam.EmeraldMintInfoCard
+import com.example.ui.sahayam.EmeraldWarningCard
+import com.example.ui.sahayam.SahayamTab
 import com.example.ui.theme.JakartaFont
-import com.example.ui.theme.MedGreen
-import com.example.ui.theme.MedGreenDark
-import com.example.ui.theme.MedGreenTint
 import com.example.ui.theme.NotoTeluguFont
-import com.example.ui.theme.PrimaryTeal
-import com.example.ui.theme.SoftCreamSurface
-import com.example.ui.theme.SurfaceWhite
-import com.example.ui.theme.TealGradientDark
-import com.example.ui.theme.TealTint
-import com.example.ui.theme.WarmPaperBg
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.LocalSahayamLang
+import com.example.utils.LocalSahayamStrings
+
+private val UpgradeGold = Color(0xFFD4AF37)
 
 private data class RegionalPlanPrice(
     val monthly: String,
     val yearly: String,
+    val yearlyOriginal: String,
     val yearlyMonthlyEquivalent: String,
     val savingsLabel: String
 )
 
-private fun priceForCountry(mode: CountryMode): RegionalPlanPrice = when (mode) {
+private fun priceForCountry(mode: CountryMode, lang: AppLanguage): RegionalPlanPrice = when (mode) {
     CountryMode.INDIA -> RegionalPlanPrice(
-        monthly = "₹79",
+        monthly = "₹199",
         yearly = "₹599",
-        yearlyMonthlyEquivalent = "₹50/నెల",
-        savingsLabel = "37% ఆదా"
+        yearlyOriginal = "₹2,388",
+        yearlyMonthlyEquivalent = when (lang) {
+            AppLanguage.TE -> "₹50/నెల"
+            AppLanguage.HI -> "₹50/माह"
+            AppLanguage.TA -> "₹50/மாதம்"
+            AppLanguage.KN -> "₹50/ತಿಂಗಳು"
+            else -> "₹50/mo"
+        },
+        savingsLabel = when (lang) {
+            AppLanguage.TE -> "75% ఆదా"
+            AppLanguage.HI -> "75% बचत"
+            AppLanguage.TA -> "75% சேமிப்பு"
+            AppLanguage.KN -> "75% ಉಳಿತಾಯ"
+            else -> "Save 75%"
+        }
     )
     CountryMode.USA -> RegionalPlanPrice(
         monthly = "$2.99",
         yearly = "$24.99",
+        yearlyOriginal = "$35.88",
         yearlyMonthlyEquivalent = "$2.08/mo",
         savingsLabel = "Save 30%"
     )
     CountryMode.UK -> RegionalPlanPrice(
         monthly = "£2.49",
         yearly = "£19.99",
+        yearlyOriginal = "£29.88",
         yearlyMonthlyEquivalent = "£1.67/mo",
         savingsLabel = "Save 33%"
     )
     CountryMode.UAE -> RegionalPlanPrice(
         monthly = "AED 9.99",
         yearly = "AED 79",
+        yearlyOriginal = "AED 119.88",
         yearlyMonthlyEquivalent = "AED 6.58/mo",
         savingsLabel = "Save 34%"
     )
     CountryMode.CANADA -> RegionalPlanPrice(
         monthly = "CA$3.99",
         yearly = "CA$32.99",
+        yearlyOriginal = "CA$47.88",
         yearlyMonthlyEquivalent = "CA$2.75/mo",
         savingsLabel = "Save 31%"
     )
     CountryMode.AUSTRALIA -> RegionalPlanPrice(
         monthly = "A$4.49",
         yearly = "A$36.99",
+        yearlyOriginal = "A$53.88",
         yearlyMonthlyEquivalent = "A$3.08/mo",
         savingsLabel = "Save 31%"
     )
@@ -127,11 +148,15 @@ private const val KEY_EARLY_ACCESS_COUNTRY = "early_access_country"
 fun FamilyPlusScreen(
     countryMode: CountryMode,
     language: AppLanguage,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSelectTab: ((SahayamTab) -> Unit)? = null
 ) {
     BackHandler { onBack() }
 
     val context = LocalContext.current
+    val s = LocalSahayamStrings.current
+    val activeLang = LocalSahayamLang.current
+    val fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont
     val prefs = remember(context) {
         context.getSharedPreferences(PREF_FAMILY_PLUS, Context.MODE_PRIVATE)
     }
@@ -144,123 +169,191 @@ fun FamilyPlusScreen(
         mutableStateOf(prefs.getBoolean(KEY_EARLY_ACCESS_SAVED, false))
     }
 
-    val price = remember(previewCountry) { priceForCountry(previewCountry) }
-
-    val freeFeatures = listOf(
-        "షుగర్, బీపీ, బరువు & నడక ట్రాకింగ్" to "Daily Sugar, BP, Weight & Walk logs",
-        "మందుల అలారమ్ & నీళ్ల రిమైండర్" to "Offline medicine alarms & water tracker",
-        "108 / 911 / 999 ఎమర్జెన్సీ కాల్" to "One-tap local emergency dial",
-        "ఆసుపత్రి, స్టోర్ & ల్యాబ్ మ్యాప్" to "Live Google Maps nearby search",
-        "ఒక కుటుంబ షేర్ కోడ్" to "Basic single-parent family code"
-    )
-
-    val plusFeatures = listOf(
-        "మల్టిపుల్ పేరెంట్స్ Live Sync" to "Track Amma & Nanna from one phone abroad",
-        "తక్షణ మిస్డ్-డోస్ & డేంజర్ అలర్ట్లు" to "Priority alerts to family members",
-        "అన్‌లిమిటెడ్ క్లౌడ్ బ్యాకప్ & హిస్టరీ" to "Automatic cross-device family backup",
-        "నెలవారీ PDF డాక్టర్ రిపోర్ట్" to "Clinic-ready summary for doctor visits",
-        "యాడ్స్ లేని ఫ్యామిలీ డ్యాష్‌బోర్డ్" to "Clean, distraction-free experience"
-    )
+    val price = remember(previewCountry, activeLang) { priceForCountry(previewCountry, activeLang) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmPaperBg)
-            .testTag("family_plus_screen"),
-        contentAlignment = Alignment.TopCenter
+            .background(EmPalette.MintBg)
+            .testTag("family_plus_screen")
     ) {
-        Column(
+        LazyColumn(
             modifier = Modifier
-                .widthIn(max = 520.dp)
                 .fillMaxSize()
+                .widthIn(max = 560.dp)
+                .align(Alignment.TopCenter),
+            contentPadding = PaddingValues(
+                bottom = if (onSelectTab != null) 114.dp else 28.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SahayamTopBar(
-                titleTe = "Family Plus (ప్రివ్యూ)",
-                titleEn = "Upgrade Plan Preview • Coming Soon",
-                accentColor = PrimaryTeal,
-                onBack = onBack
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Hero Gradient Banner
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Transparent,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            // 1. Deep Green Header + Overlapping Premium Hero Card
+            item {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(TealGradientDark, PrimaryTeal)
-                                )
-                            )
-                            .padding(20.dp)
+                            .height(142.dp)
+                            .background(EmPalette.Deep)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val w = size.width
+                            val h = size.height
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.08f),
+                                radius = h * 0.78f,
+                                center = Offset(w * 0.92f, h * 0.14f)
+                            )
+                            val wave = Path().apply {
+                                moveTo(0f, h * 0.76f)
+                                quadraticTo(w * 0.45f, h * 0.56f, w * 0.80f, h * 0.80f)
+                                quadraticTo(w * 0.93f, h * 0.88f, w, h * 0.72f)
+                                lineTo(w, h)
+                                lineTo(0f, h)
+                                close()
+                            }
+                            drawPath(wave, color = Color.White.copy(alpha = 0.06f))
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = CautionAmberTint,
-                                border = BorderStroke(1.dp, CautionAmber)
+                                onClick = onBack,
+                                shape = CircleShape,
+                                color = EmPalette.White,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("family_plus_back_button")
                             ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = s.back,
+                                        tint = EmPalette.Deep,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "PREVIEW • త్వరలో Google Play లో",
-                                    fontFamily = NotoTeluguFont,
+                                    text = s.upgTitle,
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = CautionAmber,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    fontSize = 22.sp,
+                                    color = EmPalette.White
                                 )
                             }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            Surface(
+                                shape = CircleShape,
+                                color = EmPalette.White.copy(alpha = 0.16f),
+                                modifier = Modifier.size(44.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WorkspacePremium,
-                                    contentDescription = "Family Plus",
-                                    tint = Color(0xFFFCD34D),
-                                    modifier = Modifier.size(34.dp)
-                                )
-                                Text(
-                                    text = "Sahayam Family Plus",
-                                    fontFamily = JakartaFont,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 23.sp,
-                                    color = Color.White
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WorkspacePremium,
+                                        contentDescription = null,
+                                        tint = EmPalette.IconYellow,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
+                        }
+                    }
 
+                    // Overlapping Deep Green Hero Card
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = EmPalette.Deep,
+                        border = BorderStroke(1.5.dp, UpgradeGold.copy(alpha = 0.65f)),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 18.dp, end = 18.dp, top = 110.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF1A6B3A))
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = EmPalette.IconYellow,
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.WorkspacePremium,
+                                                contentDescription = "Family Plus",
+                                                tint = EmPalette.Deep,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = s.upgHeroName,
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        color = EmPalette.White
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = EmPalette.CardCream
+                                ) {
+                                    Text(
+                                        text = s.upgHeroBadge,
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 10.sp,
+                                        color = EmPalette.Deep,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                             Text(
-                                text = "తల్లిదండ్రుల ఆరోగ్యం గురించి మనశ్శాంతి — మీరు ఇండియాలో ఉన్నా లేదా విదేశాల్లో (USA, UK, UAE, Canada, Australia) ఉన్నా ఒకే చోట కుటుంబ సంరక్షణ.",
-                                fontFamily = NotoTeluguFont,
+                                text = s.upgHeroBody,
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 14.5.sp,
-                                lineHeight = 21.sp,
-                                color = Color.White.copy(alpha = 0.94f)
+                                fontSize = 13.5.sp,
+                                lineHeight = 20.sp,
+                                color = EmPalette.Mint
                             )
                         }
                     }
                 }
+            }
 
-                // Country Currency Preview Chips
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // 2. Country Currency Preview Chips
+            item {
+                Column(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
-                        text = "దేశం ప్రకారం ధర ప్రివ్యూ / Price by Country",
-                        fontFamily = NotoTeluguFont,
+                        text = s.upgPriceByCountry,
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.5.sp,
-                        color = InkPrimary
+                        fontSize = 14.sp,
+                        color = EmPalette.Deep
                     )
                     Row(
                         modifier = Modifier
@@ -273,8 +366,8 @@ fun FamilyPlusScreen(
                             Surface(
                                 onClick = { previewCountry = mode },
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (selected) PrimaryTeal else SurfaceWhite,
-                                border = BorderStroke(1.5.dp, if (selected) PrimaryTeal else BorderStone),
+                                color = if (selected) EmPalette.Deep else EmPalette.White,
+                                border = BorderStroke(1.2.dp, if (selected) EmPalette.Deep else EmPalette.Border),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("family_plus_country_${mode.code.lowercase()}")
@@ -288,334 +381,404 @@ fun FamilyPlusScreen(
                                         fontFamily = NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.5.sp,
-                                        color = if (selected) Color.White else InkPrimary
+                                        color = if (selected) EmPalette.White else EmPalette.Deep
                                     )
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                // Billing Toggle: Monthly vs Yearly
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = SurfaceWhite,
-                    border = BorderStroke(2.dp, PrimaryTeal),
-                    modifier = Modifier.fillMaxWidth()
+            // 3. Monthly (₹199) vs Yearly (₹599) Plan Cards
+            item {
+                EmeraldCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        Text(
+                            text = s.upgChoosePlan,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = EmPalette.Deep
+                        )
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            // Monthly Card
                             Surface(
                                 onClick = { isYearly = false },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (!isYearly) TealTint else SoftCreamSurface,
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (!isYearly) EmPalette.CardCream else EmPalette.MintBg,
                                 border = BorderStroke(
                                     width = if (!isYearly) 2.dp else 1.dp,
-                                    color = if (!isYearly) PrimaryTeal else BorderStone
+                                    color = if (!isYearly) EmPalette.Deep else EmPalette.Border
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 54.dp)
+                                    .heightIn(min = 112.dp)
                                     .testTag("family_plus_monthly_tab")
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
-                                    modifier = Modifier.padding(8.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp)
                                 ) {
                                     Text(
-                                        text = "నెలవారీ / Monthly",
-                                        fontFamily = NotoTeluguFont,
+                                        text = s.upgMonthly,
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = if (!isYearly) TealGradientDark else InkPrimary
+                                        fontSize = 15.sp,
+                                        color = EmPalette.Deep
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = price.monthly,
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 24.sp,
+                                        color = EmPalette.Ink
+                                    )
+                                    Text(
+                                        text = s.upgPerMonth,
+                                        fontFamily = fontFamily,
+                                        fontSize = 11.5.sp,
+                                        color = EmPalette.Muted
                                     )
                                 }
                             }
 
+                            // Yearly Card (Best Value)
                             Surface(
                                 onClick = { isYearly = true },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isYearly) TealTint else SoftCreamSurface,
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (isYearly) EmPalette.Mint else EmPalette.MintBg,
                                 border = BorderStroke(
                                     width = if (isYearly) 2.dp else 1.dp,
-                                    color = if (isYearly) PrimaryTeal else BorderStone
+                                    color = if (isYearly) EmPalette.Deep else EmPalette.Border
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 54.dp)
+                                    .heightIn(min = 112.dp)
                                     .testTag("family_plus_yearly_tab")
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
-                                    modifier = Modifier.padding(8.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
                                 ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = EmPalette.Orange
+                                    ) {
+                                        Text(
+                                            text = price.savingsLabel,
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.5.sp,
+                                            color = EmPalette.White,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "వార్షిక / Yearly",
-                                        fontFamily = NotoTeluguFont,
+                                        text = s.upgYearly,
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
-                                        color = if (isYearly) TealGradientDark else InkPrimary
+                                        color = EmPalette.Deep
                                     )
                                     Text(
-                                        text = price.savingsLabel,
-                                        fontFamily = NotoTeluguFont,
+                                        text = price.yearly,
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 24.sp,
+                                        color = EmPalette.Ink
+                                    )
+                                    Text(
+                                        text = price.yearlyMonthlyEquivalent,
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.5.sp,
-                                        color = MedGreenDark
+                                        color = EmPalette.Deep
                                     )
                                 }
                             }
                         }
 
-                        // Highlighted Price Display
+                        // Highlighted Selected Price Summary Box
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (isYearly) EmPalette.CardPeach else EmPalette.CardCream,
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .padding(vertical = 14.dp, horizontal = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
+                            if (isYearly) {
+                                Text(
+                                    text = "${price.yearlyOriginal} ${s.upgPerYear}",
+                                    fontFamily = fontFamily,
+                                    fontSize = 13.sp,
+                                    color = EmPalette.Muted,
+                                    textDecoration = TextDecoration.LineThrough
+                                )
+                            }
                             Text(
-                                text = if (isYearly) "${price.yearly} / సంవత్సరం" else "${price.monthly} / నెల",
-                                fontFamily = NotoTeluguFont,
+                                text = if (isYearly) "${price.yearly}/- ${s.upgPerYear}" else "${price.monthly}/- ${s.upgPerMonth}",
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 28.sp,
-                                color = TealGradientDark,
+                                fontSize = 26.sp,
+                                color = EmPalette.Ink,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = if (isYearly) {
-                                    "కేవలం ${price.yearlyMonthlyEquivalent} (${previewCountry.labelPrimary})"
+                                    "${price.yearlyMonthlyEquivalent} • ${s.upgBestValue} (${previewCountry.labelPrimary})"
                                 } else {
-                                    "ఎప్పుడైనా క్యాన్సిల్ చేసుకోవచ్చు • Google Play"
+                                    s.upgCancelAnytime
                                 },
-                                fontFamily = NotoTeluguFont,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.5.sp,
-                                color = InkSecondary,
+                                fontFamily = fontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp,
+                                color = EmPalette.Deep,
                                 textAlign = TextAlign.Center
                             )
                         }
-
-                        Text(
-                            text = "గమనిక: ఇది ప్లాన్ ప్రివ్యూ మాత్రమే — ప్రస్తుతం ఎటువంటి డబ్బు వసూలు చేయబడదు.",
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.5.sp,
-                            color = CautionAmber,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
                     }
                 }
+            }
 
-                // Family Plus Features Card
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MedGreenTint,
-                    border = BorderStroke(1.5.dp, MedGreen),
-                    modifier = Modifier.fillMaxWidth()
+            // 4. Honest Preview Disclaimer Card
+            item {
+                EmeraldWarningCard(
+                    text = s.upgPreviewNote,
+                    modifier = Modifier.padding(horizontal = 18.dp)
+                )
+            }
+
+            // 5. Family Plus Features Card (Mint #D9F2DF)
+            item {
+                EmeraldMintInfoCard(
+                    cornerRadius = 22.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
                         Text(
-                            text = "Family Plus లో లభించే ప్రత్యేకతలు",
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.5.sp,
-                            color = MedGreenDark
-                        )
-                        plusFeatures.forEach { (te, en) ->
-                            PlanFeatureRow(titleTe = te, subtitleEn = en, tint = MedGreenDark)
-                        }
-                    }
-                }
-
-                // Free Forever Features Card
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = SurfaceWhite,
-                    border = BorderStroke(1.5.dp, BorderStone),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "Free ప్లాన్ (ఎప్పటికీ ఉచితం)",
-                            fontFamily = NotoTeluguFont,
+                            text = s.upgPlusFeaturesTitle,
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
-                            color = InkPrimary
+                            color = EmPalette.Deep
                         )
-                        freeFeatures.forEach { (te, en) ->
-                            PlanFeatureRow(titleTe = te, subtitleEn = en, tint = PrimaryTeal)
+                        s.upgPlusFeatures.forEach { feat ->
+                            PlanFeatureRow(text = feat)
                         }
                     }
                 }
+            }
 
-                // Working Early Access Interest Action (No fake payment!)
-                if (earlyAccessSaved) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = TealTint,
-                        border = BorderStroke(1.5.dp, PrimaryTeal),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("family_plus_interest_confirmed")
+            // 6. Free Forever Features Card (White #FFFFFF)
+            item {
+                EmeraldCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Text(
+                            text = s.upgFreeFeaturesTitle,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = EmPalette.Deep
+                        )
+                        s.upgFreeFeatures.forEach { feat ->
+                            PlanFeatureRow(text = feat)
+                        }
+                    }
+                }
+            }
+
+            // 7. Early Access Confirmation & Main Orange Action Button
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (earlyAccessSaved) {
+                        EmeraldMintInfoCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("family_plus_interest_confirmed")
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Interest Saved",
-                                tint = PrimaryTeal,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "మీ ఆసక్తి నమోదైంది!",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.5.sp,
-                                    color = TealGradientDark
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Interest Saved",
+                                    tint = EmPalette.Deep,
+                                    modifier = Modifier.size(26.dp)
                                 )
-                                Text(
-                                    text = "Google Play Billing ప్రారంభమైన వెంటనే ఈ ప్లాన్ అందుబాటులోకి వస్తుంది.",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    color = InkSecondary
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = s.upgSavedTitle,
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = EmPalette.Deep
+                                    )
+                                    Text(
+                                        text = s.upgSavedSub,
+                                        fontFamily = fontFamily,
+                                        fontSize = 12.5.sp,
+                                        color = EmPalette.Muted
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                Button(
-                    onClick = {
-                        prefs.edit()
-                            .putBoolean(KEY_EARLY_ACCESS_SAVED, true)
-                            .putString(KEY_EARLY_ACCESS_BILLING, if (isYearly) "yearly" else "monthly")
-                            .putString(KEY_EARLY_ACCESS_COUNTRY, previewCountry.code)
-                            .apply()
-                        earlyAccessSaved = true
-                        Toast.makeText(
-                            context,
-                            "ధన్యవాదాలు! Family Plus ప్రారంభమైనప్పుడు తెలియజేస్తాము.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryTeal,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 58.dp)
-                        .testTag("family_plus_notify_button")
-                ) {
-                    Icon(
-                        imageVector = if (earlyAccessSaved) Icons.Rounded.CheckCircle else Icons.Rounded.NotificationsActive,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (earlyAccessSaved) {
-                            "అర్లీ యాక్సెస్ సేవ్ అయింది ✓"
-                        } else {
-                            "ప్రారంభమైనప్పుడు తెలియజేయండి"
+                    Button(
+                        onClick = {
+                            prefs.edit()
+                                .putBoolean(KEY_EARLY_ACCESS_SAVED, true)
+                                .putString(KEY_EARLY_ACCESS_BILLING, if (isYearly) "yearly" else "monthly")
+                                .putString(KEY_EARLY_ACCESS_COUNTRY, previewCountry.code)
+                                .apply()
+                            earlyAccessSaved = true
+                            Toast.makeText(
+                                context,
+                                s.upgToastSaved,
+                                Toast.LENGTH_LONG
+                            ).show()
                         },
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.5.sp
-                    )
-                }
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmPalette.Orange,
+                            contentColor = EmPalette.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .testTag("family_plus_notify_button")
+                    ) {
+                        Icon(
+                            imageVector = if (earlyAccessSaved) Icons.Rounded.CheckCircle else Icons.Rounded.NotificationsActive,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (earlyAccessSaved) {
+                                s.upgNotifySaved
+                            } else {
+                                if (isYearly) "${s.upgNotifyMe} • ${price.yearly}"
+                                else "${s.upgNotifyMe} • ${price.monthly}"
+                            },
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp
+                        )
+                    }
 
-                OutlinedButton(
-                    onClick = {
-                        val billingLabel = if (isYearly) "${price.yearly}/year" else "${price.monthly}/month"
-                        val msg = "Sahayam Family Plus (Preview - ${previewCountry.labelPrimary}): $billingLabel.\nఅమ్మ & నాన్న ఆరోగ్యాన్ని దూరం నుండి లైవ్‌లో చూసుకోవడానికి త్వరలో వస్తోంది! Track sugar, BP, medicines & danger alerts for parents."
-                        HealthSafetyUtils.sendWhatsAppAlert(context, "", msg)
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.5.dp, CardTeal),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .testTag("family_plus_share_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = "Share plan info",
-                        tint = CardTeal,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "కుటుంబ సభ్యులకు షేర్ చేయండి / Share",
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = CardTeal
-                    )
-                }
+                    OutlinedButton(
+                        onClick = {
+                            val billingLabel = if (isYearly) "${price.yearly} ${s.upgPerYear}" else "${price.monthly} ${s.upgPerMonth}"
+                            val msg = "${s.upgHeroName} (${previewCountry.labelPrimary}): $billingLabel\n${s.upgHeroBody}"
+                            HealthSafetyUtils.sendWhatsAppAlert(context, "", msg)
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                        border = BorderStroke(1.5.dp, EmPalette.Deep),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("family_plus_share_button")
+                    ) {
+                        Text(
+                            text = s.upgSharePlan,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            color = EmPalette.Deep
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(6.dp))
-                DisclaimerFooter(language = language)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(modifier = if (onSelectTab == null) Modifier.navigationBarsPadding() else Modifier) {
+                        DisclaimerFooter(language = activeLang)
+                    }
+                }
             }
+        }
+
+        if (onSelectTab != null) {
+            EmeraldBottomNav(
+                activeTab = SahayamTab.PROFILE,
+                onSelectTab = onSelectTab,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 }
 
 @Composable
 private fun PlanFeatureRow(
-    titleTe: String,
-    subtitleEn: String,
-    tint: Color
+    text: String
 ) {
+    val activeLang = LocalSahayamLang.current
+    val fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(
-            imageVector = Icons.Rounded.CheckCircle,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .size(20.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = titleTe,
-                fontFamily = NotoTeluguFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = InkPrimary
-            )
-            Text(
-                text = subtitleEn,
-                fontFamily = JakartaFont,
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.5.sp,
-                color = InkSecondary
-            )
+        Surface(
+            shape = CircleShape,
+            color = EmPalette.IconYellow,
+            modifier = Modifier.size(28.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = EmPalette.Deep,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
+        Text(
+            text = text,
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.5.sp,
+            color = EmPalette.Ink,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

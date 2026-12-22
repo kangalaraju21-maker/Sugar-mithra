@@ -258,7 +258,7 @@ fun TestsScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(EmPalette.Mint),
+                                        .background(EmPalette.IconYellow),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -402,7 +402,7 @@ private fun TestReminderCard(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(EmPalette.Mint),
+                            .background(EmPalette.IconYellow),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -470,7 +470,7 @@ private fun TestReminderCard(
                 Surface(
                     onClick = openDatePicker,
                     shape = RoundedCornerShape(14.dp),
-                    color = EmPalette.MintBg,
+                    color = EmPalette.Mint,
                     border = BorderStroke(1.dp, EmPalette.Border),
                     modifier = Modifier
                         .weight(1f)
@@ -520,7 +520,7 @@ private fun TestReminderCard(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = EmPalette.MintBg,
+                    color = EmPalette.CardPeach,
                     border = BorderStroke(1.dp, EmPalette.Border),
                     modifier = Modifier
                         .weight(1f)
@@ -625,7 +625,7 @@ private fun TestReminderCard(
                                 fontFamily = JakartaFont,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.5.sp,
-                                color = EmPalette.Primary,
+                                color = EmPalette.Ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -755,14 +755,14 @@ private fun TestReminderCard(
                         Toast.LENGTH_SHORT
                     ).show()
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = EmPalette.Deep,
+                    containerColor = EmPalette.Orange,
                     contentColor = EmPalette.White
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("test_save_${testType.code.lowercase()}")
             ) {
                 Icon(
@@ -825,24 +825,27 @@ private fun TestReminderCard(
                     ) {
                         OutlinedButton(
                             onClick = { showValueDialog = false },
-                            border = BorderStroke(1.dp, EmPalette.Border),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                            border = BorderStroke(1.5.dp, EmPalette.Deep),
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text("Cancel", color = EmPalette.Muted)
+                            Text("Cancel", color = EmPalette.Deep, fontWeight = FontWeight.Bold)
                         }
                         Button(
                             onClick = {
                                 lastValue = draft.trim()
                                 showValueDialog = false
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text("OK", color = EmPalette.White)
+                            Text("OK", color = EmPalette.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

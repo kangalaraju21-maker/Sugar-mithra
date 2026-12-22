@@ -247,7 +247,7 @@ fun FoodScreen(
                     // Light Mint Info Box replacing the old red warning box
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = EmPalette.Mint,
+                        color = EmPalette.CardCream,
                         border = BorderStroke(1.dp, EmPalette.Border),
                         shadowElevation = 3.dp,
                         modifier = Modifier
@@ -588,7 +588,7 @@ private fun FoodItemCard(
             } else {
                 Surface(
                     shape = CircleShape,
-                    color = EmPalette.MintBg,
+                    color = EmPalette.IconYellow,
                     border = BorderStroke(1.5.dp, EmPalette.Border),
                     modifier = Modifier.size(82.dp)
                 ) {
@@ -689,7 +689,7 @@ private fun FoodItemCard(
                 // Light Mint tip box (Telugu + English)
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = EmPalette.MintBg,
+                    color = EmPalette.Mint,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(

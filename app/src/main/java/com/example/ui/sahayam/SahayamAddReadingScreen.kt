@@ -67,6 +67,8 @@ import com.example.ui.components.rememberLocalizedSpeaker
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
+import com.example.utils.LocalSahayamLang
+import com.example.utils.LocalSahayamStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -88,7 +90,9 @@ fun SahayamAddReadingScreen(
     onSavedGoHome: () -> Unit
 ) {
     val context = LocalContext.current
-    val speakTe = rememberLocalizedSpeaker(AppLanguage.TE)
+    val s = LocalSahayamStrings.current
+    val lang = LocalSahayamLang.current
+    val speak = rememberLocalizedSpeaker(lang)
 
     var isSugarTab by remember { mutableStateOf(true) }
     var sugarValue by remember { mutableIntStateOf(128) }
@@ -120,11 +124,12 @@ fun SahayamAddReadingScreen(
             .testTag("sahayam_add_reading_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        BilingualLabel(
-            te = "రీడింగ్ నమోదు",
-            en = "Add Sugar or BP Reading",
-            teSize = 25.sp,
-            enSize = 13.5.sp
+        Text(
+            text = s.addTitle,
+            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 25.sp,
+            color = EmPalette.Deep
         )
 
         Surface(
@@ -156,7 +161,7 @@ fun SahayamAddReadingScreen(
                 .padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf(true to ("షుగర్" to "Sugar"), false to ("బీపీ" to "BP")).forEach { (sugar, labels) ->
+            listOf(true to s.addTabSugar, false to s.addTabBp).forEach { (sugar, label) ->
                 val active = isSugarTab == sugar
                 Surface(
                     onClick = { isSugarTab = sugar },
@@ -168,16 +173,15 @@ fun SahayamAddReadingScreen(
                         .heightIn(min = 56.dp)
                         .testTag(if (sugar) "add_tab_sugar" else "add_tab_bp")
                 ) {
-                    BilingualLabel(
-                        te = labels.first,
-                        en = labels.second,
-                        teSize = 17.sp,
-                        enSize = 11.5.sp,
-                        teColor = if (active) EmPalette.White else EmPalette.Deep,
-                        enColor = if (active) EmPalette.Mint else EmPalette.Muted,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                        Text(
+                            text = label,
+                            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = if (active) EmPalette.White else EmPalette.Deep
+                        )
+                    }
                 }
             }
         }
@@ -195,9 +199,9 @@ fun SahayamAddReadingScreen(
                 ) {
                     EmeraldStatusPill(
                         label = when {
-                            isSugarHigh -> "High Sugar Warning"
-                            isSugarLow -> "Low Sugar Warning"
-                            else -> "Normal Range"
+                            isSugarHigh -> s.addHighSugarWarn
+                            isSugarLow -> s.addLowSugarWarn
+                            else -> s.addNormalRange
                         },
                         isWarning = isSugarHigh || isSugarLow
                     )
@@ -214,7 +218,7 @@ fun SahayamAddReadingScreen(
                             fontFamily = JakartaFont,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 62.sp,
-                            color = if (isSugarHigh || isSugarLow) EmPalette.AlertRed else EmPalette.Deep
+                            color = if (isSugarHigh || isSugarLow) EmPalette.AlertRed else EmPalette.Ink
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Column(modifier = Modifier.padding(bottom = 12.dp)) {
@@ -240,11 +244,12 @@ fun SahayamAddReadingScreen(
                         StepperPillButton(label = "+5", onClick = { sugarValue = (sugarValue + 5).coerceAtMost(600) }, modifier = Modifier.weight(1f))
                     }
 
-                    BilingualLabel(
-                        te = "ఎప్పుడు తీశారు?",
-                        en = "Select Reading Time",
-                        teSize = 16.sp,
-                        enSize = 12.sp,
+                    Text(
+                        text = s.addWhenTaken,
+                        fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = EmPalette.Deep,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(
@@ -252,10 +257,10 @@ fun SahayamAddReadingScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            SugarMealType.FASTING to "Fasting",
-                            SugarMealType.AFTER_FOOD to "Post Meal",
-                            SugarMealType.RANDOM to "Random"
-                        ).forEach { (type, en) ->
+                            SugarMealType.FASTING to s.addFasting,
+                            SugarMealType.AFTER_FOOD to s.addPostMeal,
+                            SugarMealType.RANDOM to s.addRandom
+                        ).forEach { (type, label) ->
                             val active = sugarMeal == type
                             Surface(
                                 onClick = { sugarMeal = type },
@@ -266,17 +271,19 @@ fun SahayamAddReadingScreen(
                                     .weight(1f)
                                     .heightIn(min = 56.dp)
                             ) {
-                                BilingualLabel(
-                                    te = type.labelTe,
-                                    en = en,
-                                    teSize = 13.sp,
-                                    enSize = 11.sp,
-                                    teColor = if (active) EmPalette.White else EmPalette.Ink,
-                                    enColor = if (active) EmPalette.Mint else EmPalette.Muted,
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    textAlign = TextAlign.Center,
+                                Box(
+                                    contentAlignment = Alignment.Center,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
-                                )
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = if (active) EmPalette.White else EmPalette.Ink,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     }
@@ -294,7 +301,7 @@ fun SahayamAddReadingScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     EmeraldStatusPill(
-                        label = if (isBpHigh) "High BP Warning" else "Normal Range",
+                        label = if (isBpHigh) s.addHighBpWarn else s.addNormalRange,
                         isWarning = isBpHigh
                     )
 
@@ -303,33 +310,30 @@ fun SahayamAddReadingScreen(
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 52.sp,
-                        color = if (isBpHigh) EmPalette.AlertRed else EmPalette.Deep
+                        color = if (isBpHigh) EmPalette.AlertRed else EmPalette.Ink
                     )
                     Text(
-                        text = "mmHg  •  Pulse: $pulse bpm",
-                        fontFamily = JakartaFont,
+                        text = "mmHg  •  ${s.addPulse}: $pulse",
+                        fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         color = EmPalette.Muted
                     )
 
                     BpStepperRow(
-                        te = "సిస్టోలిక్ (పైన)",
-                        en = "Systolic",
+                        label = s.addSystolic,
                         value = systolic,
                         onMinus = { systolic = (systolic - 2).coerceAtLeast(70) },
                         onPlus = { systolic = (systolic + 2).coerceAtMost(240) }
                     )
                     BpStepperRow(
-                        te = "డయాస్టోలిక్ (కింద)",
-                        en = "Diastolic",
+                        label = s.addDiastolic,
                         value = diastolic,
                         onMinus = { diastolic = (diastolic - 2).coerceAtLeast(40) },
                         onPlus = { diastolic = (diastolic + 2).coerceAtMost(150) }
                     )
                     BpStepperRow(
-                        te = "పల్స్ రేట్",
-                        en = "Pulse (bpm)",
+                        label = s.addPulse,
                         value = pulse,
                         onMinus = { pulse = (pulse - 1).coerceAtLeast(40) },
                         onPlus = { pulse = (pulse + 1).coerceAtMost(180) }
@@ -353,12 +357,11 @@ fun SahayamAddReadingScreen(
                     Icon(Icons.Rounded.Warning, null, tint = EmPalette.AlertRed, modifier = Modifier.size(26.dp))
                     Text(
                         text = if (isSugarTab) {
-                            if (isSugarHigh) "షుగర్ చాలా ఎక్కువగా ఉంది! సేవ్ చేసి కుటుంబానికి చెప్పండి."
-                            else "షుగర్ తక్కువగా ఉంది! వెంటనే గ్లూకోజ్ తీసుకొని కుటుంబానికి చెప్పండి."
+                            if (isSugarHigh) s.addAlertHighSugar else s.addAlertLowSugar
                         } else {
-                            "బీపీ ఎక్కువగా ఉంది! విశ్రాంతి తీసుకొని కుటుంబానికి చెప్పండి."
+                            s.addAlertHighBp
                         },
-                        fontFamily = NotoTeluguFont,
+                        fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.5.sp,
                         color = EmPalette.AlertRed
@@ -376,9 +379,9 @@ fun SahayamAddReadingScreen(
                         isSugarLow -> "జాగ్రత్త! మీ షుగర్ $sugarValue గా తక్కువగా ఉంది. కుటుంబానికి చెప్పాలా?"
                         else -> "మీ షుగర్ $sugarValue, నార్మల్‌గా ఉంది."
                     }
-                    speakTe(voiceTe, "Your sugar is $sugarValue.", 1)
+                    speak(voiceTe, "Your sugar is $sugarValue.", 1)
                     if (isSugarHigh || isSugarLow) {
-                        warningPromptText = "షుగర్: $sugarValue mg/dL" to "కుటుంబానికి వెంటనే చెప్పాలా? / Alert family member now?"
+                        warningPromptText = "${s.homeSugar}: $sugarValue mg/dL" to s.addAlertFamilyPrompt
                     } else {
                         onSavedGoHome()
                     }
@@ -389,50 +392,58 @@ fun SahayamAddReadingScreen(
                     } else {
                         "మీ బీపీ $systolic బై $diastolic, నార్మల్‌గా ఉంది."
                     }
-                    speakTe(voiceTe, "Your BP is $systolic over $diastolic.", 1)
+                    speak(voiceTe, "Your BP is $systolic over $diastolic.", 1)
                     if (isBpHigh) {
-                        warningPromptText = "బీపీ: $systolic/$diastolic mmHg" to "కుటుంబానికి వెంటనే చెప్పాలా? / Alert family member now?"
+                        warningPromptText = "${s.homeBp}: $systolic/$diastolic mmHg" to s.addAlertFamilyPrompt
                     } else {
                         onSavedGoHome()
                     }
                 }
             },
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
+                .height(56.dp)
                 .testTag("add_reading_save_button")
         ) {
-            Icon(Icons.Rounded.Check, null, tint = EmPalette.White, modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            BilingualLabel(
-                te = "సేవ్ చేయండి",
-                en = "Save Reading",
-                teSize = 19.sp,
-                enSize = 12.sp,
-                teColor = EmPalette.White,
-                enColor = EmPalette.Mint,
-                horizontalAlignment = Alignment.CenterHorizontally
+            Text(
+                text = s.addSaveReading,
+                fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                color = EmPalette.White
             )
         }
 
         // Recent Readings History List
-        BilingualLabel(
-            te = if (isSugarTab) "ఇటీవలి షుగర్ రీడింగ్స్" else "ఇటీవలి బీపీ రీడింగ్స్",
-            en = "Recent Saved History",
-            teSize = 17.sp,
-            enSize = 12.sp
+        Text(
+            text = if (isSugarTab) s.addRecentSugar else s.addRecentBp,
+            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+            color = EmPalette.Deep
         )
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isSugarTab) {
                     val rec = sugarLogs.take(5)
                     if (rec.isEmpty()) {
-                        Text("ఇంకా రీడింగ్స్ లేవు", fontFamily = NotoTeluguFont, color = EmPalette.Muted, modifier = Modifier.padding(8.dp))
+                        Text(
+                            text = s.addNoReadings,
+                            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                            color = EmPalette.Muted,
+                            modifier = Modifier.padding(8.dp)
+                        )
                     } else {
                         rec.forEach { log ->
                             val high = log.value >= 200 || log.value <= 70
+                            val mealLbl = when (SugarMealType.fromCode(log.mealType)) {
+                                SugarMealType.FASTING -> s.addFasting
+                                SugarMealType.AFTER_FOOD -> s.addPostMeal
+                                SugarMealType.RANDOM -> s.addRandom
+                                SugarMealType.NIGHT -> "🌙 ${s.night}"
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -442,11 +453,16 @@ fun SahayamAddReadingScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${log.value} mg/dL • ${SugarMealType.fromCode(log.mealType).labelEn}", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, color = if (high) EmPalette.AlertRed else EmPalette.Deep)
+                                    Text(
+                                        text = "${log.value} mg/dL • $mealLbl",
+                                        fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (high) EmPalette.AlertRed else EmPalette.Deep
+                                    )
                                     Text(histFmt.format(Date(log.timestamp)), fontFamily = JakartaFont, fontSize = 12.sp, color = EmPalette.Muted)
                                 }
                                 IconButton(onClick = { onDeleteSugar(log.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, "Delete", tint = EmPalette.Muted)
+                                    Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted)
                                 }
                             }
                         }
@@ -454,7 +470,12 @@ fun SahayamAddReadingScreen(
                 } else {
                     val rec = bpLogs.take(5)
                     if (rec.isEmpty()) {
-                        Text("ఇంకా రీడింగ్స్ లేవు", fontFamily = NotoTeluguFont, color = EmPalette.Muted, modifier = Modifier.padding(8.dp))
+                        Text(
+                            text = s.addNoReadings,
+                            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                            color = EmPalette.Muted,
+                            modifier = Modifier.padding(8.dp)
+                        )
                     } else {
                         rec.forEach { log ->
                             val high = log.systolic >= 160 || log.diastolic >= 100
@@ -471,7 +492,7 @@ fun SahayamAddReadingScreen(
                                     Text(histFmt.format(Date(log.timestamp)), fontFamily = JakartaFont, fontSize = 12.sp, color = EmPalette.Muted)
                                 }
                                 IconButton(onClick = { onDeleteBp(log.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, "Delete", tint = EmPalette.Muted)
+                                    Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted)
                                 }
                             }
                         }
@@ -488,7 +509,14 @@ fun SahayamAddReadingScreen(
         AlertDialog(
             onDismissRequest = { showTypeSugarDialog = false },
             containerColor = EmPalette.White,
-            title = { BilingualLabel(te = "షుగర్ నంబర్ టైప్ చేయండి", en = "Enter Sugar (mg/dL)") },
+            title = {
+                Text(
+                    text = s.addTypeSugarTitle,
+                    fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                    fontWeight = FontWeight.Bold,
+                    color = EmPalette.Deep
+                )
+            },
             text = {
                 OutlinedTextField(
                     value = draft,
@@ -506,10 +534,10 @@ fun SahayamAddReadingScreen(
                         showTypeSugarDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary)
-                ) { Text("OK") }
+                ) { Text(s.ok) }
             },
             dismissButton = {
-                TextButton(onClick = { showTypeSugarDialog = false }) { Text("Cancel", color = EmPalette.Muted) }
+                TextButton(onClick = { showTypeSugarDialog = false }) { Text(s.cancel, color = EmPalette.Muted) }
             }
         )
     }
@@ -537,27 +565,35 @@ fun SahayamAddReadingScreen(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "$body\n\n${primaryFamily?.let { "${it.name} (${it.phone})" } ?: "మీ కుటుంబ సభ్యులకు కాల్ చేయండి"}",
-                        fontFamily = NotoTeluguFont,
+                        text = buildString {
+                            append(body)
+                            if (primaryFamily != null) {
+                                append("\n\n${primaryFamily.name} (${primaryFamily.phone})")
+                            }
+                        },
+                        fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                         fontSize = 15.5.sp,
                         color = EmPalette.Ink,
                         textAlign = TextAlign.Center
                     )
                     OutlinedButton(
                         onClick = {
-                            val msg = "SAHAYAM HEALTH ALERT: $readingTitle. Please check on me immediately."
+                            val msg = "${s.appName}: $readingTitle"
                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, msg)
                             }
-                            runCatching { context.startActivity(Intent.createChooser(shareIntent, "Alert Family")) }
+                            runCatching { context.startActivity(Intent.createChooser(shareIntent, s.addSendWhatsApp)) }
                         },
                         border = BorderStroke(1.dp, EmPalette.Primary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Rounded.Share, null, tint = EmPalette.Primary, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("WhatsApp / SMS పంపండి", color = EmPalette.Primary, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = s.addSendWhatsApp,
+                            color = EmPalette.Primary,
+                            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             },
@@ -572,9 +608,11 @@ fun SahayamAddReadingScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmPalette.AlertRed)
                 ) {
-                    Icon(Icons.Rounded.Call, null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("కాల్ చేయండి / Call", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = s.addCallFamily,
+                        fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -584,7 +622,7 @@ fun SahayamAddReadingScreen(
                         onSavedGoHome()
                     }
                 ) {
-                    Text("తర్వాత / Later", color = EmPalette.Muted)
+                    Text(s.addLater, color = EmPalette.Muted)
                 }
             }
         )
@@ -628,7 +666,8 @@ private fun StepperPillButton(label: String, onClick: () -> Unit, modifier: Modi
 }
 
 @Composable
-private fun BpStepperRow(te: String, en: String, value: Int, onMinus: () -> Unit, onPlus: () -> Unit) {
+private fun BpStepperRow(label: String, value: Int, onMinus: () -> Unit, onPlus: () -> Unit) {
+    val lang = LocalSahayamLang.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -637,7 +676,14 @@ private fun BpStepperRow(te: String, en: String, value: Int, onMinus: () -> Unit
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        BilingualLabel(te = te, en = en, teSize = 15.sp, enSize = 11.5.sp, modifier = Modifier.weight(1f))
+        Text(
+            text = label,
+            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            color = EmPalette.Deep,
+            modifier = Modifier.weight(1f)
+        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(onClick = onMinus, shape = CircleShape, color = EmPalette.White, border = BorderStroke(1.dp, EmPalette.Border), modifier = Modifier.size(48.dp)) {
                 Box(contentAlignment = Alignment.Center) {

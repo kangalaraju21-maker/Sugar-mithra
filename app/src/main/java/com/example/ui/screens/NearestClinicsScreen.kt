@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -72,14 +73,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.ClinicCatalog
 import com.example.data.ClinicFilterMode
 import com.example.data.ClinicItem
@@ -1033,7 +1037,7 @@ fun NearestClinicsScreen(
                         HealthSafetyUtils.dialPhone(context, clinic.phone.ifBlank { "108" })
                         offlineAddressClinic = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep)
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange)
                 ) {
                     Text("కాల్ / Call", fontFamily = NotoTeluguFont, color = EmPalette.White)
                 }
@@ -1117,7 +1121,7 @@ fun NearestClinicsScreen(
                         }
                         phoneEditClinic = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                     modifier = Modifier.testTag("clinic_add_phone_save_button")
                 ) {
                     Text("సేవ్ / Save", fontFamily = NotoTeluguFont, color = EmPalette.White)
@@ -1142,7 +1146,7 @@ private fun MapMiniChip(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        color = EmPalette.MintBg,
+        color = EmPalette.CardCream,
         border = BorderStroke(1.dp, EmPalette.Border),
         modifier = modifier.heightIn(min = 50.dp)
     ) {
@@ -1193,30 +1197,21 @@ private fun EmeraldClinicCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                // Left: Mint rounded illustrated photo badge
-                Box(
-                    modifier = Modifier
-                        .size(76.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(EmPalette.Mint),
-                    contentAlignment = Alignment.Center
+                // Left: Real 3D illustrated hospital / medical store photo badge
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = EmPalette.Mint,
+                    border = BorderStroke(1.dp, EmPalette.Border),
+                    modifier = Modifier.size(80.dp)
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            color = EmPalette.White.copy(alpha = 0.55f),
-                            radius = size.minDimension * 0.38f,
-                            center = Offset(size.width / 2f, size.height / 2f)
-                        )
-                    }
-                    Icon(
-                        imageVector = when {
-                            isLab -> Icons.Rounded.Science
-                            isPharmacy -> Icons.Rounded.LocalPharmacy
-                            else -> Icons.Rounded.LocalHospital
-                        },
+                    Image(
+                        painter = painterResource(
+                            id = if (isPharmacy) R.drawable.img_medical_store_1797913271804
+                            else R.drawable.img_hospital_building_1797913271419
+                        ),
                         contentDescription = clinic.type.labelEn,
-                        tint = EmPalette.Deep,
-                        modifier = Modifier.size(38.dp)
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
 
@@ -1314,8 +1309,8 @@ private fun EmeraldClinicCard(
             ) {
                 Button(
                     onClick = onCall,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -1340,8 +1335,9 @@ private fun EmeraldClinicCard(
 
                 OutlinedButton(
                     onClick = onMap,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.4.dp, EmPalette.Primary),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                    border = BorderStroke(1.5.dp, EmPalette.Deep),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -1594,9 +1590,9 @@ private fun ClinicRegistrationFormCard(
 
             Button(
                 onClick = onSave,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("custom_clinic_save_button")
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("custom_clinic_save_button")
             ) {
                 Text(
                     text = if (selectedType == ClinicType.PHARMACY) "మెడికల్ స్టోర్ నమోదు / Save" else "సేవ్ చేయండి / Save",

@@ -2,6 +2,7 @@ package com.example.ui.sahayam
 
 import android.app.TimePickerDialog
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,12 +49,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.R
 import com.example.data.MedicineCategory
 import com.example.data.MedicineEntity
 import com.example.ui.components.rememberLocalizedSpeaker
@@ -61,6 +66,8 @@ import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.LocalSahayamLang
+import com.example.utils.LocalSahayamStrings
 import java.util.Locale
 
 private val TABLET_CATALOG = listOf(
@@ -74,7 +81,7 @@ private val TABLET_CATALOG = listOf(
     "Sitagliptin" to MedicineCategory.SUGAR,
     "Ecosprin" to MedicineCategory.BP,
     "Atorvastatin" to MedicineCategory.BP,
-    "Other / ఇతర మందు" to MedicineCategory.SUGAR
+    "__OTHER__" to MedicineCategory.SUGAR
 )
 
 private val TIME_SLOTS = listOf("07:00 AM", "08:00 AM", "01:00 PM", "08:00 PM", "09:00 PM")
@@ -91,7 +98,10 @@ fun SahayamMedicineScreen(
     onAddMedicine: (name: String, timeLabel: String, category: MedicineCategory, dose: String, whenToTake: String) -> Unit,
     onDeleteMedicine: (MedicineEntity) -> Unit
 ) {
-    val speakTe = rememberLocalizedSpeaker(AppLanguage.TE)
+    val s = LocalSahayamStrings.current
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont
+    val speak = rememberLocalizedSpeaker(lang)
     var showAddDialog by remember { mutableStateOf(false) }
     var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Pending, 2=Taken
 
@@ -120,16 +130,45 @@ fun SahayamMedicineScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BilingualLabel(
-                te = "ఈరోజు మందులు",
-                en = "Today's Medicines • $takenCount/${medicines.size} taken",
-                teSize = 24.sp,
-                enSize = 13.sp
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = EmPalette.IconYellow,
+                    border = BorderStroke(1.dp, EmPalette.Border),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.tablet_logo_png_1797915129421),
+                        contentDescription = "Tablet logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                    )
+                }
+                Column {
+                    Text(
+                        text = s.medsTitle,
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 21.sp,
+                        color = EmPalette.Deep
+                    )
+                    Text(
+                        text = "💊 $takenCount/${medicines.size} ${s.taken}",
+                        fontFamily = fontFamily,
+                        fontSize = 12.5.sp,
+                        color = EmPalette.Muted
+                    )
+                }
+            }
             Surface(
                 onClick = { showAddDialog = true },
                 shape = RoundedCornerShape(14.dp),
-                color = EmPalette.Primary,
+                color = EmPalette.Orange,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("medicine_add_button")
@@ -140,7 +179,7 @@ fun SahayamMedicineScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(Icons.Rounded.Add, null, tint = EmPalette.White, modifier = Modifier.size(20.dp))
-                    Text("Add", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = EmPalette.White)
+                    Text(s.add, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = EmPalette.White)
                 }
             }
         }
@@ -152,20 +191,26 @@ fun SahayamMedicineScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                BilingualLabel(
-                    te = if (medicines.isNotEmpty() && takenCount == medicines.size) "అన్నీ వేసుకున్నారు!" else "సమయానికి మందులు వేసుకోండి",
-                    en = "$takenCount of ${medicines.size} medicines completed",
-                    teSize = 18.sp,
-                    enSize = 12.5.sp,
-                    teColor = EmPalette.White,
-                    enColor = EmPalette.Mint,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (medicines.isNotEmpty() && takenCount == medicines.size) s.medsProgressAllDone else s.medsProgressKeepGoing,
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = EmPalette.White
+                    )
+                    Text(
+                        text = "$takenCount / ${medicines.size} ${s.medsCompletedOf}",
+                        fontFamily = fontFamily,
+                        fontSize = 12.5.sp,
+                        color = EmPalette.Mint
+                    )
+                }
                 Surface(
                     onClick = {
-                        speakTe(
+                        speak(
                             "టాబ్లెట్ వేసుకునే టైమ్ అయింది. ఈరోజు ${medicines.size} మందులలో $takenCount వేసుకున్నారు.",
-                            "It is time to take your tablet.",
+                            "It is time to take your tablet. $takenCount of ${medicines.size} completed.",
                             1
                         )
                     },
@@ -174,7 +219,7 @@ fun SahayamMedicineScreen(
                     modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, "Speak reminder", tint = EmPalette.Primary)
+                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, s.medsTitle, tint = EmPalette.Primary)
                     }
                 }
             }
@@ -182,7 +227,11 @@ fun SahayamMedicineScreen(
 
         // Filter Chips: All | Pending | Taken
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0 to "All (${medicines.size})", 1 to "Pending (${medicines.size - takenCount})", 2 to "Taken ($takenCount)").forEach { (idx, lbl) ->
+            listOf(
+                0 to "${s.all} (${medicines.size})",
+                1 to "${s.pending} (${medicines.size - takenCount})",
+                2 to "${s.taken} ($takenCount)"
+            ).forEach { (idx, lbl) ->
                 val active = filterMode == idx
                 Surface(
                     onClick = { filterMode = idx },
@@ -192,7 +241,7 @@ fun SahayamMedicineScreen(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(lbl, fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = if (active) EmPalette.White else EmPalette.Deep)
+                        Text(lbl, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = if (active) EmPalette.White else EmPalette.Deep)
                     }
                 }
             }
@@ -205,11 +254,26 @@ fun SahayamMedicineScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Medication, null, tint = EmPalette.Primary, modifier = Modifier.size(42.dp))
-                    BilingualLabel(
-                        te = if (medicines.isEmpty()) "ఇంకా మందులు చేర్చలేదు" else "ఈ లిస్ట్‌లో మందులు లేవు",
-                        en = if (medicines.isEmpty()) "Tap + Add to add your tablets" else "Switch filter above to view all",
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = EmPalette.IconYellow,
+                        border = BorderStroke(1.5.dp, EmPalette.Border),
+                        shadowElevation = 3.dp,
+                        modifier = Modifier.size(88.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.tablet_logo_png_1797915129421),
+                            contentDescription = "Tablet logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))
+                        )
+                    }
+                    Text(
+                        text = if (medicines.isEmpty()) "💊 ${s.medsEmptyTitle}" else "📋 ${s.medsEmptyFiltered}",
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = EmPalette.Deep
                     )
                 }
             }
@@ -238,18 +302,38 @@ fun SahayamMedicineScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isTaken) EmPalette.Primary else EmPalette.Mint,
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (isTaken) Icons.Rounded.Check else Icons.Rounded.Medication,
-                                            contentDescription = null,
-                                            tint = if (isTaken) EmPalette.White else EmPalette.Deep,
-                                            modifier = Modifier.size(24.dp)
+                                Box(modifier = Modifier.size(54.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = EmPalette.IconYellow,
+                                        border = BorderStroke(1.dp, if (isTaken) EmPalette.Primary else EmPalette.Border),
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.tablet_logo_png_1797915129421),
+                                            contentDescription = "Tablet logo",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
                                         )
+                                    }
+                                    if (isTaken) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = EmPalette.Primary,
+                                            border = BorderStroke(1.5.dp, EmPalette.White),
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .align(Alignment.BottomEnd)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = "Taken",
+                                                    tint = EmPalette.White,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                                 Column {
@@ -263,19 +347,21 @@ fun SahayamMedicineScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(Icons.Rounded.Schedule, null, tint = EmPalette.Primary, modifier = Modifier.size(14.dp))
                                         Text(
-                                            text = "${med.timeLabel} • ${if (isNight) "రాత్రి / Night" else "ఉదయం / Morning"}",
-                                            fontFamily = NotoTeluguFont,
+                                            text = "${med.timeLabel} • ${if (isNight) "🌙 ${s.night}" else "☀️ ${s.morning}"}",
+                                            fontFamily = fontFamily,
                                             fontSize = 12.5.sp,
                                             color = EmPalette.Muted
                                         )
                                     }
                                     if (med.whenToTake.isNotBlank()) {
-                                        Text(med.whenToTake, fontFamily = NotoTeluguFont, fontSize = 12.sp, color = EmPalette.Deep)
+                                        val cleanWhen = med.whenToTake.replace("ఉదయం / Morning", s.morning)
+                                            .replace("రాత్రి / Night", s.night)
+                                        Text(cleanWhen, fontFamily = fontFamily, fontSize = 12.sp, color = EmPalette.Deep)
                                     }
                                 }
                             }
-                            IconButton(onClick = { speakTe("${med.name} టాబ్లెట్ వేసుకునే టైమ్ అయింది.", "Time to take ${med.name}.", 1) }) {
-                                Icon(Icons.AutoMirrored.Rounded.VolumeUp, "Speak", tint = EmPalette.Primary)
+                            IconButton(onClick = { speak("${med.name} టాబ్లెట్ వేసుకునే టైమ్ అయింది.", "Time to take ${med.name}.", 1) }) {
+                                Icon(Icons.AutoMirrored.Rounded.VolumeUp, med.name, tint = EmPalette.Primary)
                             }
                         }
 
@@ -286,7 +372,7 @@ fun SahayamMedicineScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             EmeraldStatusPill(
-                                label = if (lowStock) "Low Stock: ${med.tabletsLeft} left" else "Stock: ${med.tabletsLeft} tablets",
+                                label = if (lowStock) "${s.medsLowStock}: ${med.tabletsLeft}" else "${s.medsStock}: ${med.tabletsLeft}",
                                 isWarning = lowStock
                             )
                             Surface(
@@ -297,7 +383,7 @@ fun SahayamMedicineScreen(
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                                    Text("+10 Refill", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = EmPalette.Deep)
+                                    Text(s.medsRefillPlus10, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = EmPalette.Deep)
                                 }
                             }
                         }
@@ -316,15 +402,15 @@ fun SahayamMedicineScreen(
                                 Icon(Icons.Rounded.Check, null, tint = EmPalette.White, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (isTaken) "వేసుకున్నాను / Taken" else "వేసుకోండి / Mark Taken",
-                                    fontFamily = NotoTeluguFont,
+                                    text = if (isTaken) "✅ ${s.taken}" else s.markTaken,
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     color = EmPalette.White
                                 )
                             }
                             IconButton(onClick = { onDeleteMedicine(med) }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Rounded.DeleteOutline, "Delete", tint = EmPalette.Muted)
+                                Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted)
                             }
                         }
                     }
@@ -352,6 +438,9 @@ private fun AddMedicineDialog(
     onSave: (String, String, MedicineCategory, String, String) -> Unit
 ) {
     val context = LocalContext.current
+    val s = LocalSahayamStrings.current
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont
     var selectedTablet by remember { mutableStateOf(TABLET_CATALOG.first()) }
     var customTabletName by remember { mutableStateOf("") }
     var dropdownOpen by remember { mutableStateOf(false) }
@@ -360,7 +449,8 @@ private fun AddMedicineDialog(
     var isMorning by remember { mutableStateOf(true) }
     var isBeforeFood by remember { mutableStateOf(false) }
 
-    val isOtherSelected = selectedTablet.first.startsWith("Other")
+    val isOtherSelected = selectedTablet.first == "__OTHER__"
+    val selectedTabletLabel = if (isOtherSelected) s.medsCustom else selectedTablet.first
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -373,7 +463,31 @@ private fun AddMedicineDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                BilingualLabel(te = "కొత్త మందు చేర్చండి", en = "Add Sugar / BP Tablet", teSize = 21.sp, enSize = 12.5.sp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = EmPalette.IconYellow,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.tablet_logo_png_1797915129421),
+                            contentDescription = "Tablet logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                        )
+                    }
+                    Text(
+                        text = s.medsAddDialogTitle,
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        color = EmPalette.Deep
+                    )
+                }
 
                 Box {
                     Surface(
@@ -384,18 +498,30 @@ private fun AddMedicineDialog(
                         modifier = Modifier.fillMaxWidth().height(54.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(selectedTablet.first, fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmPalette.Ink)
-                            Icon(Icons.Rounded.ArrowDropDown, "Select Tablet", tint = EmPalette.Deep)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.tablet_logo_png_1797915129421),
+                                    contentDescription = "Selected tablet",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
+                                )
+                                Text(selectedTabletLabel, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmPalette.Ink)
+                            }
+                            Icon(Icons.Rounded.ArrowDropDown, s.medsTabletName, tint = EmPalette.Deep)
                         }
                     }
                     DropdownMenu(expanded = dropdownOpen, onDismissRequest = { dropdownOpen = false }, modifier = Modifier.background(EmPalette.White)) {
                         TABLET_CATALOG.forEach { item ->
+                            val itemLabel = if (item.first == "__OTHER__") s.medsCustom else item.first
                             DropdownMenuItem(
-                                text = { Text(item.first, fontFamily = JakartaFont, fontWeight = FontWeight.SemiBold, color = EmPalette.Ink) },
+                                text = { Text(itemLabel, fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, color = EmPalette.Ink) },
                                 onClick = {
                                     selectedTablet = item
                                     doseText = when (item.first) {
@@ -416,7 +542,7 @@ private fun AddMedicineDialog(
                     OutlinedTextField(
                         value = customTabletName,
                         onValueChange = { customTabletName = it.take(30) },
-                        label = { Text("మందు పేరు / Tablet Name", fontFamily = NotoTeluguFont) },
+                        label = { Text(s.medsTabletName, fontFamily = fontFamily) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
@@ -427,14 +553,14 @@ private fun AddMedicineDialog(
                 OutlinedTextField(
                     value = doseText,
                     onValueChange = { doseText = it.take(20) },
-                    label = { Text("డోస్ / Dose (e.g. 500 mg)", fontFamily = NotoTeluguFont) },
+                    label = { Text(s.medsDoseLabel, fontFamily = fontFamily) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("సమయం / Time", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = EmPalette.Ink)
+                Text(s.medsTimeLabel, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = EmPalette.Ink)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TIME_SLOTS.take(3).forEach { slot ->
                         val active = selectedTime == slot
@@ -483,15 +609,15 @@ private fun AddMedicineDialog(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.AccessTime, "Custom Time", tint = EmPalette.Deep, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.AccessTime, s.medsCustom, tint = EmPalette.Deep, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("Custom", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
+                            Text(s.medsCustom, fontFamily = fontFamily, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(true to "భోజనానికి ముందు\nBefore Food", false to "భోజనం తర్వాత\nAfter Food").forEach { (before, lbl) ->
+                    listOf(true to "🍽️ ${s.beforeFood}", false to "🍛 ${s.afterFood}").forEach { (before, lbl) ->
                         val active = isBeforeFood == before
                         Surface(
                             onClick = { isBeforeFood = before },
@@ -501,26 +627,33 @@ private fun AddMedicineDialog(
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
-                                Text(lbl, fontFamily = NotoTeluguFont, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) EmPalette.White else EmPalette.Ink)
+                                Text(lbl, fontFamily = fontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) EmPalette.White else EmPalette.Ink)
                             }
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onDismiss, border = BorderStroke(1.dp, EmPalette.Border), modifier = Modifier.weight(1f).height(50.dp)) {
-                        Text("రద్దు / Cancel", color = EmPalette.Muted)
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                        border = BorderStroke(1.5.dp, EmPalette.Deep),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(52.dp)
+                    ) {
+                        Text(s.cancel, fontFamily = fontFamily, color = EmPalette.Deep, fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = {
-                            val finalName = if (isOtherSelected) customTabletName.trim().ifBlank { "Tablet" } else selectedTablet.first
-                            val whenText = "${if (isMorning) "ఉదయం / Morning" else "రాత్రి / Night"} • ${if (isBeforeFood) "భోజనానికి ముందు" else "భోజనం తర్వాత"}"
-                            onSave(finalName, selectedTime, selectedTablet.second, doseText.ifBlank { "1 Tablet" }, whenText)
+                            val finalName = if (isOtherSelected) customTabletName.trim().ifBlank { s.medsCustom } else selectedTablet.first
+                            val whenText = "${if (isMorning) s.morning else s.night} • ${if (isBeforeFood) s.beforeFood else s.afterFood}"
+                            onSave(finalName, selectedTime, selectedTablet.second, doseText.ifBlank { "1" }, whenText)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
-                        modifier = Modifier.weight(1f).height(50.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                        modifier = Modifier.weight(1f).height(52.dp)
                     ) {
-                        Text("సేవ్ / Save", fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold)
+                        Text(s.save, fontFamily = fontFamily, fontWeight = FontWeight.Bold, color = EmPalette.White)
                     }
                 }
             }
