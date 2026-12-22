@@ -754,6 +754,8 @@ private fun ManageMpinDialog(
                 is PhoneAuthEvent.Error -> {
                     isSendingOtp = false
                     isVerifyingOtp = false
+                    verificationId = ""
+                    resendToken = null
                     errorMsg = event.localized(isTelugu)
                     mode = "FORGOT_OTP"
                 }

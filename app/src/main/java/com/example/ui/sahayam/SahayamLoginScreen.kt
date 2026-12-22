@@ -85,6 +85,7 @@ import com.example.data.SahayamUserStore
 import com.example.firebase.PhoneAuthErrorText
 import com.example.firebase.PhoneAuthEvent
 import com.example.firebase.buildValidatedE164
+import com.example.firebase.getFirebaseProjectId
 import com.example.firebase.mapPhoneAuthError
 import com.example.firebase.savePhoneUserToFirestore
 import com.example.firebase.startPhoneVerification
@@ -161,6 +162,7 @@ fun SahayamLoginScreen(
     var otpError by remember { mutableStateOf<PhoneAuthErrorText?>(null) }
     var otpLockSeconds by remember { mutableIntStateOf(userStore.otpLockRemainingSeconds()) }
     var resendSeconds by remember { mutableIntStateOf(30) }
+    val firebaseProjectId = remember { getFirebaseProjectId() }
     val shake = remember { Animatable(0f) }
 
     // Preserved optional MPIN login & forgot MPIN reset
@@ -271,12 +273,13 @@ fun SahayamLoginScreen(
     }
 
     val dispatchPhoneOtp: (Boolean, String, String, Boolean) -> Unit = { isResend, e164Phone, digitsOnly, forMpinReset ->
-        if (isResend) isSendingOtp = true else isSendingOtp = true
+        isSendingOtp = true
         mobileError = null
         otpError = null
+        val normalizedE164 = buildValidatedE164("+91", digitsOnly) ?: e164Phone.filter { it.isDigit() || it == '+' }
         startPhoneVerification(
             context = context,
-            e164Phone = e164Phone,
+            e164Phone = normalizedE164,
             resendToken = if (isResend) forceResendToken else null
         ) { event ->
             when (event) {
@@ -299,6 +302,9 @@ fun SahayamLoginScreen(
                 is PhoneAuthEvent.Error -> {
                     isSendingOtp = false
                     isVerifyingOtp = false
+                    // Reset verification state after a failed send attempt so retries start fresh
+                    verificationId = ""
+                    forceResendToken = null
                     val errText = PhoneAuthErrorText(event.messageEn, event.messageTe)
                     if (step == VelaAuthStep.OTP) {
                         otpError = errText
@@ -575,7 +581,12 @@ fun SahayamLoginScreen(
                                         BasicTextField(
                                             value = mobileInput,
                                             onValueChange = { raw ->
-                                                mobileInput = raw.filter { it.isDigit() }.take(10)
+                                                val digits = raw.filter { it.isDigit() }
+                                                mobileInput = if (digits.length == 12 && digits.startsWith("91")) {
+                                                    digits.drop(2)
+                                                } else {
+                                                    digits.take(10)
+                                                }
                                                 mobileError = null
                                             },
                                             enabled = !isSendingOtp,
@@ -669,6 +680,21 @@ fun SahayamLoginScreen(
                                         fontSize = 15.sp
                                     )
                                 }
+                            }
+
+                            if (firebaseProjectId.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Project ID: $firebaseProjectId",
+                                    fontFamily = JakartaFont,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 10.5.sp,
+                                    color = EmPalette.MintBg.copy(alpha = 0.62f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("login_firebase_project_id")
+                                )
                             }
 
                             if (rememberedHasMpin && rememberedUser != null) {

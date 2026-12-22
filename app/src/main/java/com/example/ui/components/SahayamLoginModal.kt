@@ -590,6 +590,8 @@ fun SahayamLoginModal(
                                                 }
                                                 is PhoneAuthEvent.Error -> {
                                                     isSendingOtp = false
+                                                    verificationId = ""
+                                                    forceResendToken = null
                                                     mobileError = event.messageEn
                                                 }
                                             }
@@ -781,6 +783,8 @@ fun SahayamLoginModal(
                                                     }
                                                 }
                                                 is PhoneAuthEvent.Error -> {
+                                                    verificationId = ""
+                                                    forceResendToken = null
                                                     otpError = event.messageEn
                                                 }
                                             }
