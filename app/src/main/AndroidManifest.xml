@@ -116,6 +116,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notifications.AppointmentReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notifications.MedicineBootReceiver"
             android:enabled="true"
             android:exported="true">

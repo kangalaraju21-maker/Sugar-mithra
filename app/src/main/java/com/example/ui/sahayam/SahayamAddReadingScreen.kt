@@ -129,34 +129,34 @@ fun SahayamAddReadingScreen(
             .background(EmPalette.MintBg)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("sahayam_add_reading_screen"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Text(
             text = s.addTitle,
             fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 25.sp,
+            fontSize = 20.sp,
             color = EmPalette.Deep
         )
 
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = EmPalette.White,
             border = BorderStroke(1.dp, EmPalette.Border)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(Icons.Rounded.Schedule, null, tint = EmPalette.Primary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Schedule, null, tint = EmPalette.Primary, modifier = Modifier.size(16.dp))
                 Text(
                     text = nowLabel,
                     fontFamily = JakartaFont,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.5.sp,
+                    fontSize = 12.sp,
                     color = EmPalette.Deep
                 )
             }
@@ -166,32 +166,32 @@ fun SahayamAddReadingScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(EmPalette.Mint, RoundedCornerShape(18.dp))
-                .padding(5.dp),
+                .background(EmPalette.Mint, RoundedCornerShape(14.dp))
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf(true to s.addTabSugar, false to s.addTabBp).forEach { (sugar, label) ->
                 val active = isSugarTab == sugar
                 Surface(
                     onClick = { isSugarTab = sugar },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = if (active) EmPalette.Primary else EmPalette.Mint,
-                    shadowElevation = if (active) 3.dp else 0.dp,
+                    shadowElevation = if (active) 2.dp else 0.dp,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 58.dp)
+                        .heightIn(min = 48.dp)
                         .testTag(if (sugar) "add_tab_sugar" else "add_tab_bp")
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
                     ) {
                         Surface(
                             shape = CircleShape,
                             color = EmPalette.White,
                             border = BorderStroke(1.dp, if (active) EmPalette.White else EmPalette.Border),
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(26.dp)
                         ) {
                             Image(
                                 painter = painterResource(
@@ -203,12 +203,12 @@ fun SahayamAddReadingScreen(
                                 modifier = Modifier.fillMaxSize().clip(CircleShape)
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = label,
                             fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.5.sp,
+                            fontSize = 14.sp,
                             color = if (active) EmPalette.White else EmPalette.Deep
                         )
                     }
@@ -223,15 +223,15 @@ fun SahayamAddReadingScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(22.dp),
+                        .padding(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = EmPalette.Mint,
                         border = BorderStroke(1.dp, EmPalette.Border),
-                        modifier = Modifier.size(64.dp)
+                        modifier = Modifier.size(46.dp)
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_sugar_icon_1797827055743),
@@ -254,23 +254,23 @@ fun SahayamAddReadingScreen(
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .clickable { showTypeSugarDialog = true }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "$sugarValue",
                             fontFamily = JakartaFont,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 62.sp,
+                            fontSize = 44.sp,
                             color = if (isSugarHigh || isSugarLow) EmPalette.AlertRed else EmPalette.Ink
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Column(modifier = Modifier.padding(bottom = 12.dp)) {
-                            Icon(Icons.Rounded.Edit, "Tap to type", tint = EmPalette.Primary, modifier = Modifier.size(16.dp))
+                        Column(modifier = Modifier.padding(bottom = 8.dp)) {
+                            Icon(Icons.Rounded.Edit, "Tap to type", tint = EmPalette.Primary, modifier = Modifier.size(14.dp))
                             Text(
                                 text = "mg/dL",
                                 fontFamily = JakartaFont,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
+                                fontSize = 14.sp,
                                 color = EmPalette.Muted
                             )
                         }
@@ -322,7 +322,7 @@ fun SahayamAddReadingScreen(
                         text = s.addWhenTaken,
                         fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontSize = 14.sp,
                         color = EmPalette.Deep,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -338,22 +338,22 @@ fun SahayamAddReadingScreen(
                             val active = sugarMeal == type
                             Surface(
                                 onClick = { sugarMeal = type },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (active) EmPalette.Primary else EmPalette.MintBg,
                                 border = BorderStroke(1.5.dp, if (active) EmPalette.Primary else EmPalette.Border),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 56.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = label,
                                         fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
+                                        fontSize = 12.sp,
                                         color = if (active) EmPalette.White else EmPalette.Ink,
                                         textAlign = TextAlign.Center
                                     )
@@ -370,15 +370,15 @@ fun SahayamAddReadingScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .padding(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = EmPalette.CardCream,
                         border = BorderStroke(1.dp, EmPalette.Border),
-                        modifier = Modifier.size(64.dp)
+                        modifier = Modifier.size(46.dp)
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_bp_icon_1797827056471),
@@ -396,14 +396,14 @@ fun SahayamAddReadingScreen(
                         text = "$systolic / $diastolic",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 52.sp,
+                        fontSize = 38.sp,
                         color = if (isBpHigh) EmPalette.AlertRed else EmPalette.Ink
                     )
                     Text(
                         text = "mmHg  •  ${s.addPulse}: $pulse",
                         fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
+                        fontSize = 12.5.sp,
                         color = EmPalette.Muted
                     )
 
@@ -532,18 +532,18 @@ fun SahayamAddReadingScreen(
                     }
                 }
             },
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 48.dp)
                 .testTag("add_reading_save_button")
         ) {
             Text(
                 text = s.addSaveReading,
                 fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
+                fontSize = 15.sp,
                 color = EmPalette.White
             )
         }
@@ -553,19 +553,20 @@ fun SahayamAddReadingScreen(
             text = if (isSugarTab) s.addRecentSugar else s.addRecentBp,
             fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 17.sp,
+            fontSize = 14.5.sp,
             color = EmPalette.Deep
         )
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (isSugarTab) {
                     val rec = sugarLogs.take(5)
                     if (rec.isEmpty()) {
                         Text(
                             text = s.addNoReadings,
                             fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                            fontSize = 13.sp,
                             color = EmPalette.Muted,
-                            modifier = Modifier.padding(8.dp)
+                            modifier = Modifier.padding(6.dp)
                         )
                     } else {
                         rec.forEach { log ->
@@ -579,8 +580,8 @@ fun SahayamAddReadingScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(EmPalette.MintBg, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .background(EmPalette.MintBg, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -589,12 +590,13 @@ fun SahayamAddReadingScreen(
                                         text = "${log.value} mg/dL • $mealLbl",
                                         fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
                                         color = if (high) EmPalette.AlertRed else EmPalette.Deep
                                     )
-                                    Text(histFmt.format(Date(log.timestamp)), fontFamily = JakartaFont, fontSize = 12.sp, color = EmPalette.Muted)
+                                    Text(histFmt.format(Date(log.timestamp)), fontFamily = JakartaFont, fontSize = 11.sp, color = EmPalette.Muted)
                                 }
                                 IconButton(onClick = { onDeleteSugar(log.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted)
+                                    Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted, modifier = Modifier.size(20.dp))
                                 }
                             }
                         }
@@ -605,8 +607,9 @@ fun SahayamAddReadingScreen(
                         Text(
                             text = s.addNoReadings,
                             fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                            fontSize = 13.sp,
                             color = EmPalette.Muted,
-                            modifier = Modifier.padding(8.dp)
+                            modifier = Modifier.padding(6.dp)
                         )
                     } else {
                         rec.forEach { log ->
@@ -614,17 +617,17 @@ fun SahayamAddReadingScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(EmPalette.MintBg, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .background(EmPalette.MintBg, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${log.systolic}/${log.diastolic} mmHg", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, color = if (high) EmPalette.AlertRed else EmPalette.Deep)
-                                    Text(histFmt.format(Date(log.timestamp)), fontFamily = JakartaFont, fontSize = 12.sp, color = EmPalette.Muted)
+                                    Text("${log.systolic}/${log.diastolic} mmHg", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = if (high) EmPalette.AlertRed else EmPalette.Deep)
+                                    Text(histFmt.format(Date(log.timestamp)), fontFamily = JakartaFont, fontSize = 11.sp, color = EmPalette.Muted)
                                 }
                                 IconButton(onClick = { onDeleteBp(log.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted)
+                                    Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted, modifier = Modifier.size(20.dp))
                                 }
                             }
                         }
@@ -633,7 +636,7 @@ fun SahayamAddReadingScreen(
             }
         }
 
-        Spacer(modifier = Modifier.navigationBarsPadding().height(116.dp))
+        Spacer(modifier = Modifier.navigationBarsPadding().height(88.dp))
     }
 
     if (showTypeSugarDialog) {
@@ -767,11 +770,11 @@ private fun StepperIconButton(icon: androidx.compose.ui.graphics.vector.ImageVec
         onClick = onClick,
         shape = CircleShape,
         color = EmPalette.Primary,
-        shadowElevation = 3.dp,
-        modifier = Modifier.size(56.dp)
+        shadowElevation = 2.dp,
+        modifier = Modifier.size(48.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = cd, tint = EmPalette.White, modifier = Modifier.size(28.dp))
+            Icon(icon, contentDescription = cd, tint = EmPalette.White, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -780,17 +783,17 @@ private fun StepperIconButton(icon: androidx.compose.ui.graphics.vector.ImageVec
 private fun StepperPillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = EmPalette.Mint,
         border = BorderStroke(1.dp, EmPalette.Border),
-        modifier = modifier.height(52.dp)
+        modifier = modifier.heightIn(min = 48.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontSize = 15.sp,
                 color = EmPalette.Deep
             )
         }
@@ -803,8 +806,8 @@ private fun BpStepperRow(label: String, value: Int, onMinus: () -> Unit, onPlus:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(EmPalette.MintBg, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .background(EmPalette.MintBg, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -812,26 +815,26 @@ private fun BpStepperRow(label: String, value: Int, onMinus: () -> Unit, onPlus:
             text = label,
             fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
+            fontSize = 13.5.sp,
             color = EmPalette.Deep,
             modifier = Modifier.weight(1f)
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(onClick = onMinus, shape = CircleShape, color = EmPalette.White, border = BorderStroke(1.dp, EmPalette.Border), modifier = Modifier.size(48.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Remove, "Minus", tint = EmPalette.Deep)
+                    Icon(Icons.Rounded.Remove, "Minus", tint = EmPalette.Deep, modifier = Modifier.size(20.dp))
                 }
             }
             Text(
                 text = "$value",
                 fontFamily = JakartaFont,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 22.sp,
+                fontSize = 18.sp,
                 color = EmPalette.Deep
             )
             Surface(onClick = onPlus, shape = CircleShape, color = EmPalette.Primary, modifier = Modifier.size(48.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Add, "Plus", tint = EmPalette.White)
+                    Icon(Icons.Rounded.Add, "Plus", tint = EmPalette.White, modifier = Modifier.size(20.dp))
                 }
             }
         }

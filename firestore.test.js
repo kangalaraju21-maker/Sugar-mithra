@@ -184,10 +184,19 @@ test("Private user profile is strictly isolated per UID", async () => {
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).set({
       userId: ALICE_UID,
+      phoneNumber: "+919848012345",
       displayName: "రాజు",
       areaName: "Vijayawada",
       createdAt: now,
       updatedAt: now,
+    })
+  );
+
+  // Invalid phoneNumber format rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      phoneNumber: "invalid-phone",
+      updatedAt: new Date(Date.now() - 500),
     })
   );
 

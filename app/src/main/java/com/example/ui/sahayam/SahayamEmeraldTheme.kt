@@ -104,8 +104,8 @@ enum class SahayamTab {
 fun BilingualLabel(
     te: String,
     en: String,
-    teSize: TextUnit = 18.sp,
-    enSize: TextUnit = 12.5.sp,
+    teSize: TextUnit = 15.5.sp,
+    enSize: TextUnit = 11.sp,
     teColor: Color = EmPalette.Deep,
     enColor: Color = EmPalette.Muted,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
@@ -139,8 +139,8 @@ fun EmeraldCard(
     backgroundColor: Color = EmPalette.White,
     borderColor: Color = EmPalette.Border,
     borderWidth: Dp = 1.dp,
-    cornerRadius: Dp = 24.dp,
-    elevation: Dp = 5.dp,
+    cornerRadius: Dp = 16.dp,
+    elevation: Dp = 2.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -172,7 +172,7 @@ fun EmeraldCard(
 @Composable
 fun EmeraldMintInfoCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 18.dp,
+    cornerRadius: Dp = 14.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -192,7 +192,7 @@ fun EmeraldMintInfoCard(
 @Composable
 fun EmeraldCreamInfoCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 18.dp,
+    cornerRadius: Dp = 14.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -212,7 +212,7 @@ fun EmeraldCreamInfoCard(
 @Composable
 fun EmeraldPeachInfoCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 18.dp,
+    cornerRadius: Dp = 14.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -233,8 +233,8 @@ fun EmeraldPeachInfoCard(
 fun EmeraldIconCircle(
     icon: ImageVector,
     contentDescription: String? = null,
-    circleSize: Dp = 42.dp,
-    iconSize: Dp = 22.dp,
+    circleSize: Dp = 36.dp,
+    iconSize: Dp = 18.dp,
     bgColor: Color = EmPalette.IconYellow,
     modifier: Modifier = Modifier
 ) {
@@ -261,7 +261,7 @@ fun EmeraldWarningCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = EmPalette.WarnYellowTint,
         border = BorderStroke(1.dp, EmPalette.Border),
         modifier = modifier.fillMaxWidth()
@@ -270,10 +270,10 @@ fun EmeraldWarningCard(
             text = text,
             fontFamily = NotoTeluguFont,
             fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
             color = EmPalette.Ink,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         )
     }
 }
@@ -295,9 +295,9 @@ fun EmeraldStatusPill(
             text = label,
             fontFamily = JakartaFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
+            fontSize = 10.5.sp,
             color = if (isWarning) EmPalette.AlertRed else EmPalette.Deep,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
 }
@@ -618,9 +618,9 @@ fun EmeraldBottomNav(
         // Mint Bottom Bar (#DCFCE7) extending seamlessly under system gesture/nav bar
         Surface(
             color = EmPalette.Mint,
-            shadowElevation = 14.dp,
+            shadowElevation = 8.dp,
             border = BorderStroke(1.dp, EmPalette.Deep.copy(alpha = 0.14f)),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("emerald_bottom_nav")
@@ -631,15 +631,15 @@ fun EmeraldBottomNav(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .displayCutoutPadding()
-                    .heightIn(min = 78.dp)
-                    .padding(vertical = 4.dp),
+                    .heightIn(min = 58.dp)
+                    .padding(vertical = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
             Row(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
@@ -663,7 +663,7 @@ fun EmeraldBottomNav(
                 )
 
                 // Spacer reserving space for the elevated center + Add button
-                Spacer(modifier = Modifier.width(68.dp))
+                Spacer(modifier = Modifier.width(56.dp))
 
                 BottomNavItem(
                     icon = Icons.Rounded.Assessment,
@@ -688,22 +688,22 @@ fun EmeraldBottomNav(
         }
 
         val s = LocalSahayamStrings.current
-        // Elevated Center BIG + Add Button
+        // Elevated Center + Add Button
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .offset(y = (-22).dp)
+                .offset(y = (-12).dp)
         ) {
             Surface(
                 onClick = { onSelectTab(SahayamTab.ADD) },
                 shape = CircleShape,
                 color = EmPalette.Orange,
-                border = BorderStroke(4.dp, EmPalette.White),
-                shadowElevation = 10.dp,
+                border = BorderStroke(3.dp, EmPalette.White),
+                shadowElevation = 6.dp,
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(50.dp)
                     .testTag("nav_add_center_button")
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -711,18 +711,18 @@ fun EmeraldBottomNav(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = s.navAdd,
                         tint = EmPalette.White,
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = s.navAdd,
                 fontFamily = if (LocalSahayamLang.current == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 12.5.sp,
-                lineHeight = 16.sp,
-                letterSpacing = 0.2.sp,
+                fontSize = 10.5.sp,
+                lineHeight = 13.sp,
+                letterSpacing = 0.1.sp,
                 color = EmPalette.Deep,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -750,10 +750,10 @@ private fun BottomNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 3.dp)
+            .padding(vertical = 2.dp)
             .testTag(testTag)
     ) {
         if (imageRes != null) {
@@ -761,11 +761,11 @@ private fun BottomNavItem(
                 shape = CircleShape,
                 color = if (selected) EmPalette.CardCream else EmPalette.MintBg,
                 border = BorderStroke(
-                    width = if (selected) 2.dp else 1.dp,
+                    width = if (selected) 1.5.dp else 1.dp,
                     color = if (selected) EmPalette.Orange else EmPalette.Border
                 ),
-                shadowElevation = if (selected) 3.dp else 0.dp,
-                modifier = Modifier.size(32.dp)
+                shadowElevation = if (selected) 2.dp else 0.dp,
+                modifier = Modifier.size(26.dp)
             ) {
                 Image(
                     painter = painterResource(id = imageRes),
@@ -783,24 +783,24 @@ private fun BottomNavItem(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (selected) EmPalette.CardCream else Color.Transparent)
-                    .padding(horizontal = 12.dp, vertical = 3.dp)
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
                     tint = if (selected) EmPalette.Orange else EmPalette.Deep,
-                    modifier = Modifier.size(23.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             fontFamily = if (isEnglish) JakartaFont else NotoTeluguFont,
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            letterSpacing = 0.2.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
+            letterSpacing = 0.1.sp,
             color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -808,11 +808,11 @@ private fun BottomNavItem(
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = true)
             )
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(1.dp))
         Box(
             modifier = Modifier
-                .width(if (selected) 20.dp else 0.dp)
-                .height(3.dp)
+                .width(if (selected) 16.dp else 0.dp)
+                .height(2.5.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(if (selected) EmPalette.Orange else Color.Transparent)
         )

@@ -112,6 +112,7 @@ import java.util.Locale
 private val SoftHeaderWave = EmPalette.Primary
 private val OpenBadgeBg = EmPalette.PillMint
 private val OpenDotGreen = EmPalette.Primary
+private val WhatsAppGreen = Color(0xFF16A34A)
 private val UncheckedGrey = EmPalette.Border
 
 @Composable
@@ -124,6 +125,9 @@ fun NearestClinicsScreen(
     language: AppLanguage,
     userName: String = "",
     savedMedicines: List<MedicineEntity> = emptyList(),
+    initialFilterMode: ClinicFilterMode = ClinicFilterMode.ALL,
+    refillMedicine: MedicineEntity? = null,
+    onClearRefillMedicine: () -> Unit = {},
     onAddCustomClinic: (
         name: String,
         village: String,
@@ -148,7 +152,9 @@ fun NearestClinicsScreen(
     val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
 
     var villageQuery by remember { mutableStateOf("") }
-    var filterMode by remember { mutableStateOf(ClinicFilterMode.ALL) }
+    var filterMode by remember(initialFilterMode) { mutableStateOf(initialFilterMode) }
+    var refillStrips by remember(refillMedicine) { mutableIntStateOf(1) }
+    var orderAllMeds by remember(refillMedicine) { mutableStateOf(false) }
     var showAddForm by remember { mutableStateOf(false) }
     var offlineAddressClinic by remember { mutableStateOf<ClinicItem?>(null) }
     var phoneEditClinic by remember { mutableStateOf<ClinicItem?>(null) }
@@ -245,10 +251,16 @@ fun NearestClinicsScreen(
         }
     }
 
-    val medicinesSummary = remember(savedMedicines) {
-        savedMedicines.take(8).joinToString("\n") { med ->
-            val dosePart = if (med.dose.isNotBlank()) " (${med.dose})" else ""
-            "• ${med.name}$dosePart"
+    val medicinesSummary = remember(savedMedicines, refillMedicine, refillStrips, orderAllMeds) {
+        if (refillMedicine != null && !orderAllMeds) {
+            val dosePart = if (refillMedicine.dose.isNotBlank()) " (${refillMedicine.dose})" else ""
+            val stripText = if (refillStrips == 1) "1 strip (10 tablets)" else "$refillStrips strips (${refillStrips * 10} tablets)"
+            "• ${refillMedicine.name}$dosePart — $stripText"
+        } else {
+            savedMedicines.take(8).joinToString("\n") { med ->
+                val dosePart = if (med.dose.isNotBlank()) " (${med.dose})" else ""
+                "• ${med.name}$dosePart"
+            }
         }
     }
 
@@ -338,8 +350,8 @@ fun NearestClinicsScreen(
                 .fillMaxSize()
                 .widthIn(max = 540.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(bottom = if (onSelectTab != null) 114.dp else 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(bottom = if (onSelectTab != null) 92.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // 1. Deep Emerald Header (#0B4F4A) + Immediate Overlapping Search Bar
             item {
@@ -806,6 +818,134 @@ fun NearestClinicsScreen(
                             fontSize = 12.5.sp,
                             color = EmPalette.Primary
                         )
+                    }
+                }
+            }
+
+            // 4b. Tablet Refill WhatsApp Booking Banner (shown when opened from Medicine Refill button)
+            if (refillMedicine != null) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = EmPalette.Mint,
+                        border = BorderStroke(1.5.dp, WhatsAppGreen),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .testTag("clinic_refill_banner")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "💊 ${refillMedicine.name}" + if (refillMedicine.dose.isNotBlank()) " (${refillMedicine.dose})" else "",
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.5.sp,
+                                        color = EmPalette.Deep,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = locText(
+                                            language,
+                                            en = "Tap green WhatsApp on any medical store to book 👇",
+                                            te = "ఏ మెడికల్ స్టోర్‌లోనైనా గ్రీన్ WhatsApp నొక్కి బుక్ చేయండి 👇",
+                                            hi = "बुक करने के लिए किसी भी मेडिकल स्टोर पर हरा WhatsApp दबाएँ 👇",
+                                            ta = "புக் செய்ய மருந்தகத்தில் பச்சை WhatsApp-ஐ அழுத்தவும் 👇",
+                                            kn = "ಬುಕ್ ಮಾಡಲು ಮೆಡಿಕಲ್ ಸ್ಟೋರ್‌ನಲ್ಲಿ ಹಸಿರು WhatsApp ಒತ್ತಿರಿ 👇"
+                                        ),
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.5.sp,
+                                        color = EmPalette.Ink
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onClearRefillMedicine,
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Clear refill",
+                                        tint = EmPalette.Deep,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Scope toggle: selected tablet vs all saved medicines
+                                listOf(
+                                    false to locText(language, en = "This tablet", te = "ఈ మందు", hi = "यह दवा", ta = "இந்த மருந்து", kn = "ಈ ಔಷಧ"),
+                                    true to locText(language, en = "All meds", te = "అన్ని మందులు", hi = "सभी दवाएँ", ta = "அனைத்தும்", kn = "ಎಲ್ಲಾ")
+                                ).forEach { (isAll, label) ->
+                                    val selected = orderAllMeds == isAll
+                                    Surface(
+                                        onClick = { orderAllMeds = isAll },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (selected) WhatsAppGreen else EmPalette.White,
+                                        border = BorderStroke(1.dp, if (selected) WhatsAppGreen else EmPalette.Border),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                fontFamily = fontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                color = if (selected) EmPalette.White else EmPalette.Deep,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (!orderAllMeds) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    listOf(1, 2, 3).forEach { count ->
+                                        val selected = refillStrips == count
+                                        Surface(
+                                            onClick = { refillStrips = count },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (selected) EmPalette.Deep else EmPalette.White,
+                                            border = BorderStroke(1.dp, if (selected) EmPalette.Deep else EmPalette.Border),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .widthIn(min = 48.dp)
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 8.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${count}x",
+                                                    fontFamily = JakartaFont,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp,
+                                                    color = if (selected) EmPalette.White else EmPalette.Deep
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1405,29 +1545,29 @@ private fun EmeraldClinicCard(
     val isOpen = clinic.open24Hours || clinic.openTimeText.isNotBlank()
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = EmPalette.White,
         border = BorderStroke(1.dp, EmPalette.Border),
-        shadowElevation = 3.dp,
+        shadowElevation = 2.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("clinic_card_${clinic.id}")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 // Left: Real 3D illustrated hospital / medical store / diagnostic lab photo badge
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = EmPalette.Mint,
                     border = BorderStroke(1.dp, EmPalette.Border),
-                    modifier = Modifier.size(80.dp)
+                    modifier = Modifier.size(64.dp)
                 ) {
                     Image(
                         painter = painterResource(
@@ -1450,14 +1590,14 @@ private fun EmeraldClinicCard(
                 // Right: Name + Village/Type + Distance + Open Now green badge
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
                         text = clinic.name,
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.5.sp,
-                        lineHeight = 22.sp,
+                        fontSize = 15.5.sp,
+                        lineHeight = 20.sp,
                         color = EmPalette.Ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1534,15 +1674,17 @@ private fun EmeraldClinicCard(
                 }
             }
 
-            // Bottom 2 Main Buttons: Call (Deep Green #0B4F4A) & Direction (White + Green Border)
+            // Single row: Call (Orange) | Directions (White Outlined) | WhatsApp (Green)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(
                     onClick = onCall,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -1552,28 +1694,31 @@ private fun EmeraldClinicCard(
                         imageVector = Icons.Rounded.Call,
                         contentDescription = "Call",
                         tint = EmPalette.White,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = if (hasPhone) {
-                            locText(language, en = "Call", te = "కాల్ చేయండి", hi = "कॉल करें", ta = "அழைக்கவும்", kn = "ಕರೆ ಮಾಡಿ")
+                            locText(language, en = "Call", te = "కాల్", hi = "कॉल", ta = "அழை", kn = "ಕರೆ")
                         } else {
-                            locText(language, en = "Call 108", te = "108 కాల్", hi = "108 कॉल", ta = "108 அழைப்பு", kn = "108 ಕರೆ")
+                            locText(language, en = "Call 108", te = "108", hi = "108", ta = "108", kn = "108")
                         },
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        fontSize = 11.5.sp,
                         color = EmPalette.White,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
                 OutlinedButton(
                     onClick = onMap,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
-                    border = BorderStroke(1.5.dp, EmPalette.Deep),
+                    border = BorderStroke(1.2.dp, EmPalette.Deep),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -1583,54 +1728,62 @@ private fun EmeraldClinicCard(
                         imageVector = Icons.Rounded.Directions,
                         contentDescription = "Directions",
                         tint = EmPalette.Primary,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = locText(language, en = "Directions", te = "దిశలు", hi = "दिशा", ta = "திசை", kn = "ದಿಕ್ಕು"),
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        fontSize = 11.5.sp,
                         color = EmPalette.Deep,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                if (hasMobile) {
+                    Button(
+                        onClick = onTeleOrderWhatsApp,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1.18f)
+                            .heightIn(min = 48.dp)
+                            .testTag("tele_order_whatsapp_${clinic.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Send,
+                            contentDescription = "WhatsApp",
+                            tint = EmPalette.White,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "WhatsApp",
+                            fontFamily = JakartaFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = EmPalette.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
-            // Secondary row only when extra actions exist (WhatsApp order / Add phone / Delete custom)
+            // Secondary row only when extra actions exist (Add phone / Delete custom)
             val showDelete = (clinic.isCloud && clinic.isOwnedByCurrentUser && clinic.cloudId != null) ||
                 (clinic.isCustom && clinic.id.removePrefix("custom_").toLongOrNull() != null)
-            if (hasMobile || !hasPhone || showDelete) {
+            if (!hasPhone || showDelete) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (hasMobile) {
-                        Surface(
-                            onClick = onTeleOrderWhatsApp,
-                            shape = RoundedCornerShape(10.dp),
-                            color = EmPalette.Mint,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("tele_order_whatsapp_${clinic.id}")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Rounded.Send, null, tint = EmPalette.Deep, modifier = Modifier.size(15.dp))
-                                Text(
-                                    text = "WhatsApp",
-                                    fontFamily = JakartaFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = EmPalette.Deep
-                                )
-                            }
-                        }
-                    }
                     if (!hasPhone) {
                         Surface(
                             onClick = { onAddPhoneClick(clinic) },
@@ -1642,16 +1795,16 @@ private fun EmeraldClinicCard(
                                 .testTag("add_phone_clinic_${clinic.id}")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Rounded.Add, null, tint = EmPalette.Primary, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Rounded.Add, null, tint = EmPalette.Primary, modifier = Modifier.size(14.dp))
                                 Text(
                                     text = locText(language, en = "Add Phone", te = "నంబర్ జోడించు", hi = "नंबर जोड़ें", ta = "எண் சேர்", kn = "ಸಂಖ್ಯೆ ಸೇರಿಸಿ"),
                                     fontFamily = fontFamily,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     color = EmPalette.Deep
                                 )
                             }

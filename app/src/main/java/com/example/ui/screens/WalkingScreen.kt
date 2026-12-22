@@ -281,42 +281,31 @@ fun WalkingScreen(
                 .fillMaxSize()
                 .widthIn(max = 540.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(bottom = if (onSelectTab != null) 114.dp else 28.dp)
+            contentPadding = PaddingValues(bottom = if (onSelectTab != null) 92.dp else 24.dp)
         ) {
-            // 1. Deep Emerald Curved Header + Overlapping Progress/Timer Hero Card
+            // 1. Deep Emerald Header (content-sized so goal pill never overlaps) + Hero Progress Card
             item {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    // Deep emerald header backdrop with subtle decorative wave
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(172.dp)
                             .background(EmPalette.Deep)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
                             val w = size.width
                             val h = size.height
                             drawCircle(
-                                color = SoftHeaderTint.copy(alpha = 0.55f),
-                                radius = h * 0.95f,
+                                color = SoftHeaderTint.copy(alpha = 0.50f),
+                                radius = h * 0.90f,
                                 center = Offset(w * 0.92f, h * 0.15f)
                             )
-                            val wavePath = Path().apply {
-                                moveTo(0f, h * 0.72f)
-                                quadraticTo(w * 0.35f, h * 0.52f, w * 0.72f, h * 0.78f)
-                                quadraticTo(w * 0.90f, h * 0.90f, w, h * 0.72f)
-                                lineTo(w, h)
-                                lineTo(0f, h)
-                                close()
-                            }
-                            drawPath(wavePath, color = EmPalette.Primary.copy(alpha = 0.35f))
                         }
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .statusBarsPadding()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             Surface(
@@ -333,39 +322,39 @@ fun WalkingScreen(
                                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                                         contentDescription = "Back",
                                         tint = EmPalette.Deep,
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = locText(language, "Walking & Running", "నడక మరియు పరుగు", "चलना और दौड़ना", "நடை மற்றும் ஓட்டம்", "ನಡಿಗೆ ಮತ್ತು ಓಟ"),
                                     fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 22.sp,
-                                    lineHeight = 27.sp,
+                                    fontSize = 19.sp,
+                                    lineHeight = 24.sp,
                                     color = EmPalette.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = locText(language, "Daily Activity Tracker", "రోజువారీ వ్యాయామం", "दैनिक गतिविधि ट्रैकर", "தினசரி உடற்பயிற்சி", "ದೈನಂದಿನ ಚಟುವಟಿಕೆ"),
+                                    text = locText(language, "Daily Activity Tracker 🏃", "రోజువారీ వ్యాయామం 🏃", "दैनिक गतिविधि ट्रैकर 🏃", "தினசரி உடற்பயிற்சி 🏃", "ದೈನಂದಿನ ಚಟುವಟಿಕೆ 🏃"),
                                     fontFamily = fontFamily,
                                     fontWeight = FontWeight.Medium,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 12.sp,
                                     color = EmPalette.Mint
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
                                     color = EmPalette.Primary.copy(alpha = 0.85f),
-                                    border = BorderStroke(1.dp, EmPalette.Mint.copy(alpha = 0.25f))
+                                    border = BorderStroke(1.dp, EmPalette.Mint.copy(alpha = 0.30f))
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
@@ -373,18 +362,22 @@ fun WalkingScreen(
                                             imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
                                             contentDescription = null,
                                             tint = EmPalette.Mint,
-                                            modifier = Modifier.size(14.dp)
+                                            modifier = Modifier.size(13.dp)
                                         )
                                         Text(
-                                            text = locText(language, "30 min Goal", "30 నిమిషాల లక్ష్యం", "30 मिनट का लक्ष्य", "30 நிமிட இலக்கு", "30 ನಿಮಿಷ ಗುರಿ"),
+                                            text = locText(language, "30 min Goal 🎯", "30 నిమిషాల లక్ష్యం 🎯", "30 मिनट का लक्ष्य 🎯", "30 நிமிட இலக்கு 🎯", "30 ನಿಮಿಷ ಗುರಿ 🎯"),
                                             fontFamily = fontFamily,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 12.sp,
-                                            color = EmPalette.White
+                                            fontSize = 11.sp,
+                                            color = EmPalette.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
                             }
+
+                            Spacer(modifier = Modifier.width(8.dp))
 
                             Surface(
                                 onClick = { showTipDialog = true },
@@ -404,31 +397,38 @@ fun WalkingScreen(
                         }
                     }
 
-                    // 2. Hero Progress Ring + Timer White Card overlapping the header
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = EmPalette.White,
-                        border = BorderStroke(1.dp, EmPalette.Border),
-                        shadowElevation = 6.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 138.dp)
-                    ) {
-                        Row(
+                    // 2. Hero Progress Ring + Timer White Card sitting cleanly below the goal pill
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                                .background(EmPalette.Deep)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = EmPalette.White,
+                            border = BorderStroke(1.dp, EmPalette.Border),
+                            shadowElevation = 3.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp)
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
                             // Left: Circular Progress Ring
                             Box(
-                                modifier = Modifier.size(148.dp),
+                                modifier = Modifier.size(124.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val strokeW = 24f
+                                    val strokeW = 19f
                                     drawArc(
                                         color = RingTrackMint,
                                         startAngle = -90f,
@@ -453,32 +453,32 @@ fun WalkingScreen(
                                             text = "$displayTotal",
                                             fontFamily = JakartaFont,
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 31.sp,
+                                            fontSize = 26.sp,
                                             color = EmPalette.Ink
                                         )
                                         Text(
                                             text = " / $goalMinutes",
                                             fontFamily = JakartaFont,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 18.sp,
+                                            fontSize = 15.sp,
                                             color = EmPalette.Primary,
-                                            modifier = Modifier.padding(bottom = 3.dp)
+                                            modifier = Modifier.padding(bottom = 2.dp)
                                         )
                                     }
                                     Text(
                                         text = locText(language, "min", "నిమిషాలు", "मिनट", "நிமிடம்", "ನಿಮಿಷ"),
                                         fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 10.5.sp,
                                         color = EmPalette.Muted
                                     )
-                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
                                         color = EmPalette.Mint
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                                         ) {
@@ -486,14 +486,15 @@ fun WalkingScreen(
                                                 imageVector = Icons.Rounded.EmojiEvents,
                                                 contentDescription = null,
                                                 tint = EmPalette.Primary,
-                                                modifier = Modifier.size(11.dp)
+                                                modifier = Modifier.size(10.dp)
                                             )
                                             Text(
-                                                text = "$progressPercent% " + locText(language, "done", "పూర్తయింది", "पूर्ण", "முடிந்தது", "ಪೂರ್ಣ"),
+                                                text = "$progressPercent% " + locText(language, "done", "పూర్తి", "पूर्ण", "முடிவு", "ಪೂರ್ಣ"),
                                                 fontFamily = fontFamily,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 9.5.sp,
-                                                color = EmPalette.Deep
+                                                fontSize = 9.sp,
+                                                color = EmPalette.Deep,
+                                                maxLines = 1
                                             )
                                         }
                                     }
@@ -503,23 +504,23 @@ fun WalkingScreen(
                             // Right: Timer + Remaining pill + Steps
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Schedule,
                                         contentDescription = null,
                                         tint = EmPalette.Primary,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = locText(language, "Timer", "సమయం", "टाइमर", "நேரம்", "ಸಮಯ"),
                                         fontFamily = fontFamily,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 11.5.sp,
                                         color = EmPalette.Muted
                                     )
                                 }
@@ -528,7 +529,7 @@ fun WalkingScreen(
                                     text = timerFormatted,
                                     fontFamily = JakartaFont,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 36.sp,
+                                    fontSize = 30.sp,
                                     color = EmPalette.Ink,
                                     letterSpacing = 0.5.sp,
                                     modifier = Modifier.testTag("walk_timer_text")
@@ -540,21 +541,19 @@ fun WalkingScreen(
                                 ) {
                                     Text(
                                         text = if (remainingMinutes == 0) {
-                                            locText(language, "Goal Done!", "లక్ష్యం పూర్తయింది!", "लक्ष्य पूरा!", "இலக்கு முடிந்தது!", "ಗುರಿ ಪೂರ್ಣ!")
+                                            locText(language, "🎉 Goal Done!", "🎉 లక్ష్యం పూర్తయింది!", "🎉 लक्ष्य पूरा!", "🎉 இலக்கு முடிந்தது!", "🎉 ಗುರಿ ಪೂರ್ಣ!")
                                         } else {
-                                            locText(language, "$remainingMinutes min left", "ఇంకా $remainingMinutes నిమి", "$remainingMinutes मिनट शेष", "$remainingMinutes நிமி மீதம்", "$remainingMinutes ನಿಮಿ ಬಾಕಿ")
+                                            locText(language, "⏳ $remainingMinutes min left", "⏳ ఇంకా $remainingMinutes నిమి", "⏳ $remainingMinutes मिनट शेष", "⏳ $remainingMinutes நிமி மீதம்", "⏳ $remainingMinutes ನಿಮಿ ಬಾಕಿ")
                                         },
                                         fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp,
+                                        fontSize = 10.5.sp,
                                         color = EmPalette.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                     )
                                 }
-
-                                Spacer(modifier = Modifier.height(2.dp))
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -562,7 +561,7 @@ fun WalkingScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(28.dp)
                                             .clip(CircleShape)
                                             .background(EmPalette.Primary),
                                         contentAlignment = Alignment.Center
@@ -571,7 +570,7 @@ fun WalkingScreen(
                                             imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
                                             contentDescription = null,
                                             tint = EmPalette.White,
-                                            modifier = Modifier.size(19.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                     Column {
@@ -579,33 +578,34 @@ fun WalkingScreen(
                                             text = locText(language, "Steps", "అడుగులు", "कदम", "அடிகள்", "ಹೆಜ್ಜೆಗಳು"),
                                             fontFamily = fontFamily,
                                             fontWeight = FontWeight.Medium,
-                                            fontSize = 11.5.sp,
+                                            fontSize = 10.5.sp,
                                             color = EmPalette.Muted
                                         )
                                         Text(
                                             text = stepsFormatted,
                                             fontFamily = JakartaFont,
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 18.sp,
+                                            fontSize = 16.sp,
                                             color = EmPalette.Ink
                                         )
                                     }
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(14.dp)) }
+            item { Spacer(modifier = Modifier.height(10.dp)) }
 
             // 3. Three Mini Stat Cards (Distance, Speed, Calories)
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     WalkStatCard(
                         icon = Icons.Rounded.LocationOn,
@@ -634,15 +634,15 @@ fun WalkingScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(14.dp)) }
+            item { Spacer(modifier = Modifier.height(10.dp)) }
 
-            // 4. Start Walk (Deep Green) & Start Run (White + Green Border) — NO ORANGE
+            // 4. Start Walk (Orange) & Start Run (White + Dark Green Border)
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (isWalking) {
                         val isRun = activityMode == "RUN"
@@ -654,9 +654,9 @@ fun WalkingScreen(
                         ) {
                             Text(
                                 text = if (isRun) {
-                                    locText(language, "Running live...", "పరుగు నడుస్తోంది...", "दौड़ जारी है...", "ஓட்டம் நடக்கிறது...", "ಓಟ ನಡೆಯುತ್ತಿದೆ...")
+                                    locText(language, "🏃 Running live...", "🏃 పరుగు నడుస్తోంది...", "🏃 दौड़ जारी है...", "🏃 ஓட்டம் நடக்கிறது...", "🏃 ಓಟ ನಡೆಯುತ್ತಿದೆ...")
                                 } else {
-                                    locText(language, "Walking live...", "నడక నడుస్తోంది...", "चलना जारी है...", "நடை நடக்கிறது...", "ನಡಿಗೆ ನಡೆಯುತ್ತಿದೆ...")
+                                    locText(language, "🚶 Walking live...", "🚶 నడక నడుస్తోంది...", "🚶 चलना जारी है...", "🚶 நடை நடக்கிறது...", "🚶 ನಡಿಗೆ ನಡೆಯುತ್ತಿದೆ...")
                                 },
                                 fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
@@ -692,7 +692,7 @@ fun WalkingScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             BilingualLabel(
-                                te = "ఆపి సేవ్ చేయండి",
+                                te = "⏹️ ఆపి సేవ్ చేయండి",
                                 en = "Stop & Save Workout",
                                 teSize = 17.sp,
                                 enSize = 12.sp,
@@ -706,25 +706,27 @@ fun WalkingScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Orange Main Action Start Walk Button (#FF7A00)
+                            // Orange Main Action Start Walk Button — centered icon + full label (no truncation)
                             Surface(
                                 onClick = { startActivityWithSensors("WALK") },
                                 shape = RoundedCornerShape(16.dp),
                                 color = EmPalette.Orange,
-                                shadowElevation = 4.dp,
+                                shadowElevation = 3.dp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 68.dp)
+                                    .heightIn(min = 66.dp)
                                     .testTag("walk_start_button")
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(32.dp)
                                             .clip(CircleShape)
                                             .background(EmPalette.White),
                                         contentAlignment = Alignment.Center
@@ -733,42 +735,44 @@ fun WalkingScreen(
                                             imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
                                             contentDescription = "Start Walk",
                                             tint = EmPalette.Orange,
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                     Text(
                                         text = locText(language, "Start Walk", "నడక ప్రారంభించండి", "चलना शुरू करें", "நடையைத் தொடங்கு", "ನಡಿಗೆ ಪ್ರಾರಂಭಿಸಿ"),
                                         fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        lineHeight = 18.sp,
+                                        fontSize = 12.sp,
+                                        lineHeight = 15.sp,
                                         color = EmPalette.White,
-                                        maxLines = 2,
-                                        modifier = Modifier.weight(1f)
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
                                     )
                                 }
                             }
 
-                            // White + Green Border Start Run Button
+                            // White + Green Border Start Run Button — symmetric centered icon + full label
                             Surface(
                                 onClick = { startActivityWithSensors("RUN") },
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = EmPalette.White,
-                                border = BorderStroke(1.6.dp, EmPalette.Primary),
+                                border = BorderStroke(1.5.dp, EmPalette.Primary),
                                 shadowElevation = 2.dp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 70.dp)
+                                    .heightIn(min = 66.dp)
                                     .testTag("run_start_button")
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(32.dp)
                                             .clip(CircleShape)
                                             .background(EmPalette.Mint),
                                         contentAlignment = Alignment.Center
@@ -777,24 +781,18 @@ fun WalkingScreen(
                                             imageVector = Icons.AutoMirrored.Rounded.DirectionsRun,
                                             contentDescription = "Start Run",
                                             tint = EmPalette.Primary,
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                     Text(
                                         text = locText(language, "Start Run", "పరుగు ప్రారంభించండి", "दौड़ना शुरू करें", "ஓட்டத்தைத் தொடங்கு", "ಓಟ ಪ್ರಾರಂಭಿಸಿ"),
                                         fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        lineHeight = 18.sp,
+                                        fontSize = 12.sp,
+                                        lineHeight = 15.sp,
                                         color = EmPalette.Deep,
-                                        maxLines = 2,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = EmPalette.Primary,
-                                        modifier = Modifier.size(20.dp)
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
                                     )
                                 }
                             }
@@ -803,22 +801,22 @@ fun WalkingScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(14.dp)) }
+            item { Spacer(modifier = Modifier.height(10.dp)) }
 
             // 5. Week Bar Graph Card (Mon - Sun in Emerald Green)
             item {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = EmPalette.White,
                     border = BorderStroke(1.dp, EmPalette.Border),
-                    shadowElevation = 3.dp,
+                    shadowElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 14.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -827,12 +825,12 @@ fun WalkingScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(EmPalette.Mint),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -840,14 +838,14 @@ fun WalkingScreen(
                                         imageVector = Icons.Rounded.CalendarMonth,
                                         contentDescription = null,
                                         tint = EmPalette.Primary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                                 BilingualLabel(
-                                    te = "ఈ వారపు నడక",
+                                    te = "📊 ఈ వారపు నడక",
                                     en = "This Week",
-                                    teSize = 17.sp,
-                                    enSize = 12.sp
+                                    teSize = 15.sp,
+                                    enSize = 11.sp
                                 )
                             }
 
@@ -859,9 +857,9 @@ fun WalkingScreen(
                                     text = locText(language, "7 Days", "7 రోజులు", "7 दिन", "7 நாட்கள்", "7 ದಿನಗಳು"),
                                     fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     color = EmPalette.Deep,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -870,13 +868,13 @@ fun WalkingScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(166.dp),
+                                .height(132.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Bottom
                         ) {
                             weekDays.forEach { day ->
                                 val fraction = (day.minutes.toFloat() / maxMinutes.toFloat()).coerceIn(0f, 1f)
-                                val barHeight = (102f * fraction).coerceAtLeast(if (day.minutes > 0) 12f else 6f).dp
+                                val barHeight = (78f * fraction).coerceAtLeast(if (day.minutes > 0) 10f else 5f).dp
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -939,29 +937,29 @@ fun WalkingScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(14.dp)) }
+            item { Spacer(modifier = Modifier.height(10.dp)) }
 
             // 6. Health Tip Mint Card
             item {
                 Surface(
                     onClick = { showTipDialog = true },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = EmPalette.CardPeach,
                     border = BorderStroke(1.dp, EmPalette.Border),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 14.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(EmPalette.White),
                             contentAlignment = Alignment.Center
@@ -970,36 +968,36 @@ fun WalkingScreen(
                                 imageVector = Icons.Rounded.Favorite,
                                 contentDescription = "Health tip",
                                 tint = EmPalette.Primary,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = locText(language, "Today's Health Tip", "ఈరోజు ఆరోగ్య చిట్కా", "आज का स्वास्थ्य सुझाव", "இன்றைய ஆரோக்கிய குறிப்பு", "ಇಂದಿನ ಆರೋಗ್ಯ ಸಲಹೆ"),
+                                text = locText(language, "💡 Today's Health Tip", "💡 ఈరోజు ఆరోగ్య చిట్కా", "💡 आज का स्वास्थ्य सुझाव", "💡 இன்றைய ஆரோக்கிய குறிப்பு", "💡 ಇಂದಿನ ಆರೋಗ್ಯ ಸಲಹೆ"),
                                 fontFamily = fontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 color = EmPalette.Primary
                             )
                             Text(
                                 text = locText(
                                     language,
-                                    en = "A 10-minute walk after meals is helpful.",
-                                    te = "భోజనం తర్వాత 10 నిమిషాల నడక చాలా మంచిది.",
-                                    hi = "भोजन के बाद 10 मिनट की सैर लाभदायक है।",
-                                    ta = "உணவுக்குப் பின் 10 நிமிட நடை நல்லது.",
-                                    kn = "ಊಟದ ನಂತರ 10 ನಿಮಿಷ ನಡಿಗೆ ಉತ್ತಮ."
+                                    en = "🚶 A 10-minute walk after meals is helpful.",
+                                    te = "🚶 భోజనం తర్వాత 10 నిమిషాల నడక చాలా మంచిది.",
+                                    hi = "🚶 भोजन के बाद 10 मिनट की सैर लाभदायक है।",
+                                    ta = "🚶 உணவுக்குப் பின் 10 நிமிட நடை நல்லது.",
+                                    kn = "🚶 ಊಟದ ನಂತರ 10 ನಿಮಿಷ ನಡಿಗೆ ಉತ್ತಮ."
                                 ),
                                 fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
                                 color = EmPalette.Deep
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(28.dp)
                                 .clip(CircleShape)
                                 .background(EmPalette.White.copy(alpha = 0.7f)),
                             contentAlignment = Alignment.Center
@@ -1008,25 +1006,25 @@ fun WalkingScreen(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = EmPalette.Primary,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(14.dp)) }
+            item { Spacer(modifier = Modifier.height(10.dp)) }
 
             // 7. Manual Entry White Card
             item {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = EmPalette.White,
                     border = BorderStroke(1.dp, EmPalette.Border),
-                    shadowElevation = 3.dp,
+                    shadowElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 14.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -1051,7 +1049,7 @@ fun WalkingScreen(
                                 )
                             }
                             BilingualLabel(
-                                te = "మీరు ఎన్ని నిమిషాలు నడిచారు?",
+                                te = "⏱️ మీరు ఎన్ని నిమిషాలు నడిచారు?",
                                 en = "Minutes walked today",
                                 teSize = 16.5.sp,
                                 enSize = 12.sp
@@ -1150,7 +1148,7 @@ fun WalkingScreen(
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     BilingualLabel(
-                        te = "ఇటీవలి నడక",
+                        te = "📋 ఇటీవలి నడక",
                         en = "Recent Walk Logs",
                         teSize = 17.sp,
                         enSize = 12.sp,
@@ -1239,7 +1237,7 @@ fun WalkingScreen(
             containerColor = EmPalette.White,
             title = {
                 BilingualLabel(
-                    te = "ఆరోగ్య చిట్కా",
+                    te = "💡 ఆరోగ్య చిట్కా",
                     en = "Daily Walking Advice",
                     teSize = 19.sp,
                     enSize = 12.5.sp
@@ -1249,11 +1247,11 @@ fun WalkingScreen(
                 Text(
                     text = locText(
                         language,
-                        en = "A gentle 10-minute walk after meals helps keep blood sugar and blood pressure steady.",
-                        te = "భోజనం తర్వాత 10 నిమిషాల నెమ్మదిగా నడక షుగర్ మరియు బీపీ నియంత్రణలో ఉంచుతుంది.",
-                        hi = "भोजन के बाद 10 मिनट की हल्की सैर शुगर और बीपी को संतुलित रखती है।",
-                        ta = "உணவுக்குப் பின் 10 நிமிட மெதுவான நடை சர்க்கரை மற்றும் ரத்த அழுத்தத்தைக் கட்டுப்படுத்தும்.",
-                        kn = "ಊಟದ ನಂತರ 10 ನಿಮಿಷಗಳ ನಿಧಾನ ನಡಿಗೆ ಶುಗರ್ ಮತ್ತು ಬಿಪಿ ನಿಯಂತ್ರಣದಲ್ಲಿಡುತ್ತದೆ."
+                        en = "🚶 A gentle 10-minute walk after meals helps keep blood sugar and blood pressure steady.",
+                        te = "🚶 భోజనం తర్వాత 10 నిమిషాల నెమ్మదిగా నడక షుగర్ మరియు బీపీ నియంత్రణలో ఉంచుతుంది.",
+                        hi = "🚶 भोजन के बाद 10 मिनट की हल्की सैर शुगर और बीपी को संतुलित रखती है।",
+                        ta = "🚶 உணவுக்குப் பின் 10 நிமிட மெதுவான நடை சர்க்கரை மற்றும் ரத்த அழுத்தத்தைக் கட்டுப்படுத்தும்.",
+                        kn = "🚶 ಊಟದ ನಂತರ 10 ನಿಮಿಷಗಳ ನಿಧಾನ ನಡಿಗೆ ಶುಗರ್ ಮತ್ತು ಬಿಪಿ ನಿಯಂತ್ರಣದಲ್ಲಿಡುತ್ತದೆ."
                     ),
                     fontFamily = fontFamily,
                     fontSize = 14.5.sp,
@@ -1264,7 +1262,7 @@ fun WalkingScreen(
             confirmButton = {
                 TextButton(onClick = { showTipDialog = false }) {
                     Text(
-                        text = locText(language, "OK", "సరే", "ठीक है", "சரி", "ಸರಿ"),
+                        text = locText(language, "👍 OK", "👍 సరే", "👍 ठीक है", "👍 சரி", "👍 ಸರಿ"),
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
                         color = EmPalette.Primary
@@ -1285,22 +1283,22 @@ private fun WalkStatCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = bgColor,
         border = BorderStroke(1.dp, EmPalette.Border),
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         modifier = modifier
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 14.dp),
+                .padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .background(EmPalette.White),
                 contentAlignment = Alignment.Center
@@ -1309,7 +1307,7 @@ private fun WalkStatCard(
                     imageVector = icon,
                     contentDescription = label,
                     tint = EmPalette.Deep,
-                    modifier = Modifier.size(21.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
             Row(
@@ -1320,16 +1318,16 @@ private fun WalkStatCard(
                     text = value,
                     fontFamily = JakartaFont,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 20.sp,
+                    fontSize = 16.5.sp,
                     color = EmPalette.Ink
                 )
                 Text(
                     text = unit,
                     fontFamily = JakartaFont,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.5.sp,
+                    fontSize = 10.sp,
                     color = EmPalette.Deep,
-                    modifier = Modifier.padding(bottom = 2.dp)
+                    modifier = Modifier.padding(bottom = 1.dp)
                 )
             }
             Text(

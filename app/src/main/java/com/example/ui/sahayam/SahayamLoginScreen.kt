@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,11 +38,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -83,6 +82,13 @@ import com.example.data.MpinVerifyResult
 import com.example.data.OtpVerifyResult
 import com.example.data.SahayamUserProfile
 import com.example.data.SahayamUserStore
+import com.example.firebase.PhoneAuthErrorText
+import com.example.firebase.PhoneAuthEvent
+import com.example.firebase.buildValidatedE164
+import com.example.firebase.mapPhoneAuthError
+import com.example.firebase.savePhoneUserToFirestore
+import com.example.firebase.startPhoneVerification
+import com.example.firebase.verifyPhoneOtpAndSignIn
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.rememberLocalizedSpeaker
 import com.example.ui.theme.JakartaFont
@@ -90,6 +96,7 @@ import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
 import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
+import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -113,10 +120,10 @@ private val LOGIN_COUNTRIES = listOf(
 private enum class VelaAuthStep { MOBILE, OTP, MPIN_LOGIN, SET_MPIN }
 
 /**
- * Screens 2 & 3 — VelaCare Login & OTP Flow (Dark Green #0B3D2E, Cream #FFF8E7, Orange #F97316).
- * Preserves offline localStorage (SahayamUserStore), Demo OTP 1234, EN / తెలుగు toggle,
- * Voice guidance, and returning-user MPIN + Forgot MPIN reset.
- * On OTP verify, transitions directly to Home (default name "Raju" for new numbers).
+ * Screens 2 & 3 — VelaCare Login & Real Firebase Phone Auth OTP Flow
+ * (Dark Green #0B3D2E, Cream #FFF8E7, Light Green #DCFCE7, Orange #F97316).
+ * Uses +91 10-digit Indian mobile numbers, real 6-digit SMS OTP, automatic SMS verification,
+ * 30-second resend timer, EN / తెలుగు toggle, and persists uid & mobile in Firestore users/{uid}.
  */
 @Composable
 fun SahayamLoginScreen(
@@ -139,19 +146,21 @@ fun SahayamLoginScreen(
         rememberedUser != null && userStore.hasMpin(rememberedUser.fullNumber)
     }
 
-    // Exact requested flow: always open Login (MOBILE) first after Splash
     var step by remember { mutableStateOf(VelaAuthStep.MOBILE) }
-    var selectedCountry by remember { mutableStateOf(LOGIN_COUNTRIES.first()) }
-    var countryMenuOpen by remember { mutableStateOf(false) }
+    val selectedCountry = LOGIN_COUNTRIES.first() // Locked to India +91
     var mobileInput by remember { mutableStateOf("") }
-    var mobileError by remember { mutableStateOf<String?>(null) }
+    var mobileError by remember { mutableStateOf<PhoneAuthErrorText?>(null) }
+    var isSendingOtp by remember { mutableStateOf(false) }
 
-    // OTP state (starts at 00:28 per spec)
-    val otpDigits = remember { mutableStateListOf("", "", "", "") }
-    val otpFocus = remember { List(4) { FocusRequester() } }
-    var otpError by remember { mutableStateOf<String?>(null) }
+    // Real Firebase Phone Auth 6-digit OTP state (30-second resend timer)
+    val otpDigits = remember { mutableStateListOf("", "", "", "", "", "") }
+    val otpFocus = remember { List(6) { FocusRequester() } }
+    var verificationId by remember { mutableStateOf("") }
+    var forceResendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
+    var isVerifyingOtp by remember { mutableStateOf(false) }
+    var otpError by remember { mutableStateOf<PhoneAuthErrorText?>(null) }
     var otpLockSeconds by remember { mutableIntStateOf(userStore.otpLockRemainingSeconds()) }
-    var resendSeconds by remember { mutableIntStateOf(28) }
+    var resendSeconds by remember { mutableIntStateOf(30) }
     val shake = remember { Animatable(0f) }
 
     // Preserved optional MPIN login & forgot MPIN reset
@@ -216,6 +225,92 @@ fun SahayamLoginScreen(
         }
     }
 
+    val completePhoneSignIn: (String, String?) -> Unit = { verifiedUid, verifiedPhone ->
+        scope.launch {
+            val e164 = verifiedPhone?.takeIf { it.isNotBlank() } ?: fullNumber
+            val existing = userStore.findExistingUserByPhone(e164)
+            val langName = if (isTelugu) "Telugu" else "English"
+            val profile = (existing ?: SahayamUserProfile(
+                name = "Raju",
+                age = "52",
+                role = "Patient",
+                language = langName,
+                healthIssue = "Sugar + BP",
+                countryCode = "+91",
+                countryName = "India",
+                mobile = mobileInput.ifBlank { e164.removePrefix("+91") },
+                fullNumber = e164,
+                loginTime = System.currentTimeMillis(),
+                uid = verifiedUid
+            )).copy(
+                language = langName,
+                fullNumber = e164,
+                uid = verifiedUid,
+                loginTime = System.currentTimeMillis()
+            )
+            savePhoneUserToFirestore(
+                context = context,
+                uid = verifiedUid,
+                phoneNumber = e164,
+                displayName = profile.name
+            )
+            userStore.recordOtpVerificationSuccess()
+            userStore.saveUser(profile)
+            isVerifyingOtp = false
+            isSendingOtp = false
+            if (isResettingMpin) {
+                pendingProfile = pendingProfile?.copy(uid = verifiedUid, fullNumber = e164) ?: profile
+                newMpinInput = ""
+                confirmMpinInput = ""
+                setMpinError = null
+                step = VelaAuthStep.SET_MPIN
+            } else {
+                onLoginSuccess(profile)
+            }
+        }
+    }
+
+    val dispatchPhoneOtp: (Boolean, String, String, Boolean) -> Unit = { isResend, e164Phone, digitsOnly, forMpinReset ->
+        if (isResend) isSendingOtp = true else isSendingOtp = true
+        mobileError = null
+        otpError = null
+        startPhoneVerification(
+            context = context,
+            e164Phone = e164Phone,
+            resendToken = if (isResend) forceResendToken else null
+        ) { event ->
+            when (event) {
+                is PhoneAuthEvent.CodeSent -> {
+                    isSendingOtp = false
+                    verificationId = event.verificationId
+                    forceResendToken = event.resendToken
+                    for (i in 0..5) otpDigits[i] = ""
+                    otpError = null
+                    otpLockSeconds = userStore.otpLockRemainingSeconds()
+                    mobileInput = digitsOnly
+                    isResettingMpin = forMpinReset
+                    resendSeconds = 30
+                    step = VelaAuthStep.OTP
+                }
+                is PhoneAuthEvent.Verified -> {
+                    isVerifyingOtp = true
+                    completePhoneSignIn(event.uid, event.phoneNumber)
+                }
+                is PhoneAuthEvent.Error -> {
+                    isSendingOtp = false
+                    isVerifyingOtp = false
+                    val errText = PhoneAuthErrorText(event.messageEn, event.messageTe)
+                    if (step == VelaAuthStep.OTP) {
+                        otpError = errText
+                        triggerShake()
+                    } else {
+                        mobileError = errText
+                    }
+                }
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -244,12 +339,12 @@ fun SahayamLoginScreen(
                 if (step != VelaAuthStep.MOBILE) {
                     Surface(
                         onClick = {
-                            for (i in 0..3) {
-                                otpDigits[i] = ""
-                                mpinDigits[i] = ""
-                            }
+                            for (i in 0..5) otpDigits[i] = ""
+                            for (i in 0..3) mpinDigits[i] = ""
                             otpError = null
                             mpinError = null
+                            isSendingOtp = false
+                            isVerifyingOtp = false
                             isResettingMpin = false
                             step = VelaAuthStep.MOBILE
                         },
@@ -337,39 +432,39 @@ fun SahayamLoginScreen(
                     when (activeStep) {
                         // SCREEN 2 — LOGIN
                         VelaAuthStep.MOBILE -> {
-                            VelaCareLogo(size = 92.dp)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            VelaCareWordmark(fontSize = 32.sp, onDark = true)
-                            Spacer(modifier = Modifier.height(4.dp))
+                            VelaCareLogo(size = 76.dp)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            VelaCareWordmark(fontSize = 27.sp, onDark = true)
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = "SUGAR BP REMINDER",
                                 fontFamily = JakartaFont,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp,
-                                letterSpacing = 2.2.sp,
+                                fontSize = 10.5.sp,
+                                letterSpacing = 2.sp,
                                 color = EmPalette.Mint
                             )
 
-                            Spacer(modifier = Modifier.height(28.dp))
+                            Spacer(modifier = Modifier.height(20.dp))
 
                             Text(
                                 text = if (isTelugu) {
-                                    if (rememberedUser != null) "మళ్ళీ స్వాగతం" else "స్వాగతం"
+                                    if (rememberedUser != null) "మళ్ళీ స్వాగతం 🙏" else "స్వాగతం 🙏"
                                 } else {
-                                    if (rememberedUser != null) "Welcome Back" else "Welcome to VelaCare"
+                                    if (rememberedUser != null) "Welcome Back 🙏" else "Welcome to VelaCare 🙏"
                                 },
                                 fontFamily = textFont,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 26.sp,
+                                fontSize = 22.sp,
                                 color = EmPalette.MintBg,
                                 textAlign = TextAlign.Center
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = if (isTelugu) "మీ ఆరోగ్యం • రోజూ జాగ్రత్త" else "Your Health • Daily Care",
+                                text = if (isTelugu) "మీ ఆరోగ్యం 💚 • రోజూ జాగ్రత్త" else "Your Health 💚 • Daily Care",
                                 fontFamily = textFont,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
+                                fontSize = 13.5.sp,
                                 color = EmPalette.Mint,
                                 textAlign = TextAlign.Center
                             )
@@ -382,7 +477,7 @@ fun SahayamLoginScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (isTelugu) "మొబైల్ నంబర్" else "Mobile Number",
+                                    text = if (isTelugu) "📱 మొబైల్ నంబర్" else "📱 Mobile Number",
                                     fontFamily = textFont,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.5.sp,
@@ -417,85 +512,54 @@ fun SahayamLoginScreen(
 
                             // Cream rounded box with +91 prefix and Mobile Number input
                             Surface(
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = EmPalette.MintBg,
                                 border = BorderStroke(
-                                    width = if (mobileError != null) 2.5.dp else 2.dp,
+                                    width = if (mobileError != null) 2.dp else 1.5.dp,
                                     color = if (mobileError != null) EmPalette.Orange else EmPalette.Mint
                                 ),
-                                shadowElevation = 6.dp,
+                                shadowElevation = 4.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 62.dp)
+                                    .heightIn(min = 52.dp)
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 8.dp),
+                                        .padding(horizontal = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box {
-                                        Row(
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .clickable { countryMenuOpen = true }
-                                                .padding(horizontal = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Text(
-                                                text = selectedCountry.code,
-                                                fontFamily = JakartaFont,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 18.sp,
-                                                color = EmPalette.Deep
-                                            )
-                                            Icon(
-                                                imageVector = Icons.Rounded.ArrowDropDown,
-                                                contentDescription = "Country code",
-                                                tint = EmPalette.Deep,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                        DropdownMenu(
-                                            expanded = countryMenuOpen,
-                                            onDismissRequest = { countryMenuOpen = false },
-                                            modifier = Modifier.background(EmPalette.MintBg)
-                                        ) {
-                                            LOGIN_COUNTRIES.forEach { country ->
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            text = "${country.flag}  ${country.name} (${country.code})",
-                                                            fontFamily = JakartaFont,
-                                                            fontWeight = if (country == selectedCountry) FontWeight.Bold else FontWeight.Medium,
-                                                            fontSize = 15.sp,
-                                                            color = EmPalette.Ink
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        selectedCountry = country
-                                                        mobileInput = mobileInput.take(country.maxDigits)
-                                                        mobileError = null
-                                                        countryMenuOpen = false
-                                                    }
-                                                )
-                                            }
-                                        }
+                                    Row(
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text(
+                                            text = "🇮🇳",
+                                            fontSize = 16.sp
+                                        )
+                                        Text(
+                                            text = "+91",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp,
+                                            color = EmPalette.Deep
+                                        )
                                     }
 
                                     Box(
                                         modifier = Modifier
                                             .width(1.5.dp)
-                                            .height(30.dp)
+                                            .height(26.dp)
                                             .background(EmPalette.Deep.copy(alpha = 0.36f))
                                     )
 
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
                                         contentAlignment = Alignment.CenterStart
                                     ) {
                                         if (mobileInput.isEmpty()) {
@@ -503,7 +567,7 @@ fun SahayamLoginScreen(
                                                 text = "9876543210",
                                                 fontFamily = JakartaFont,
                                                 fontWeight = FontWeight.SemiBold,
-                                                fontSize = 19.sp,
+                                                fontSize = 16.5.sp,
                                                 letterSpacing = 1.sp,
                                                 color = EmPalette.Ink.copy(alpha = 0.45f)
                                             )
@@ -511,17 +575,18 @@ fun SahayamLoginScreen(
                                         BasicTextField(
                                             value = mobileInput,
                                             onValueChange = { raw ->
-                                                mobileInput = raw.filter { it.isDigit() }.take(selectedCountry.maxDigits)
+                                                mobileInput = raw.filter { it.isDigit() }.take(10)
                                                 mobileError = null
                                             },
+                                            enabled = !isSendingOtp,
                                             singleLine = true,
                                             cursorBrush = SolidColor(EmPalette.Orange),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             textStyle = TextStyle(
                                                 fontFamily = JakartaFont,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 20.sp,
-                                                letterSpacing = 1.2.sp,
+                                                fontSize = 17.sp,
+                                                letterSpacing = 1.1.sp,
                                                 color = EmPalette.Ink
                                             ),
                                             modifier = Modifier
@@ -541,7 +606,7 @@ fun SahayamLoginScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        text = mobileError.orEmpty(),
+                                        text = mobileError!!.localized(isTelugu),
                                         fontFamily = textFont,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.5.sp,
@@ -556,38 +621,54 @@ fun SahayamLoginScreen(
                             // Full-width Orange Send OTP button
                             Button(
                                 onClick = {
-                                    if (mobileInput.length !in selectedCountry.minDigits..selectedCountry.maxDigits) {
-                                        mobileError = if (isTelugu) {
-                                            "దయచేసి సరైన ${selectedCountry.maxDigits} అంకెల నంబర్ ఇవ్వండి"
-                                        } else {
-                                            "Please enter a valid ${selectedCountry.maxDigits}-digit mobile number"
-                                        }
+                                    val validE164 = buildValidatedE164("+91", mobileInput)
+                                    if (validE164 == null) {
+                                        mobileError = PhoneAuthErrorText(
+                                            messageEn = "Please enter a valid 10-digit Indian mobile number.",
+                                            messageTe = "దయచేసి సరైన 10 అంకెల భారత మొబైల్ నంబర్ నమోదు చేయండి."
+                                        )
                                     } else {
-                                        mobileError = null
-                                        for (i in 0..3) otpDigits[i] = ""
-                                        otpError = null
-                                        otpLockSeconds = userStore.otpLockRemainingSeconds()
-                                        isResettingMpin = false
-                                        resendSeconds = 28
-                                        step = VelaAuthStep.OTP
+                                        dispatchPhoneOtp(false, validE164, mobileInput, false)
                                     }
                                 },
-                                shape = RoundedCornerShape(16.dp),
+                                enabled = !isSendingOtp,
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = EmPalette.Orange,
-                                    contentColor = EmPalette.White
+                                    contentColor = EmPalette.White,
+                                    disabledContainerColor = EmPalette.Orange.copy(alpha = 0.6f),
+                                    disabledContentColor = EmPalette.White
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(58.dp)
+                                    .heightIn(min = 50.dp)
                                     .testTag("login_send_otp_button")
                             ) {
-                                Text(
-                                    text = if (isTelugu) "OTP పంపండి" else "Send OTP",
-                                    fontFamily = textFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp
-                                )
+                                if (isSendingOtp) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = EmPalette.White
+                                        )
+                                        Text(
+                                            text = if (isTelugu) "OTP పంపుతున్నాము..." else "Sending OTP...",
+                                            fontFamily = textFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.5.sp
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = if (isTelugu) "📩 OTP పంపండి" else "📩 Send OTP",
+                                        fontFamily = textFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
                             }
 
                             if (rememberedHasMpin && rememberedUser != null) {
@@ -631,106 +712,94 @@ fun SahayamLoginScreen(
                             )
                         }
 
-                        // SCREEN 3 — OTP
+                        // SCREEN 3 — REAL 6-DIGIT SMS OTP
                         VelaAuthStep.OTP -> {
-                            VelaCareLogo(size = 68.dp)
-                            Spacer(modifier = Modifier.height(18.dp))
+                            VelaCareLogo(size = 58.dp)
+                            Spacer(modifier = Modifier.height(14.dp))
 
                             Text(
                                 text = if (isResettingMpin) {
                                     s.mpinResetOtpTitle
                                 } else if (isTelugu) {
-                                    "OTP ధృవీకరించండి"
+                                    "🔐 OTP ధృవీకరించండి"
                                 } else {
-                                    "Verify OTP"
+                                    "🔐 Verify OTP"
                                 },
                                 fontFamily = textFont,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 26.sp,
+                                fontSize = 22.sp,
                                 color = EmPalette.MintBg,
                                 textAlign = TextAlign.Center
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = if (isTelugu) {
-                                    "మొబైల్ నంబర్ $maskedPhone కు పంపిన 4 అంకెల కోడ్ నమోదు చేయండి"
+                                    "మొబైల్ నంబర్ $maskedPhone కు పంపిన 6 అంకెల SMS కోడ్ నమోదు చేయండి"
                                 } else {
-                                    "Enter 4-digit code sent to $maskedPhone"
+                                    "Enter 6-digit SMS code sent to $maskedPhone"
                                 },
                                 fontFamily = textFont,
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.sp,
                                 color = EmPalette.MintBg.copy(alpha = 0.95f),
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = 8.dp)
                             )
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(22.dp))
 
-                            // Crisp high-contrast Demo OTP pill
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = EmPalette.Mint,
-                                border = BorderStroke(1.dp, EmPalette.MintBg.copy(alpha = 0.6f))
-                            ) {
-                                Text(
-                                    text = if (isTelugu) "డెమో OTP: 1234" else "Demo OTP: 1234",
-                                    fontFamily = textFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.5.sp,
-                                    color = EmPalette.Deep,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(28.dp))
-
-                            // 4 Big Cream OTP Boxes
+                            // 6 Responsive Cream OTP Boxes (fits narrow & wide phones cleanly)
                             Row(
-                                modifier = Modifier.offset { IntOffset(shake.value.roundToInt(), 0) },
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset { IntOffset(shake.value.roundToInt(), 0) },
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                for (i in 0..3) {
+                                for (i in 0..5) {
                                     val filled = otpDigits[i].isNotEmpty()
                                     Surface(
-                                        shape = RoundedCornerShape(18.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         color = EmPalette.MintBg,
                                         border = BorderStroke(
-                                            width = if (filled) 2.5.dp else 2.dp,
+                                            width = if (filled) 2.dp else 1.5.dp,
                                             color = if (filled) EmPalette.Orange else EmPalette.Mint
                                         ),
-                                        shadowElevation = 6.dp,
-                                        modifier = Modifier.size(66.dp)
+                                        shadowElevation = 4.dp,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp, max = 52.dp)
+                                            .aspectRatio(0.92f)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             BasicTextField(
                                                 value = otpDigits[i],
                                                 onValueChange = { raw ->
-                                                    if (otpLockSeconds > 0) return@BasicTextField
+                                                    if (otpLockSeconds > 0 || isVerifyingOtp) return@BasicTextField
                                                     val digits = raw.filter { it.isDigit() }
                                                     otpError = null
                                                     when {
                                                         digits.length > 1 -> {
-                                                            val p = digits.take(4)
-                                                            for (idx in 0..3) otpDigits[idx] = p.getOrNull(idx)?.toString().orEmpty()
-                                                            runCatching { otpFocus[p.length.coerceAtMost(3)].requestFocus() }
+                                                            val p = digits.take(6)
+                                                            for (idx in 0..5) otpDigits[idx] = p.getOrNull(idx)?.toString().orEmpty()
+                                                            runCatching { otpFocus[p.length.coerceAtMost(5)].requestFocus() }
                                                         }
                                                         digits.isEmpty() -> otpDigits[i] = ""
                                                         else -> {
                                                             otpDigits[i] = digits.last().toString()
-                                                            if (i < 3) runCatching { otpFocus[i + 1].requestFocus() }
+                                                            if (i < 5) runCatching { otpFocus[i + 1].requestFocus() }
                                                         }
                                                     }
                                                 },
-                                                enabled = otpLockSeconds == 0,
+                                                enabled = otpLockSeconds == 0 && !isVerifyingOtp,
                                                 singleLine = true,
                                                 cursorBrush = SolidColor(EmPalette.Orange),
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                                                 textStyle = TextStyle(
                                                     fontFamily = JakartaFont,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    fontSize = 28.sp,
+                                                    fontSize = 19.sp,
                                                     color = EmPalette.Ink,
                                                     textAlign = TextAlign.Center
                                                 ),
@@ -759,7 +828,7 @@ fun SahayamLoginScreen(
                                 Spacer(modifier = Modifier.height(16.dp))
                                 val alertText = if (otpLockSeconds > 0) {
                                     "${s.mpinOtpLockedMsg} ${otpLockSeconds}s"
-                                } else otpError.orEmpty()
+                                } else otpError!!.localized(isTelugu)
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = EmPalette.Orange.copy(alpha = 0.34f),
@@ -778,57 +847,51 @@ fun SahayamLoginScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(28.dp))
+                            Spacer(modifier = Modifier.height(20.dp))
 
                             // Full-width Orange Verify & Continue Button
                             Button(
                                 onClick = {
-                                    when (val otpRes = userStore.verifyResetOtp(otpDigits.joinToString(""))) {
-                                        is OtpVerifyResult.WrongOtp -> {
-                                            for (i in 0..3) otpDigits[i] = ""
-                                            runCatching { otpFocus[0].requestFocus() }
-                                            otpError = "${s.loginWrongOtp} (${otpRes.remainingAttempts} ${s.mpinAttemptsLeft})"
-                                            triggerShake()
-                                        }
-                                        is OtpVerifyResult.LockedOut -> {
-                                            for (i in 0..3) otpDigits[i] = ""
-                                            otpLockSeconds = otpRes.remainingSeconds
-                                            triggerShake()
-                                        }
-                                        OtpVerifyResult.Success -> {
-                                            val existing = userStore.findExistingUserByPhone(fullNumber)
-                                            if (isResettingMpin) {
-                                                pendingProfile = pendingProfile ?: existing
-                                                newMpinInput = ""
-                                                confirmMpinInput = ""
-                                                setMpinError = null
-                                                step = VelaAuthStep.SET_MPIN
-                                            } else {
-                                                // Go directly to Home (exact flow: Splash -> Login -> OTP -> Home)
-                                                val langName = if (isTelugu) "Telugu" else "English"
-                                                val profile = (existing ?: SahayamUserProfile(
-                                                    name = "Raju",
-                                                    age = "52",
-                                                    role = "Patient",
-                                                    language = langName,
-                                                    healthIssue = "Sugar + BP",
-                                                    countryCode = selectedCountry.code,
-                                                    countryName = selectedCountry.name,
-                                                    mobile = mobileInput,
-                                                    fullNumber = fullNumber,
-                                                    loginTime = System.currentTimeMillis()
-                                                )).copy(
-                                                    language = langName,
-                                                    loginTime = System.currentTimeMillis()
-                                                )
-                                                userStore.saveUser(profile)
-                                                onLoginSuccess(profile)
+                                    val code = otpDigits.joinToString("")
+                                    if (code.length != 6) {
+                                        otpError = PhoneAuthErrorText(
+                                            messageEn = "Please enter the complete 6-digit OTP.",
+                                            messageTe = "దయచేసి 6 అంకెల OTP ను పూర్తిగా నమోదు చేయండి."
+                                        )
+                                        triggerShake()
+                                    } else {
+                                        isVerifyingOtp = true
+                                        otpError = null
+                                        scope.launch {
+                                            val verifyRes = verifyPhoneOtpAndSignIn(
+                                                verificationId = verificationId,
+                                                otpCode = code,
+                                                displayName = pendingProfile?.name ?: userStore.findExistingUserByPhone(fullNumber)?.name ?: "Raju"
+                                            )
+                                            verifyRes.onSuccess { uid ->
+                                                completePhoneSignIn(uid, fullNumber)
+                                            }.onFailure { err ->
+                                                isVerifyingOtp = false
+                                                for (i in 0..5) otpDigits[i] = ""
+                                                runCatching { otpFocus[0].requestFocus() }
+                                                val mapped = mapPhoneAuthError(err)
+                                                when (val rate = userStore.recordOtpVerificationFailure()) {
+                                                    is OtpVerifyResult.LockedOut -> {
+                                                        otpLockSeconds = rate.remainingSeconds
+                                                        otpError = mapped
+                                                    }
+                                                    is OtpVerifyResult.WrongOtp -> {
+                                                        otpError = mapped
+                                                    }
+                                                    OtpVerifyResult.Success -> Unit
+                                                }
+                                                triggerShake()
                                             }
                                         }
                                     }
                                 },
-                                enabled = otpLockSeconds == 0,
-                                shape = RoundedCornerShape(16.dp),
+                                enabled = otpLockSeconds == 0 && !isVerifyingOtp,
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = EmPalette.Orange,
                                     contentColor = EmPalette.White,
@@ -837,15 +900,34 @@ fun SahayamLoginScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(58.dp)
+                                    .heightIn(min = 50.dp)
                                     .testTag("login_verify_button")
                             ) {
-                                Text(
-                                    text = if (isTelugu) "ధృవీకరించి కొనసాగండి" else "Verify & Continue",
-                                    fontFamily = textFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp
-                                )
+                                if (isVerifyingOtp) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = EmPalette.White
+                                        )
+                                        Text(
+                                            text = if (isTelugu) "ధృవీకరిస్తున్నాము..." else "Verifying...",
+                                            fontFamily = textFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.5.sp
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = if (isTelugu) "✅ ధృవీకరించి కొనసాగండి" else "✅ Verify & Continue",
+                                        fontFamily = textFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(18.dp))
@@ -865,15 +947,20 @@ fun SahayamLoginScreen(
                             } else {
                                 TextButton(
                                     onClick = {
-                                        for (i in 0..3) otpDigits[i] = ""
-                                        resendSeconds = 28
-                                        otpError = null
-                                        runCatching { otpFocus[0].requestFocus() }
+                                        val validE164 = buildValidatedE164("+91", mobileInput)
+                                        if (validE164 != null && !isSendingOtp) {
+                                            dispatchPhoneOtp(true, validE164, mobileInput, isResettingMpin)
+                                        }
                                     },
+                                    enabled = !isSendingOtp && !isVerifyingOtp,
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Text(
-                                        text = if (isTelugu) "OTP మళ్ళీ పంపండి" else "Resend OTP",
+                                        text = if (isSendingOtp) {
+                                            if (isTelugu) "మళ్ళీ పంపుతున్నాము..." else "Resending..."
+                                        } else {
+                                            if (isTelugu) "OTP మళ్ళీ పంపండి" else "Resend OTP"
+                                        },
                                         fontFamily = textFont,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.5.sp,
@@ -1006,16 +1093,16 @@ fun SahayamLoginScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 TextButton(
                                     onClick = {
-                                        selectedCountry = LOGIN_COUNTRIES.find { it.code == targetUser.countryCode } ?: LOGIN_COUNTRIES.first()
-                                        mobileInput = targetUser.mobile
-                                        for (i in 0..3) { mpinDigits[i] = ""; otpDigits[i] = "" }
+                                        val cleanDigits = targetUser.mobile.filter { it.isDigit() }.takeLast(10)
+                                        val e164 = buildValidatedE164("+91", cleanDigits) ?: targetUser.fullNumber
+                                        for (i in 0..3) mpinDigits[i] = ""
+                                        for (i in 0..5) otpDigits[i] = ""
                                         mpinError = null
                                         otpError = null
-                                        resendSeconds = 28
                                         pendingProfile = targetUser
-                                        isResettingMpin = true
-                                        step = VelaAuthStep.OTP
+                                        dispatchPhoneOtp(false, e164, cleanDigits, true)
                                     },
+                                    enabled = !isSendingOtp,
                                     modifier = Modifier.heightIn(min = 48.dp).testTag("login_forgot_mpin_button")
                                 ) {
                                     Text(s.mpinForgotButton, fontFamily = textFont, fontWeight = FontWeight.Bold, color = EmPalette.Mint)

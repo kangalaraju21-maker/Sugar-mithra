@@ -100,16 +100,16 @@ object LocationUtils {
         val cleanName = patientName.trim()
         val cleanArea = areaName.trim()
         return buildString {
-            append("నమస్కారం $storeName గారు,")
-            if (cleanName.isNotEmpty()) append("\nపేరు: $cleanName")
-            if (cleanArea.isNotEmpty()) append("\nప్రాంతం: $cleanArea")
-            append("\nనాకు ఈ మందులు కావాలి (Sahayam Tele-Order):")
+            append("నమస్తే $storeName గారు 🙏")
+            if (cleanName.isNotEmpty()) append("\n👤 పేరు: $cleanName")
+            if (cleanArea.isNotEmpty()) append("\n📍 ప్రాంతం: $cleanArea")
+            append("\n\n💊 నాకు ఈ మందులు రీఫిల్ కావాలి (VelaCare):")
             if (medicinesSummary.isNotBlank()) {
                 append("\n$medicinesSummary")
             } else {
                 append("\nదయచేసి అందుబాటులో ఉన్నాయో లేదో తెలియజేయండి.")
             }
-            append("\nహోమ్ డెలివరీ లేదా పికప్ వివరాలు చెప్పగలరు.")
+            append("\n\n🚚 హోమ్ డెలివరీ లేదా పికప్ వివరాలు & ధర చెప్పగలరు. ధన్యవాదాలు!")
         }
     }
 

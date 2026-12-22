@@ -159,7 +159,7 @@ object AppStrings {
     fun of(lang: AppLanguage): LocalizedStrings = when (lang) {
         AppLanguage.TE -> LocalizedStrings(
             appTitle = "సహాయం",
-            greeting = "నమస్కారం, ఏం చేయాలి?",
+            greeting = "నమస్తే, ఏం చేయాలి? 🙏",
             disclaimerPrimary = "ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు",
             disclaimerSecondary = "",
             sugarTitle = "షుగర్ నమోదు",
@@ -197,7 +197,7 @@ object AppStrings {
         )
         AppLanguage.EN -> LocalizedStrings(
             appTitle = "Sahayam",
-            greeting = "Hello, what would you like to do?",
+            greeting = "Hello, what would you like to do? 🙏",
             disclaimerPrimary = "Not a substitute for doctor advice",
             disclaimerSecondary = "",
             sugarTitle = "Sugar Log",
@@ -235,7 +235,7 @@ object AppStrings {
         )
         AppLanguage.HI -> LocalizedStrings(
             appTitle = "सहायम",
-            greeting = "नमस्ते, आज क्या करना है?",
+            greeting = "नमस्ते, आज क्या करना है? 🙏",
             disclaimerPrimary = "यह डॉक्टर की सलाह का विकल्प नहीं है",
             disclaimerSecondary = "",
             sugarTitle = "शुगर दर्ज करें",
@@ -273,7 +273,7 @@ object AppStrings {
         )
         AppLanguage.TA -> LocalizedStrings(
             appTitle = "சஹாயம்",
-            greeting = "வணக்கம், என்ன செய்ய வேண்டும்?",
+            greeting = "வணக்கம், என்ன செய்ய வேண்டும்? 🙏",
             disclaimerPrimary = "இது மருத்துவர் ஆலோசனைக்கு மாற்று அல்ல",
             disclaimerSecondary = "",
             sugarTitle = "சர்க்கரை பதிவு",
@@ -311,7 +311,7 @@ object AppStrings {
         )
         AppLanguage.KN -> LocalizedStrings(
             appTitle = "ಸಹಾಯಂ",
-            greeting = "ನಮಸ್ಕಾರ, ಏನು ಮಾಡಬೇಕು?",
+            greeting = "ನಮಸ್ಕಾರ, ಏನು ಮಾಡಬೇಕು? 🙏",
             disclaimerPrimary = "ಇದು ವೈದ್ಯರ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ",
             disclaimerSecondary = "",
             sugarTitle = "ಶುಗರ್ ದಾಖಲೆ",
@@ -349,7 +349,7 @@ object AppStrings {
         )
         AppLanguage.ES -> LocalizedStrings(
             appTitle = "Sahayam",
-            greeting = "Hola, ¿qué desea hacer?",
+            greeting = "Hola, ¿qué desea hacer? 🙏",
             disclaimerPrimary = "No sustituye el consejo médico",
             disclaimerSecondary = "",
             sugarTitle = "Registro Azúcar",

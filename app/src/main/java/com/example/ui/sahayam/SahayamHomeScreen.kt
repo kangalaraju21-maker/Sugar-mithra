@@ -175,9 +175,9 @@ fun SahayamHomeScreen(
             .background(EmPalette.MintBg)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("sahayam_home_screen"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         // 1. Top Bar: Logo | Bell | Profile Photo
         Row(
@@ -187,16 +187,16 @@ fun SahayamHomeScreen(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                VelaCareLogo(size = 44.dp, showBorder = true)
+                VelaCareLogo(size = 38.dp, showBorder = true)
                 Column {
-                    VelaCareWordmark(fontSize = 20.sp, onDark = false)
+                    VelaCareWordmark(fontSize = 18.sp, onDark = false)
                     Text(
                         text = "Sugar BP Reminder",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 11.5.sp,
+                        fontSize = 10.5.sp,
                         color = EmPalette.Muted
                     )
                 }
@@ -252,27 +252,27 @@ fun SahayamHomeScreen(
             }
         }
 
-        // 2. Greeting (Single Language Only — e.g. Hello Raju)
+        // 2. Greeting (e.g. నమస్తే Raju 🙏 / Hello Raju 🙏)
         Text(
-            text = "${if (activeLang == AppLanguage.TE) "నమస్కారం" else "Hello"} ${user.name}",
+            text = "${s.homeGreetingPrefix} ${user.name} 🙏",
             fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 25.sp,
+            fontSize = 20.sp,
             color = EmPalette.Ink
         )
 
-        // 3. Premium Deep Green Summary Card
+        // 3. Deep Green Summary Card
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(18.dp),
             color = EmPalette.Deep,
-            shadowElevation = 8.dp,
+            shadowElevation = 4.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(EmPalette.HeaderGradient)
-                    .padding(20.dp)
+                    .padding(14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -288,28 +288,28 @@ fun SahayamHomeScreen(
                                 text = s.homeTodayStatus,
                                 fontFamily = NotoTeluguFont,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
+                                fontSize = 10.5.sp,
                                 color = EmPalette.Mint,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = if (activeLang == AppLanguage.TE) {
-                                if (!sugarHigh && !bpHigh) "అన్నీ సాధారణంగా ఉన్నాయి" else "డాక్టర్‌ను సంప్రదించండి"
+                                if (!sugarHigh && !bpHigh) "అన్నీ సాధారణంగా ఉన్నాయి ✅" else "డాక్టర్‌ను సంప్రదించండి ⚠️"
                             } else {
-                                if (!sugarHigh && !bpHigh) "Everything looks normal" else s.homeConsultDoctor
+                                if (!sugarHigh && !bpHigh) "Everything looks normal ✅" else s.homeConsultDoctor
                             },
                             fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
+                            fontSize = 16.5.sp,
                             color = EmPalette.White
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "${s.homeMedsLabel}: $takenCount/${medicines.size}  •  ${s.homeWaterLabel}: $waterGlasses/$waterGoal",
                             fontFamily = NotoTeluguFont,
-                            fontSize = 14.sp,
+                            fontSize = 12.sp,
                             color = EmPalette.Mint
                         )
                     }
@@ -328,7 +328,7 @@ fun SahayamHomeScreen(
                         shape = CircleShape,
                         color = EmPalette.White,
                         modifier = Modifier
-                            .size(54.dp)
+                            .size(48.dp)
                             .testTag("home_voice_summary_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -336,7 +336,7 @@ fun SahayamHomeScreen(
                                 imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                                 contentDescription = "Read summary",
                                 tint = EmPalette.Primary,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -344,10 +344,10 @@ fun SahayamHomeScreen(
             }
         }
 
-        // 4. Two Big Reading Cards: Sugar & BP
+        // 4. Two Reading Cards: Sugar & BP
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             EmeraldMintInfoCard(
                 onClick = { onSelectTab(SahayamTab.ADD) },
@@ -355,7 +355,7 @@ fun SahayamHomeScreen(
                     .weight(1f)
                     .testTag("home_sugar_card")
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -365,7 +365,7 @@ fun SahayamHomeScreen(
                             shape = CircleShape,
                             color = EmPalette.White,
                             border = BorderStroke(1.dp, EmPalette.Border),
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_sugar_icon_1797827055743),
@@ -380,21 +380,21 @@ fun SahayamHomeScreen(
                         text = s.homeSugar,
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontSize = 13.5.sp,
                         color = EmPalette.Deep
                     )
                     Text(
                         text = "$sugarValue",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 30.sp,
+                        fontSize = 24.sp,
                         color = if (sugarHigh) EmPalette.AlertRed else EmPalette.Ink
                     )
                     Text(
                         text = "mg/dL",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = EmPalette.Muted
                     )
                 }
@@ -406,7 +406,7 @@ fun SahayamHomeScreen(
                     .weight(1f)
                     .testTag("home_bp_card")
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -416,7 +416,7 @@ fun SahayamHomeScreen(
                             shape = CircleShape,
                             color = EmPalette.White,
                             border = BorderStroke(1.dp, EmPalette.Border),
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_bp_icon_1797827056471),
@@ -431,21 +431,21 @@ fun SahayamHomeScreen(
                         text = s.homeBp,
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontSize = 13.5.sp,
                         color = EmPalette.Deep
                     )
                     Text(
                         text = "$sysVal/$diaVal",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 26.sp,
+                        fontSize = 20.sp,
                         color = if (bpHigh) EmPalette.AlertRed else EmPalette.Ink
                     )
                     Text(
                         text = "mmHg",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = EmPalette.Muted
                     )
                 }
@@ -457,17 +457,17 @@ fun SahayamHomeScreen(
             onClick = { onSelectTab(SahayamTab.REPORTS) },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (activeLang == AppLanguage.TE) "7 రోజుల షుగర్ ట్రెండ్" else "7-Day Sugar Trend",
+                        text = if (activeLang == AppLanguage.TE) "📈 7 రోజుల షుగర్ ట్రెండ్" else "📈 7-Day Sugar Trend",
                         fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
+                        fontSize = 14.5.sp,
                         color = EmPalette.Deep
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -475,22 +475,22 @@ fun SahayamHomeScreen(
                             text = s.homeReportsLink,
                             fontFamily = NotoTeluguFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 11.5.sp,
                             color = EmPalette.Primary
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
                             tint = EmPalette.Primary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 EmeraldTrendChart(
                     primaryValues = weekSugar,
                     labels = weekLabels,
-                    height = 120.dp
+                    height = 100.dp
                 )
             }
         }
@@ -500,11 +500,11 @@ fun SahayamHomeScreen(
             text = s.homeQuickActions,
             fontFamily = NotoTeluguFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 19.sp,
+            fontSize = 15.5.sp,
             color = EmPalette.Deep
         )
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickActionTile(
                     icon = Icons.Rounded.AddCircleOutline,
                     imageRes = R.drawable.img_sugar_icon_1797827055743,
@@ -520,7 +520,7 @@ fun SahayamHomeScreen(
                     modifier = Modifier.weight(1f).testTag("home_action_medicine")
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickActionTile(
                     icon = Icons.Rounded.Assessment,
                     imageRes = R.drawable.img_graph_icon_1797827056585,
@@ -540,7 +540,7 @@ fun SahayamHomeScreen(
 
         // 7. Daily Water Intake Tracker Card
         EmeraldCard(modifier = Modifier.fillMaxWidth().testTag("home_water_card")) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -548,14 +548,14 @@ fun SahayamHomeScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = EmPalette.Mint,
                             border = BorderStroke(1.dp, EmPalette.Border),
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_water_glass_icon_1797933567323),
@@ -568,7 +568,7 @@ fun SahayamHomeScreen(
                             text = s.homeWaterTracker,
                             fontFamily = NotoTeluguFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
+                            fontSize = 14.5.sp,
                             color = EmPalette.Deep
                         )
                     }
@@ -580,12 +580,12 @@ fun SahayamHomeScreen(
                     trackColor = EmPalette.Mint,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
+                        .height(7.dp)
                         .clip(RoundedCornerShape(999.dp))
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
@@ -595,7 +595,7 @@ fun SahayamHomeScreen(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Remove, "Remove glass", tint = EmPalette.Deep)
+                            Icon(Icons.Rounded.Remove, "Remove glass", tint = EmPalette.Deep, modifier = Modifier.size(20.dp))
                         }
                     }
                     Button(
@@ -615,11 +615,11 @@ fun SahayamHomeScreen(
                                 1
                             )
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
-                        modifier = Modifier.weight(1f).height(48.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
-                        Text(s.homeAddGlass, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = EmPalette.White)
+                        Text(s.homeAddGlass, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = EmPalette.White)
                     }
                 }
             }
@@ -631,15 +631,15 @@ fun SahayamHomeScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(12.dp),
                 verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
                     shape = CircleShape,
                     color = EmPalette.IconYellow,
                     border = BorderStroke(1.dp, EmPalette.Border),
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_health_tip_bulb_icon_1797933565902),
@@ -648,20 +648,20 @@ fun SahayamHomeScreen(
                         modifier = Modifier.fillMaxSize().clip(CircleShape)
                     )
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = s.homeHealthTipTitle,
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp,
+                        fontSize = 12.sp,
                         color = EmPalette.Deep
                     )
                     Text(
                         text = dailyTip,
                         fontFamily = NotoTeluguFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
                         color = EmPalette.Ink
                     )
                 }
@@ -669,61 +669,61 @@ fun SahayamHomeScreen(
                     imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                     contentDescription = "Listen",
                     tint = EmPalette.Primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
 
-        // 9. More Daily Care Features (Pure Single-Language + Emoji Icons!)
+        // 9. More Daily Care Features
         Text(
             text = s.homeMoreTools,
             fontFamily = NotoTeluguFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 19.sp,
+            fontSize = 15.5.sp,
             color = EmPalette.Deep
         )
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            Column(modifier = Modifier.padding(vertical = 2.dp)) {
                 CareRow(Icons.AutoMirrored.Rounded.DirectionsWalk, s.homeToolWalking, imageRes = R.drawable.img_walking_shoes_icon_1797933515972) { onOpenOverlay(SahayamOverlay.WALKING) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.Restaurant, s.homeToolFood, imageRes = R.drawable.img_nutrition_bowl_icon_1797933541062) { onOpenOverlay(SahayamOverlay.FOOD) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.Science, s.homeToolTests, imageRes = R.drawable.img_diagnostic_lab_1797932969099) { onOpenOverlay(SahayamOverlay.TESTS) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.Sick, s.homeToolSymptoms, imageRes = R.drawable.img_symptom_check_icon_1797933518201) { onOpenOverlay(SahayamOverlay.SYMPTOMS) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.MedicalServices, s.homeToolFirstAid, imageRes = R.drawable.img_firstaid_mother_1797913272212) { onOpenOverlay(SahayamOverlay.FIRST_AID) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.LocalHospital, s.homeToolClinics, imageRes = R.drawable.img_hospital_building_1797913271419) { onOpenOverlay(SahayamOverlay.CLINICS) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.Groups, s.homeToolFamily, imageRes = R.drawable.img_family_group_icon_1797933515877) { onOpenOverlay(SahayamOverlay.FAMILY) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.CardGiftcard, s.homeToolReferral, imageRes = R.drawable.img_referral_gift_icon_1797933518467) { onOpenOverlay(SahayamOverlay.REFERRAL) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.WorkspacePremium, s.homeToolUpgrade, imageRes = R.drawable.img_premium_crown_icon_1797933539328) { onOpenOverlay(SahayamOverlay.FAMILY_PLUS) }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.Badge, s.homeToolEmergencyCard, imageRes = R.drawable.img_health_shield_1797913273586) { onOpenOverlay(SahayamOverlay.EMERGENCY_CARD) }
             }
         }
 
-        // 10. Big 1-Tap Emergency Ambulance Call Button
+        // 10. 1-Tap Emergency Ambulance Call Button
         Button(
             onClick = {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$emergencyNumber")))
                 }
             },
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = EmPalette.AlertRed),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
+                .heightIn(min = 48.dp)
                 .testTag("home_sos_button")
         ) {
             Surface(
                 shape = CircleShape,
                 color = EmPalette.White,
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(28.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_emergency_ambulance_1797932589315),
@@ -732,17 +732,17 @@ fun SahayamHomeScreen(
                     modifier = Modifier.fillMaxSize().clip(CircleShape)
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "${s.homeEmergencyCall} $emergencyNumber",
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
+                fontSize = 14.5.sp,
                 color = EmPalette.White
             )
         }
 
-        Spacer(modifier = Modifier.navigationBarsPadding().height(116.dp))
+        Spacer(modifier = Modifier.navigationBarsPadding().height(88.dp))
     }
 
     if (showReminderDialog) {
@@ -809,21 +809,21 @@ private fun QuickActionTile(
 ) {
     EmeraldCard(
         onClick = onClick,
-        cornerRadius = 20.dp,
-        modifier = modifier.heightIn(min = 82.dp)
+        cornerRadius = 14.dp,
+        modifier = modifier.heightIn(min = 58.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = EmPalette.IconCircle,
                 border = BorderStroke(1.dp, EmPalette.Border),
-                modifier = Modifier.size(46.dp)
+                modifier = Modifier.size(36.dp)
             ) {
                 if (imageRes != null) {
                     Image(
@@ -834,7 +834,7 @@ private fun QuickActionTile(
                     )
                 } else {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = title, tint = EmPalette.Primary, modifier = Modifier.size(24.dp))
+                        Icon(icon, contentDescription = title, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -842,7 +842,7 @@ private fun QuickActionTile(
                 text = title,
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.5.sp,
+                fontSize = 12.5.sp,
                 color = EmPalette.Deep,
                 maxLines = 2
             )
@@ -860,22 +860,22 @@ private fun CareRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f)
         ) {
             Surface(
                 shape = CircleShape,
                 color = EmPalette.IconCircle,
                 border = BorderStroke(1.dp, EmPalette.Border),
-                modifier = Modifier.size(42.dp)
+                modifier = Modifier.size(34.dp)
             ) {
                 if (imageRes != null) {
                     Image(
@@ -886,7 +886,7 @@ private fun CareRow(
                     )
                 } else {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
+                        Icon(icon, null, tint = EmPalette.Primary, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -894,10 +894,10 @@ private fun CareRow(
                 text = title,
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.5.sp,
+                fontSize = 13.5.sp,
                 color = EmPalette.Deep
             )
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = EmPalette.Muted)
+        Icon(Icons.Rounded.ChevronRight, null, tint = EmPalette.Muted, modifier = Modifier.size(20.dp))
     }
 }

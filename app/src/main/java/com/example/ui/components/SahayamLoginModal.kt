@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -85,9 +86,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.SahayamUserProfile
 import com.example.data.SahayamUserStore
+import com.example.firebase.PhoneAuthEvent
+import com.example.firebase.buildValidatedE164
+import com.example.firebase.mapPhoneAuthError
+import com.example.firebase.savePhoneUserToFirestore
+import com.example.firebase.startPhoneVerification
+import com.example.firebase.verifyPhoneOtpAndSignIn
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
+import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -99,7 +107,6 @@ private val ModalWhite = Color(0xFFFFFFFF)       // White
 private val ModalInk = Color(0xFF0F172A)         // Dark Slate Text
 private val ModalMuted = Color(0xFF475569)       // Neutral Slate Subtitle
 private val ModalBorder = Color(0xFFE2E8F0)      // Border Grey
-private const val DEMO_OTP_CODE = "1234"
 
 private data class ModalCountry(
     val flag: String,
@@ -139,9 +146,7 @@ private val HEALTH_ISSUE_OPTIONS = listOf("Sugar", "BP", "Sugar + BP", "None")
 private enum class LoginModalStep { MOBILE, OTP, PROFILE }
 
 /**
- * Centered Mobile OTP Login Modal (Compose equivalent of SahayamLoginModal.jsx).
- * Strict single-color Emerald system (#0F766E / #CCFBF1 / #FFFFFF / #0F172A / #E2E8F0),
- * zero gradients, 24.dp radius, 3-step elderly-friendly flow, Demo OTP 1234 (local preview only).
+ * Centered Mobile OTP Login Modal backed by real Firebase Phone Auth.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -161,9 +166,14 @@ fun SahayamLoginModal(
     var mobileInput by remember { mutableStateOf("") }
     var mobileError by remember { mutableStateOf<String?>(null) }
 
-    // Step 2: 4-box OTP state
-    val otpDigits = remember { mutableStateListOf("", "", "", "") }
-    val otpFocus = remember { List(4) { FocusRequester() } }
+    // Step 2: 6-box real Firebase Phone Auth OTP state
+    val otpDigits = remember { mutableStateListOf("", "", "", "", "", "") }
+    val otpFocus = remember { List(6) { FocusRequester() } }
+    var verificationId by remember { mutableStateOf("") }
+    var forceResendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
+    var verifiedUid by remember { mutableStateOf("") }
+    var isSendingOtp by remember { mutableStateOf(false) }
+    var isVerifyingOtp by remember { mutableStateOf(false) }
     var otpError by remember { mutableStateOf<String?>(null) }
     var resendSeconds by remember { mutableIntStateOf(30) }
     val shakeOffset = remember { Animatable(0f) }
@@ -546,22 +556,47 @@ fun SahayamLoginModal(
 
                             Button(
                                 onClick = {
-                                    val len = mobileInput.length
-                                    if (len < selectedCountry.minDigits || len > selectedCountry.maxDigits) {
-                                        val req = if (selectedCountry.minDigits == selectedCountry.maxDigits) {
-                                            "${selectedCountry.minDigits}"
-                                        } else {
-                                            "${selectedCountry.minDigits}-${selectedCountry.maxDigits}"
-                                        }
-                                        mobileError = "${selectedCountry.name} (${selectedCountry.code}) కు $req అంకెల మొబైల్ నంబర్ ఇవ్వండి."
+                                    val validE164 = buildValidatedE164(selectedCountry.code, mobileInput)
+                                    if (validE164 == null) {
+                                        mobileError = "Please enter a valid mobile number / సరైన మొబైల్ నంబర్ ఇవ్వండి."
                                     } else {
                                         mobileError = null
-                                        otpDigits[0] = ""; otpDigits[1] = ""; otpDigits[2] = ""; otpDigits[3] = ""
-                                        otpError = null
-                                        resendSeconds = 30
-                                        step = LoginModalStep.OTP
+                                        isSendingOtp = true
+                                        startPhoneVerification(context, validE164) { event ->
+                                            when (event) {
+                                                is PhoneAuthEvent.CodeSent -> {
+                                                    isSendingOtp = false
+                                                    verificationId = event.verificationId
+                                                    forceResendToken = event.resendToken
+                                                    for (idx in 0..5) otpDigits[idx] = ""
+                                                    otpError = null
+                                                    resendSeconds = 30
+                                                    step = LoginModalStep.OTP
+                                                }
+                                                is PhoneAuthEvent.Verified -> {
+                                                    isSendingOtp = false
+                                                    verifiedUid = event.uid
+                                                    scope.launch {
+                                                        val existing = userStore.findExistingUserByPhone(validE164)
+                                                        savePhoneUserToFirestore(context, event.uid, validE164, existing?.name)
+                                                        if (existing != null) {
+                                                            val updated = existing.copy(uid = event.uid, loginTime = System.currentTimeMillis())
+                                                            userStore.saveUser(updated)
+                                                            onLoginSuccess(updated)
+                                                        } else {
+                                                            step = LoginModalStep.PROFILE
+                                                        }
+                                                    }
+                                                }
+                                                is PhoneAuthEvent.Error -> {
+                                                    isSendingOtp = false
+                                                    mobileError = event.messageEn
+                                                }
+                                            }
+                                        }
                                     }
                                 },
+                                enabled = !isSendingOtp,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ModalPrimary,
@@ -569,15 +604,19 @@ fun SahayamLoginModal(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("login_modal_send_otp_button")
                             ) {
-                                Text(
-                                    text = "OTP పంపించండి / Send OTP",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp
-                                )
+                                if (isSendingOtp) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ModalWhite)
+                                } else {
+                                    Text(
+                                        text = "OTP పంపించండి / Send OTP",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp
+                                    )
+                                }
                             }
                         }
 
@@ -599,40 +638,37 @@ fun SahayamLoginModal(
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = ModalLightGreen,
-                                border = BorderStroke(1.dp, ModalBorder)
-                            ) {
-                                Text(
-                                    text = "Demo OTP: $DEMO_OTP_CODE (Offline Preview / SMS కాదు)",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = ModalPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                )
-                            }
+                            Text(
+                                text = "Enter 6-digit SMS OTP / 6 అంకెల SMS OTP నమోదు చేయండి",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                color = ModalMuted,
+                                textAlign = TextAlign.Center
+                            )
 
                             Spacer(modifier = Modifier.height(20.dp))
 
-                            // 4 big 60x60dp OTP boxes with shake animation, auto-advance, backspace & paste
+                            // 6 responsive OTP boxes with shake animation, auto-advance, backspace & paste
                             Row(
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
                                     .testTag("login_modal_otp_row"),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                for (i in 0..3) {
+                                for (i in 0..5) {
                                     Surface(
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         color = if (otpDigits[i].isNotEmpty()) ModalLightGreen else ModalWhite,
                                         border = BorderStroke(
                                             width = 2.dp,
                                             color = if (otpDigits[i].isNotEmpty()) ModalPrimary else ModalBorder
                                         ),
-                                        modifier = Modifier.size(60.dp)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 50.dp, max = 58.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             BasicTextField(
@@ -642,22 +678,17 @@ fun SahayamLoginModal(
                                                     otpError = null
                                                     when {
                                                         digits.length > 1 -> {
-                                                            // Full OTP paste support
-                                                            val pasted = digits.take(4)
-                                                            for (idx in 0..3) {
+                                                            val pasted = digits.take(6)
+                                                            for (idx in 0..5) {
                                                                 otpDigits[idx] = pasted.getOrNull(idx)?.toString().orEmpty()
                                                             }
-                                                            val focusIdx = pasted.length.coerceAtMost(3)
+                                                            val focusIdx = pasted.length.coerceAtMost(5)
                                                             runCatching { otpFocus[focusIdx].requestFocus() }
                                                         }
-                                                        digits.isEmpty() -> {
-                                                            otpDigits[i] = ""
-                                                        }
+                                                        digits.isEmpty() -> otpDigits[i] = ""
                                                         else -> {
                                                             otpDigits[i] = digits.last().toString()
-                                                            if (i < 3) {
-                                                                runCatching { otpFocus[i + 1].requestFocus() }
-                                                            }
+                                                            if (i < 5) runCatching { otpFocus[i + 1].requestFocus() }
                                                         }
                                                     }
                                                 },
@@ -667,7 +698,7 @@ fun SahayamLoginModal(
                                                 textStyle = TextStyle(
                                                     fontFamily = JakartaFont,
                                                     fontWeight = FontWeight.Bold,
-                                                    fontSize = 24.sp,
+                                                    fontSize = 21.sp,
                                                     color = ModalInk,
                                                     textAlign = TextAlign.Center
                                                 ),
@@ -683,9 +714,7 @@ fun SahayamLoginModal(
                                                             otpDigits[i - 1] = ""
                                                             runCatching { otpFocus[i - 1].requestFocus() }
                                                             true
-                                                        } else {
-                                                            false
-                                                        }
+                                                        } else false
                                                     }
                                                     .testTag("login_modal_otp_box_$i")
                                             )
@@ -700,7 +729,7 @@ fun SahayamLoginModal(
                                     text = otpError.orEmpty(),
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     color = ModalInk,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier
@@ -724,11 +753,40 @@ fun SahayamLoginModal(
                             } else {
                                 TextButton(
                                     onClick = {
-                                        otpDigits[0] = ""; otpDigits[1] = ""; otpDigits[2] = ""; otpDigits[3] = ""
+                                        val validE164 = buildValidatedE164(selectedCountry.code, mobileInput) ?: return@TextButton
+                                        isSendingOtp = true
                                         otpError = null
-                                        resendSeconds = 30
-                                        runCatching { otpFocus[0].requestFocus() }
+                                        startPhoneVerification(context, validE164, forceResendToken) { event ->
+                                            isSendingOtp = false
+                                            when (event) {
+                                                is PhoneAuthEvent.CodeSent -> {
+                                                    verificationId = event.verificationId
+                                                    forceResendToken = event.resendToken
+                                                    for (idx in 0..5) otpDigits[idx] = ""
+                                                    resendSeconds = 30
+                                                    runCatching { otpFocus[0].requestFocus() }
+                                                }
+                                                is PhoneAuthEvent.Verified -> {
+                                                    verifiedUid = event.uid
+                                                    scope.launch {
+                                                        val existing = userStore.findExistingUserByPhone(validE164)
+                                                        savePhoneUserToFirestore(context, event.uid, validE164, existing?.name)
+                                                        if (existing != null) {
+                                                            val updated = existing.copy(uid = event.uid, loginTime = System.currentTimeMillis())
+                                                            userStore.saveUser(updated)
+                                                            onLoginSuccess(updated)
+                                                        } else {
+                                                            step = LoginModalStep.PROFILE
+                                                        }
+                                                    }
+                                                }
+                                                is PhoneAuthEvent.Error -> {
+                                                    otpError = event.messageEn
+                                                }
+                                            }
+                                        }
                                     },
+                                    enabled = !isSendingOtp && !isVerifyingOtp,
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag("login_modal_resend_otp")
@@ -748,21 +806,35 @@ fun SahayamLoginModal(
                             Button(
                                 onClick = {
                                     val entered = otpDigits.joinToString("")
-                                    if (entered != DEMO_OTP_CODE) {
-                                        otpError = "OTP తప్పు, మళ్ళీ try చేయండి"
+                                    if (entered.length != 6) {
+                                        otpError = "6 అంకెల OTP నమోదు చేయండి / Enter 6-digit OTP"
                                         triggerShake()
                                     } else {
+                                        isVerifyingOtp = true
                                         otpError = null
-                                        val existing = userStore.findExistingUserByPhone(fullNumber)
-                                        if (existing != null) {
-                                            val updated = existing.copy(loginTime = System.currentTimeMillis())
-                                            userStore.saveUser(updated)
-                                            onLoginSuccess(updated)
-                                        } else {
-                                            step = LoginModalStep.PROFILE
+                                        scope.launch {
+                                            val res = verifyPhoneOtpAndSignIn(verificationId, entered)
+                                            res.onSuccess { uid ->
+                                                verifiedUid = uid
+                                                val existing = userStore.findExistingUserByPhone(fullNumber)
+                                                savePhoneUserToFirestore(context, uid, fullNumber, existing?.name)
+                                                isVerifyingOtp = false
+                                                if (existing != null) {
+                                                    val updated = existing.copy(uid = uid, loginTime = System.currentTimeMillis())
+                                                    userStore.saveUser(updated)
+                                                    onLoginSuccess(updated)
+                                                } else {
+                                                    step = LoginModalStep.PROFILE
+                                                }
+                                            }.onFailure { err ->
+                                                isVerifyingOtp = false
+                                                otpError = mapPhoneAuthError(err).messageEn
+                                                triggerShake()
+                                            }
                                         }
                                     }
                                 },
+                                enabled = !isVerifyingOtp,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ModalPrimary,
@@ -770,15 +842,19 @@ fun SahayamLoginModal(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("login_modal_verify_button")
                             ) {
-                                Text(
-                                    text = "Verify & Login / లాగిన్ అవ్వండి",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp
-                                )
+                                if (isVerifyingOtp) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ModalWhite)
+                                } else {
+                                    Text(
+                                        text = "Verify & Login / లాగిన్ అవ్వండి",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp
+                                    )
+                                }
                             }
                         }
 
@@ -991,6 +1067,7 @@ fun SahayamLoginModal(
                                             profileError = "సరైన వయసు ఇవ్వండి (1-120) / Enter valid age"
                                         else -> {
                                             val profile = SahayamUserProfile(
+                                                uid = verifiedUid,
                                                 name = cleanName,
                                                 age = ageText,
                                                 role = selectedRole,
@@ -1003,6 +1080,11 @@ fun SahayamLoginModal(
                                                 loginTime = System.currentTimeMillis()
                                             )
                                             userStore.saveUser(profile)
+                                            if (verifiedUid.isNotBlank()) {
+                                                scope.launch {
+                                                    savePhoneUserToFirestore(context, verifiedUid, fullNumber, cleanName)
+                                                }
+                                            }
                                             onLoginSuccess(profile)
                                         }
                                     }
@@ -1014,7 +1096,7 @@ fun SahayamLoginModal(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("login_modal_continue_button")
                             ) {
                                 Text(

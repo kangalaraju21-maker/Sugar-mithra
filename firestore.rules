@@ -50,6 +50,7 @@ service cloud.firestore {
 
     function isValidUserProfile(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        (!('phoneNumber' in data) || data.phoneNumber == null || (data.phoneNumber is string && data.phoneNumber.size() >= 7 && data.phoneNumber.size() <= 20 && data.phoneNumber.matches('^\\+?[0-9]{7,19}$'))) &&
         (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 80)) &&
         (!('areaName' in data) || data.areaName == null || (data.areaName is string && data.areaName.size() <= 80)) &&
         isValidTimestamp(data.createdAt) &&
@@ -111,7 +112,7 @@ service cloud.firestore {
         isValidId(userId) &&
         incoming().userId == request.auth.uid &&
         incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['userId', 'displayName', 'areaName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'phoneNumber', 'displayName', 'areaName', 'createdAt', 'updatedAt']) &&
         isValidUserProfile(incoming());
 
       allow update: if isOwner(userId) &&
@@ -119,7 +120,7 @@ service cloud.firestore {
         isValidUserProfile(incoming()) &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'areaName', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['phoneNumber', 'displayName', 'areaName', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
     }

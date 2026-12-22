@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -104,7 +106,8 @@ fun SahayamMedicineScreen(
     onToggleTaken: (MedicineEntity) -> Unit,
     onUpdateTabletsLeft: (MedicineEntity, Int) -> Unit,
     onAddMedicine: (name: String, timeLabel: String, category: MedicineCategory, dose: String, whenToTake: String) -> Unit,
-    onDeleteMedicine: (MedicineEntity) -> Unit
+    onDeleteMedicine: (MedicineEntity) -> Unit,
+    onRefillOrder: (MedicineEntity) -> Unit = {}
 ) {
     val context = LocalContext.current
     val s = LocalSahayamStrings.current
@@ -135,9 +138,9 @@ fun SahayamMedicineScreen(
             .background(EmPalette.MintBg)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("sahayam_medicine_screen"),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -146,21 +149,21 @@ fun SahayamMedicineScreen(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = EmPalette.IconYellow,
                     border = BorderStroke(1.dp, EmPalette.Border),
                     shadowElevation = 2.dp,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.tablet_logo_png_1797915129421),
                         contentDescription = "Tablet logo",
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                     )
                 }
                 Column {
@@ -168,13 +171,13 @@ fun SahayamMedicineScreen(
                         text = s.medsTitle,
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 21.sp,
+                        fontSize = 18.sp,
                         color = EmPalette.Deep
                     )
                     Text(
                         text = "💊 $takenCount/${medicines.size} ${s.taken}",
                         fontFamily = fontFamily,
-                        fontSize = 12.5.sp,
+                        fontSize = 11.sp,
                         color = EmPalette.Muted
                     )
                 }
@@ -192,27 +195,27 @@ fun SahayamMedicineScreen(
                         showAddDialog = true
                     }
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = EmPalette.Orange,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("medicine_add_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(Icons.Rounded.Add, null, tint = EmPalette.White, modifier = Modifier.size(20.dp))
-                    Text(s.add, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = EmPalette.White)
+                    Icon(Icons.Rounded.Add, null, tint = EmPalette.White, modifier = Modifier.size(18.dp))
+                    Text(s.add, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = EmPalette.White)
                 }
             }
         }
 
         // Progress Banner
-        Surface(shape = RoundedCornerShape(20.dp), color = EmPalette.Deep, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(14.dp), color = EmPalette.Deep, modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -221,13 +224,13 @@ fun SahayamMedicineScreen(
                         text = if (medicines.isNotEmpty() && takenCount == medicines.size) s.medsProgressAllDone else s.medsProgressKeepGoing,
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
+                        fontSize = 14.5.sp,
                         color = EmPalette.White
                     )
                     Text(
                         text = "$takenCount / ${medicines.size} ${s.medsCompletedOf}",
                         fontFamily = fontFamily,
-                        fontSize = 12.5.sp,
+                        fontSize = 11.sp,
                         color = EmPalette.Mint
                     )
                 }
@@ -251,7 +254,7 @@ fun SahayamMedicineScreen(
                     modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, s.medsTitle, tint = EmPalette.Primary)
+                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, s.medsTitle, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -267,13 +270,13 @@ fun SahayamMedicineScreen(
                 val active = filterMode == idx
                 Surface(
                     onClick = { filterMode = idx },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = if (active) EmPalette.Primary else EmPalette.White,
                     border = BorderStroke(1.dp, if (active) EmPalette.Primary else EmPalette.Border),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(lbl, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = if (active) EmPalette.White else EmPalette.Deep)
+                        Text(lbl, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = if (active) EmPalette.White else EmPalette.Deep)
                     }
                 }
             }
@@ -323,7 +326,7 @@ fun SahayamMedicineScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -331,12 +334,12 @@ fun SahayamMedicineScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Box(modifier = Modifier.size(54.dp)) {
+                                Box(modifier = Modifier.size(42.dp)) {
                                     Surface(
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         color = EmPalette.IconYellow,
                                         border = BorderStroke(1.dp, if (isTaken) EmPalette.Primary else EmPalette.Border),
                                         modifier = Modifier.fillMaxSize()
@@ -345,7 +348,7 @@ fun SahayamMedicineScreen(
                                             painter = painterResource(id = R.drawable.tablet_logo_png_1797915129421),
                                             contentDescription = "Tablet logo",
                                             contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                                         )
                                     }
                                     if (isTaken) {
@@ -354,7 +357,7 @@ fun SahayamMedicineScreen(
                                             color = EmPalette.Primary,
                                             border = BorderStroke(1.5.dp, EmPalette.White),
                                             modifier = Modifier
-                                                .size(20.dp)
+                                                .size(18.dp)
                                                 .align(Alignment.BottomEnd)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -362,7 +365,7 @@ fun SahayamMedicineScreen(
                                                     imageVector = Icons.Rounded.Check,
                                                     contentDescription = "Taken",
                                                     tint = EmPalette.White,
-                                                    modifier = Modifier.size(12.dp)
+                                                    modifier = Modifier.size(10.dp)
                                                 )
                                             }
                                         }
@@ -373,22 +376,22 @@ fun SahayamMedicineScreen(
                                         text = "${med.name} ${med.dose}".trim(),
                                         fontFamily = JakartaFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp,
+                                        fontSize = 15.sp,
                                         color = EmPalette.Ink
                                     )
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Icon(Icons.Rounded.Schedule, null, tint = EmPalette.Primary, modifier = Modifier.size(14.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Rounded.Schedule, null, tint = EmPalette.Primary, modifier = Modifier.size(13.dp))
                                         Text(
                                             text = "${med.timeLabel} • ${if (isNight) "🌙 ${s.night}" else "☀️ ${s.morning}"}",
                                             fontFamily = fontFamily,
-                                            fontSize = 12.5.sp,
+                                            fontSize = 11.5.sp,
                                             color = EmPalette.Muted
                                         )
                                     }
                                     if (med.whenToTake.isNotBlank()) {
                                         val cleanWhen = med.whenToTake.replace("ఉదయం / Morning", s.morning)
                                             .replace("రాత్రి / Night", s.night)
-                                        Text(cleanWhen, fontFamily = fontFamily, fontSize = 12.sp, color = EmPalette.Deep)
+                                        Text(cleanWhen, fontFamily = fontFamily, fontSize = 11.sp, color = EmPalette.Deep)
                                     }
                                 }
                             }
@@ -406,11 +409,11 @@ fun SahayamMedicineScreen(
                                     1
                                 )
                             }) {
-                                Icon(Icons.AutoMirrored.Rounded.VolumeUp, med.name, tint = EmPalette.Primary)
+                                Icon(Icons.AutoMirrored.Rounded.VolumeUp, med.name, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
                             }
                         }
 
-                        // Stock & Refill row
+                        // Stock & Refill (opens Medical Stores for WhatsApp booking) row
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -420,42 +423,84 @@ fun SahayamMedicineScreen(
                                 label = if (lowStock) "${s.medsLowStock}: ${med.tabletsLeft}" else "${s.medsStock}: ${med.tabletsLeft}",
                                 isWarning = lowStock
                             )
-                            Surface(
-                                onClick = { onUpdateTabletsLeft(med, med.tabletsLeft + 10) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = EmPalette.MintBg,
-                                border = BorderStroke(1.dp, EmPalette.Border),
-                                modifier = Modifier.heightIn(min = 48.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                                    Text(s.medsRefillPlus10, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = EmPalette.Deep)
+                                Surface(
+                                    onClick = { onUpdateTabletsLeft(med, med.tabletsLeft + 10) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = EmPalette.MintBg,
+                                    border = BorderStroke(1.dp, EmPalette.Border),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("med_stock_plus10_${med.id}")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                        Text(
+                                            text = "+10",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { onRefillOrder(med) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFF16A34A),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("med_refill_order_${med.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ShoppingCart,
+                                            contentDescription = "Refill via WhatsApp",
+                                            tint = EmPalette.White,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = locText(lang, en = "Refill", te = "రీఫిల్", hi = "रिफिल", ta = "ரீஃபில்", kn = "ರೀಫಿಲ್"),
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            color = EmPalette.White,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
                                 onClick = { onToggleTaken(med) },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = if (isTaken) EmPalette.Deep else EmPalette.Primary),
-                                modifier = Modifier.weight(1f).heightIn(min = 50.dp)
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Rounded.Check, null, tint = EmPalette.White, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Rounded.Check, null, tint = EmPalette.White, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (isTaken) "✅ ${s.taken}" else s.markTaken,
                                     fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    fontSize = 13.5.sp,
                                     color = EmPalette.White
                                 )
                             }
                             IconButton(onClick = { onDeleteMedicine(med) }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted)
+                                Icon(Icons.Rounded.DeleteOutline, s.delete, tint = EmPalette.Muted, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -463,7 +508,7 @@ fun SahayamMedicineScreen(
             }
         }
 
-        Spacer(modifier = Modifier.navigationBarsPadding().height(116.dp))
+        Spacer(modifier = Modifier.navigationBarsPadding().height(88.dp))
     }
 
     if (showAddDialog) {

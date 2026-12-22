@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.ClinicFilterMode
+import com.example.data.MedicineEntity
 import com.example.data.SahayamUserStore
 import com.example.notifications.MedicineAlarmScheduler
 import com.example.ui.SahayamViewModel
@@ -115,6 +117,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
     var familyMembers by remember { mutableStateOf(userStore.loadFamilyMembers()) }
     var activeTab by remember { mutableStateOf(SahayamTab.HOME) }
     var overlay by remember { mutableStateOf(SahayamOverlay.NONE) }
+    var pendingRefillMedicine by remember { mutableStateOf<MedicineEntity?>(null) }
 
     val sugarLogs by viewModel.sugarLogs.collectAsStateWithLifecycle()
     val bpLogs by viewModel.bpLogs.collectAsStateWithLifecycle()
@@ -226,7 +229,10 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
 
         overlay != SahayamOverlay.NONE -> {
             val current = activeUser!!
-            val goBack: () -> Unit = { overlay = SahayamOverlay.NONE }
+            val goBack: () -> Unit = {
+                overlay = SahayamOverlay.NONE
+                pendingRefillMedicine = null
+            }
             BackHandler(onBack = goBack)
 
             when (overlay) {
@@ -304,6 +310,9 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     language = language,
                     userName = current.name,
                     savedMedicines = medicines,
+                    initialFilterMode = if (pendingRefillMedicine != null) ClinicFilterMode.PHARMACIES else ClinicFilterMode.ALL,
+                    refillMedicine = pendingRefillMedicine,
+                    onClearRefillMedicine = { pendingRefillMedicine = null },
                     onAddCustomClinic = { name, village, phone, type, open24h, distanceKm, address, lat, lng, teleOrder ->
                         viewModel.addCustomClinic(
                             name, village, phone, type, open24h, distanceKm, address, lat, lng, teleOrder
@@ -314,6 +323,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     onSaveCloudArea = {},
                     onBack = goBack,
                     onSelectTab = { tab ->
+                        pendingRefillMedicine = null
                         overlay = SahayamOverlay.NONE
                         activeTab = tab
                     }
@@ -498,7 +508,11 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                                     brandHint = ""
                                 )
                             },
-                            onDeleteMedicine = viewModel::deleteMedicine
+                            onDeleteMedicine = viewModel::deleteMedicine,
+                            onRefillOrder = { med ->
+                                pendingRefillMedicine = med
+                                overlay = SahayamOverlay.CLINICS
+                            }
                         )
 
                         SahayamTab.REPORTS -> SahayamReportsScreen(

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,12 +85,20 @@ import com.example.data.OtpVerifyResult
 import com.example.data.SahayamFamilyMember
 import com.example.data.SahayamUserProfile
 import com.example.data.SahayamUserStore
+import com.example.firebase.PhoneAuthEvent
+import com.example.firebase.mapPhoneAuthError
+import com.example.firebase.startPhoneVerification
+import com.example.firebase.verifyPhoneOtpAndSignIn
+import com.google.firebase.auth.PhoneAuthProvider
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
+import com.example.utils.AppLanguage
+import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 private val PROFILE_LANGUAGES = listOf("English", "Telugu", "Hindi", "Tamil", "Kannada")
@@ -131,15 +141,15 @@ fun SahayamProfileScreen(
             .background(EmPalette.MintBg)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("sahayam_profile_screen"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Text(
             text = s.profileTitle,
             fontFamily = NotoTeluguFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
+            fontSize = 20.sp,
             color = EmPalette.Deep
         )
 
@@ -148,15 +158,15 @@ fun SahayamProfileScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ProfileAvatar(
                     photoPath = profilePhotoPath,
-                    size = 92.dp,
+                    size = 72.dp,
                     borderColor = EmPalette.Primary,
-                    borderWidth = 3.dp,
+                    borderWidth = 2.5.dp,
                     showCameraBadge = true,
                     contentDescription = user.name,
                     onClick = openPhotoPicker,
@@ -166,14 +176,14 @@ fun SahayamProfileScreen(
                     text = user.name,
                     fontFamily = NotoTeluguFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = 18.sp,
                     color = EmPalette.Ink
                 )
                 Text(
                     text = "${user.fullNumber}  •  ${user.role}",
                     fontFamily = JakartaFont,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 13.5.sp,
+                    fontSize = 12.sp,
                     color = EmPalette.Muted
                 )
                 EmeraldStatusPill(label = "${s.profileAgePrefix} ${user.age} ${s.yearsShort}")
@@ -182,17 +192,17 @@ fun SahayamProfileScreen(
 
         // Vitals Summary: Blood Group | Weight | Height
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(s.profileHealthMetrics, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
+                    Text(s.profileHealthMetrics, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = EmPalette.Deep)
                     TextButton(onClick = { showEditHealth = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Rounded.Edit, null, tint = EmPalette.Primary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Edit, null, tint = EmPalette.Primary, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(s.edit, color = EmPalette.Primary, fontWeight = FontWeight.Bold)
+                        Text(s.edit, color = EmPalette.Primary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -226,12 +236,12 @@ fun SahayamProfileScreen(
 
         // Language Switcher: English (Default), Telugu, Hindi, Tamil, Kannada
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(s.profileAppLanguage, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(s.profileAppLanguage, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = EmPalette.Deep)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     PROFILE_LANGUAGES.forEach { lang ->
                         val active = user.language.equals(lang, ignoreCase = true)
@@ -240,12 +250,12 @@ fun SahayamProfileScreen(
                                 onUpdateUser(user.copy(language = lang))
                                 Toast.makeText(context, "${s.profileLangChanged}: $lang", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (active) EmPalette.Primary else EmPalette.MintBg,
                             border = BorderStroke(1.dp, if (active) EmPalette.Primary else EmPalette.Border),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                                 Text(
                                     text = when (lang) {
                                         "Telugu" -> "తెలుగు"
@@ -256,7 +266,7 @@ fun SahayamProfileScreen(
                                     },
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                                    fontSize = 12.5.sp,
                                     color = if (active) EmPalette.White else EmPalette.Deep
                                 )
                             }
@@ -268,13 +278,13 @@ fun SahayamProfileScreen(
 
         // Family Members Section
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(s.profileFamilyContacts, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = EmPalette.Deep)
+                    Text(s.profileFamilyContacts, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = EmPalette.Deep)
                     Surface(
                         onClick = { showAddFamily = true },
                         shape = RoundedCornerShape(10.dp),
@@ -363,7 +373,7 @@ fun SahayamProfileScreen(
             }
         }
 
-        Spacer(modifier = Modifier.navigationBarsPadding().height(116.dp))
+        Spacer(modifier = Modifier.navigationBarsPadding().height(88.dp))
     }
 
     if (showEditHealth) {
@@ -482,17 +492,17 @@ private fun MetricBox(
 ) {
     Column(
         modifier = modifier
-            .background(bgColor, RoundedCornerShape(14.dp))
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            .background(bgColor, RoundedCornerShape(12.dp))
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         if (imageRes != null) {
             Surface(
                 shape = CircleShape,
                 color = EmPalette.White,
                 border = BorderStroke(1.dp, EmPalette.Border),
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(28.dp)
             ) {
                 Image(
                     painter = painterResource(id = imageRes),
@@ -502,8 +512,8 @@ private fun MetricBox(
                 )
             }
         }
-        Text(value, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 16.5.sp, color = valueColor)
-        Text(label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = EmPalette.Deep)
+        Text(value, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = valueColor)
+        Text(label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = EmPalette.Deep)
     }
 }
 
@@ -518,22 +528,22 @@ private fun ProfileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f)
         ) {
             Surface(
                 shape = CircleShape,
                 color = if (isDanger) EmPalette.AlertTint else EmPalette.IconYellow,
                 border = if (imageRes != null) BorderStroke(1.dp, EmPalette.Border) else null,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(34.dp)
             ) {
                 if (imageRes != null) {
                     Image(
@@ -544,7 +554,7 @@ private fun ProfileRow(
                     )
                 } else {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = if (isDanger) EmPalette.AlertRed else EmPalette.Deep, modifier = Modifier.size(20.dp))
+                        Icon(icon, null, tint = if (isDanger) EmPalette.AlertRed else EmPalette.Deep, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -552,11 +562,11 @@ private fun ProfileRow(
                 text = label,
                 fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.5.sp,
+                fontSize = 13.5.sp,
                 color = if (isDanger) EmPalette.AlertRed else EmPalette.Ink
             )
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = EmPalette.Muted)
+        Icon(Icons.Rounded.ChevronRight, null, tint = EmPalette.Muted, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -683,10 +693,17 @@ private fun ManageMpinDialog(
     onUpdated: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isTelugu = LocalSahayamLang.current == AppLanguage.TE
     val s = LocalSahayamStrings.current
     var mode by remember { mutableStateOf("MANAGE") } // "MANAGE", "FORGOT_OTP", "RESET_PIN"
     var currentPin by remember { mutableStateOf("") }
     var otpInput by remember { mutableStateOf("") }
+    var verificationId by remember { mutableStateOf("") }
+    var resendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
+    var isSendingOtp by remember { mutableStateOf(false) }
+    var isVerifyingOtp by remember { mutableStateOf(false) }
+    var resendSeconds by remember { mutableIntStateOf(30) }
     var otpLockSeconds by remember { mutableIntStateOf(userStore.otpLockRemainingSeconds()) }
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
@@ -697,6 +714,50 @@ private fun ManageMpinDialog(
             delay(1000L)
             otpLockSeconds = userStore.otpLockRemainingSeconds()
             if (otpLockSeconds == 0) errorMsg = null
+        }
+    }
+
+    LaunchedEffect(mode, resendSeconds) {
+        if (mode == "FORGOT_OTP" && resendSeconds > 0) {
+            delay(1000L)
+            resendSeconds -= 1
+        }
+    }
+
+    val sendResetSms: (Boolean) -> Unit = { isResend ->
+        isSendingOtp = true
+        errorMsg = null
+        startPhoneVerification(
+            context = context,
+            e164Phone = userPhone,
+            resendToken = if (isResend) resendToken else null
+        ) { event ->
+            when (event) {
+                is PhoneAuthEvent.CodeSent -> {
+                    isSendingOtp = false
+                    verificationId = event.verificationId
+                    resendToken = event.resendToken
+                    otpInput = ""
+                    resendSeconds = 30
+                    mode = "FORGOT_OTP"
+                }
+                is PhoneAuthEvent.Verified -> {
+                    isSendingOtp = false
+                    isVerifyingOtp = false
+                    userStore.recordOtpVerificationSuccess()
+                    otpInput = ""
+                    newPin = ""
+                    confirmPin = ""
+                    errorMsg = null
+                    mode = "RESET_PIN"
+                }
+                is PhoneAuthEvent.Error -> {
+                    isSendingOtp = false
+                    isVerifyingOtp = false
+                    errorMsg = event.localized(isTelugu)
+                    mode = "FORGOT_OTP"
+                }
+            }
         }
     }
 
@@ -736,12 +797,12 @@ private fun ManageMpinDialog(
                         OutlinedTextField(
                             value = otpInput,
                             onValueChange = {
-                                if (otpLockSeconds == 0) {
-                                    otpInput = it.filter { c -> c.isDigit() }.take(4)
+                                if (otpLockSeconds == 0 && !isVerifyingOtp) {
+                                    otpInput = it.filter { c -> c.isDigit() }.take(6)
                                     errorMsg = null
                                 }
                             },
-                            enabled = otpLockSeconds == 0,
+                            enabled = otpLockSeconds == 0 && !isVerifyingOtp,
                             label = { Text(s.mpinOtpLabel) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -763,25 +824,33 @@ private fun ManageMpinDialog(
                         }
                         Button(
                             onClick = {
-                                when (val otpRes = userStore.verifyResetOtp(otpInput)) {
-                                    is OtpVerifyResult.WrongOtp -> {
-                                        otpInput = ""
-                                        errorMsg = "${s.loginWrongOtp} (${otpRes.remainingAttempts} ${s.mpinAttemptsLeft})"
-                                    }
-                                    is OtpVerifyResult.LockedOut -> {
-                                        otpInput = ""
-                                        otpLockSeconds = otpRes.remainingSeconds
-                                    }
-                                    OtpVerifyResult.Success -> {
-                                        otpInput = ""
-                                        newPin = ""
-                                        confirmPin = ""
-                                        errorMsg = null
-                                        mode = "RESET_PIN"
+                                if (otpInput.length != 6) {
+                                    errorMsg = if (isTelugu) "6 అంకెల OTP నమోదు చేయండి" else "Enter the 6-digit OTP"
+                                } else {
+                                    isVerifyingOtp = true
+                                    errorMsg = null
+                                    scope.launch {
+                                        val res = verifyPhoneOtpAndSignIn(verificationId, otpInput)
+                                        isVerifyingOtp = false
+                                        res.onSuccess {
+                                            userStore.recordOtpVerificationSuccess()
+                                            otpInput = ""
+                                            newPin = ""
+                                            confirmPin = ""
+                                            errorMsg = null
+                                            mode = "RESET_PIN"
+                                        }.onFailure { err ->
+                                            otpInput = ""
+                                            val rate = userStore.recordOtpVerificationFailure()
+                                            if (rate is OtpVerifyResult.LockedOut) {
+                                                otpLockSeconds = rate.remainingSeconds
+                                            }
+                                            errorMsg = mapPhoneAuthError(err).localized(isTelugu)
+                                        }
                                     }
                                 }
                             },
-                            enabled = otpLockSeconds == 0,
+                            enabled = otpLockSeconds == 0 && !isVerifyingOtp && !isSendingOtp,
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = EmPalette.Orange,
@@ -794,12 +863,40 @@ private fun ManageMpinDialog(
                                 .heightIn(min = 52.dp)
                                 .testTag("profile_mpin_otp_verify_button")
                         ) {
+                            if (isVerifyingOtp || isSendingOtp) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = EmPalette.White
+                                )
+                            } else {
+                                Text(
+                                    text = s.mpinResetOtpVerifyBtn,
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.5.sp
+                                )
+                            }
+                        }
+                        if (resendSeconds > 0) {
                             Text(
-                                text = s.mpinResetOtpVerifyBtn,
-                                fontFamily = NotoTeluguFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.5.sp
+                                text = if (isTelugu) "మళ్ళీ పంపడానికి 00:${resendSeconds.toString().padStart(2, '0')}" else "Resend in 00:${resendSeconds.toString().padStart(2, '0')}",
+                                fontSize = 13.sp,
+                                color = EmPalette.Muted,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
                             )
+                        } else {
+                            TextButton(
+                                onClick = { sendResetSms(true) },
+                                enabled = !isSendingOtp && !isVerifyingOtp,
+                                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    text = if (isTelugu) "OTP మళ్ళీ పంపండి" else "Resend OTP",
+                                    color = EmPalette.Orange,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                         TextButton(
                             onClick = {
@@ -940,12 +1037,8 @@ private fun ManageMpinDialog(
                                     .testTag("profile_mpin_current_input")
                             )
                             TextButton(
-                                onClick = {
-                                    errorMsg = null
-                                    otpInput = ""
-                                    otpLockSeconds = userStore.otpLockRemainingSeconds()
-                                    mode = "FORGOT_OTP"
-                                },
+                                onClick = { sendResetSms(false) },
+                                enabled = !isSendingOtp,
                                 modifier = Modifier
                                     .align(Alignment.End)
                                     .heightIn(min = 48.dp)

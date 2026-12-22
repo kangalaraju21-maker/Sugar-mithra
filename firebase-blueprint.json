@@ -89,6 +89,10 @@
           "type": "string",
           "description": "Firebase Auth UID matching the document path."
         },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Verified E.164 mobile number from Firebase Phone Auth (e.g. +919876543210)."
+        },
         "displayName": {
           "type": "string",
           "description": "Optional user display name."
