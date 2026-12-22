@@ -22,16 +22,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,12 +67,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AppScreen
+import com.example.data.SahayamUserProfile
+import com.example.data.SahayamUserStore
 import com.example.data.TestReminderEntity
 import com.example.data.TestType
 import com.example.data.WaterReminderStore
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.EmergencyDialButton
 import com.example.ui.components.ProfileAvatar
+import com.example.ui.components.SahayamLoginModal
 import com.example.ui.components.rememberLocalizedSpeaker
 import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.theme.BorderStone
@@ -113,13 +124,19 @@ fun HomeScreen(
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onOpenLanguageSelect: () -> Unit = {},
     onUpdateProfilePhoto: (String) -> Unit = {},
+    onSahayamUserLoggedIn: (SahayamUserProfile) -> Unit = {},
     onNavigate: (AppScreen) -> Unit,
     onLock: () -> Unit
 ) {
+    val context = LocalContext.current
     val strings = AppStrings.of(language)
     val openProfilePhotoPicker = rememberProfilePhotoPicker(
         onPhotoSaved = onUpdateProfilePhoto
     )
+    val userStore = remember(context) { SahayamUserStore(context) }
+    var sahayamUser by remember { mutableStateOf(userStore.loadCurrentUser()) }
+    var showLoginModal by remember { mutableStateOf(false) }
+    var showAvatarMenu by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -140,13 +157,17 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
                     .background(Brush.verticalGradient(listOf(PrimaryTeal, TealGradientDark)))
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 58.dp)
+                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 54.dp)
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                     ProfileAvatar(
                         photoPath = profilePhotoPath,
                         size = 66.dp,
@@ -212,6 +233,144 @@ fun HomeScreen(
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
+                        }
+                    }
+                }
+
+                    // Header Login / లాగిన్ button OR Logged-in User Avatar + Dropdown Menu
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        val activeUser = sahayamUser
+                    if (activeUser == null) {
+                        Surface(
+                            onClick = { showLoginModal = true },
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.5.dp, Color(0xFF0F766E)),
+                            shadowElevation = 3.dp,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("header_login_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Login,
+                                    contentDescription = "Login",
+                                    tint = Color(0xFF0F766E),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Login / లాగిన్",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = Color(0xFF0F766E)
+                                )
+                            }
+                        }
+                    } else {
+                        Box {
+                            Surface(
+                                onClick = { showAvatarMenu = true },
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.5.dp, Color(0xFFCCFBF1)),
+                                shadowElevation = 3.dp,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("header_user_avatar_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ProfileAvatar(
+                                        photoPath = profilePhotoPath,
+                                        size = 34.dp,
+                                        borderColor = Color(0xFF0F766E),
+                                        borderWidth = 1.5.dp,
+                                        contentDescription = activeUser.name
+                                    )
+                                    Text(
+                                        text = activeUser.name,
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.5.sp,
+                                        color = Color(0xFF0F172A),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = showAvatarMenu,
+                                onDismissRequest = { showAvatarMenu = false },
+                                modifier = Modifier.background(Color.White)
+                            ) {
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Person, contentDescription = null, tint = Color(0xFF0F766E))
+                                    },
+                                    text = {
+                                        Text(
+                                            text = "నా Profile",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                    },
+                                    onClick = {
+                                        showAvatarMenu = false
+                                        onNavigate(AppScreen.Settings)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Assessment, contentDescription = null, tint = Color(0xFF0F766E))
+                                    },
+                                    text = {
+                                        Text(
+                                            text = "నా Reports",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                    },
+                                    onClick = {
+                                        showAvatarMenu = false
+                                        onNavigate(AppScreen.Graph)
+                                    }
+                                )
+                                HorizontalDivider(color = Color(0xFFE2E8F0))
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Logout, contentDescription = null, tint = Color(0xFF0F172A))
+                                    },
+                                    text = {
+                                        Text(
+                                            text = "Logout",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                    },
+                                    onClick = {
+                                        showAvatarMenu = false
+                                        userStore.clearCurrentUser()
+                                        sahayamUser = null
+                                        Toast.makeText(context, "లాగౌట్ అయ్యారు / Logged out", Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
+                        }
                         }
                     }
                 }
@@ -678,6 +837,22 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(118.dp))
             }
         }
+    }
+
+    if (showLoginModal) {
+        SahayamLoginModal(
+            onDismiss = { showLoginModal = false },
+            onLoginSuccess = { profile ->
+                showLoginModal = false
+                sahayamUser = profile
+                Toast.makeText(
+                    context,
+                    "లాగిన్ అయ్యారు, స్వాగతం ${profile.name} గారు",
+                    Toast.LENGTH_LONG
+                ).show()
+                onSahayamUserLoggedIn(profile)
+            }
+        )
     }
 }
 

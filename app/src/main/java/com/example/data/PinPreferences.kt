@@ -99,6 +99,12 @@ class PinPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_COUNTRY_CHOSEN, chosen).apply()
     }
 
+    fun isAuthIntroCompleted(): Boolean = prefs.getBoolean(KEY_AUTH_INTRO_COMPLETED, false)
+
+    fun setAuthIntroCompleted(completed: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTH_INTRO_COMPLETED, completed).apply()
+    }
+
     fun getUserRole(): UserRole? = UserRole.fromCode(prefs.getString(KEY_USER_ROLE, null))
 
     fun setUserRole(role: UserRole?) {
@@ -177,6 +183,7 @@ class PinPreferences(context: Context) {
         private const val KEY_DPDP_AGREED = "dpdp_agreed_v1"
         private const val KEY_LANGUAGE_CHOSEN = "language_chosen_v1"
         private const val KEY_COUNTRY_CHOSEN = "country_chosen_v1"
+        private const val KEY_AUTH_INTRO_COMPLETED = "auth_intro_completed_v1"
         private const val KEY_USER_ROLE = "user_role_v1"
         private const val KEY_USER_NAME = "user_name_v1"
         private const val KEY_PROFILE_PHOTO_PATH = "profile_photo_path_v1"

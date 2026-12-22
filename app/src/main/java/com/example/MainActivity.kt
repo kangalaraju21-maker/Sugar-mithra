@@ -60,6 +60,7 @@ import com.example.ui.screens.GraphScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LanguageSelectScreen
 import com.example.ui.screens.MedicinesScreen
+import com.example.ui.screens.MobileAuthScreen
 import com.example.ui.screens.NearestClinicsScreen
 import com.example.ui.screens.PinLockScreen
 import com.example.ui.screens.PrivacyScreen
@@ -124,6 +125,7 @@ private fun SahayamAppRoot(
     val dpdpAgreed by viewModel.dpdpAgreed.collectAsStateWithLifecycle()
     val languageChosen by viewModel.languageChosen.collectAsStateWithLifecycle()
     val countryChosen by viewModel.countryChosen.collectAsStateWithLifecycle()
+    val authIntroCompleted by viewModel.authIntroCompleted.collectAsStateWithLifecycle()
     var showSplash by remember { mutableStateOf(true) }
     var editingLanguageOverlay by remember { mutableStateOf(false) }
     var editingCountryOverlay by remember { mutableStateOf(false) }
@@ -253,7 +255,8 @@ private fun SahayamAppRoot(
     }
 
     // Lightweight global ticker: checks every 30s if any tablet is due or missed (even on Home/Graph/Sugar screens!)
-    val isAppUnlocked = !showSplash && languageChosen && !editingLanguageOverlay &&
+    val isAppUnlocked = !showSplash && (authIntroCompleted || currentUid != null) &&
+        languageChosen && !editingLanguageOverlay &&
         !editingCountryOverlay && (countryChosen || dpdpAgreed) &&
         dpdpAgreed && pinStage == PinStage.UNLOCKED && !showRolePickerFromSettings
     LaunchedEffect(isAppUnlocked, medicines, snoozedUntilMap, dangerAlert) {
@@ -283,6 +286,26 @@ private fun SahayamAppRoot(
             // 0. Branded Teal Splash Screen
             showSplash -> {
                 SplashScreen(onFinished = { showSplash = false })
+            }
+
+            // 0.5. Sign Up / Sign In via Mobile Number (SMS OTP) or Google right after app open
+            !authIntroCompleted && currentUid == null -> {
+                MobileAuthScreen(
+                    language = language,
+                    countryMode = countryMode,
+                    userName = userName,
+                    profilePhotoPath = profilePhotoPath,
+                    onSelectCountryMode = viewModel::selectCountryMode,
+                    onUpdateUserName = viewModel::updateUserName,
+                    onUpdateProfilePhoto = viewModel::updateProfilePhoto,
+                    onAuthSuccess = {
+                        viewModel.completeAuthIntro()
+                        viewModel.notify("సైన్-ఇన్ విజయవంతమైంది! / Signed in")
+                    },
+                    onContinueOffline = {
+                        viewModel.completeAuthIntro()
+                    }
+                )
             }
 
             // 1. Language Selection Screen (first launch or triggered from Home header)
@@ -327,6 +350,7 @@ private fun SahayamAppRoot(
                     onNameChange = viewModel::updateUserName,
                     onUpdateProfilePhoto = viewModel::updateProfilePhoto,
                     onChangeCountry = { editingCountryOverlay = true },
+                    onStartNewUserSignup = viewModel::startNewUserSignup,
                     onPinComplete = viewModel::submitPin,
                     onClearError = viewModel::clearPinError
                 )
@@ -375,6 +399,21 @@ private fun SahayamAppRoot(
                             onSelectLanguage = viewModel::selectLanguage,
                             onOpenLanguageSelect = { editingLanguageOverlay = true },
                             onUpdateProfilePhoto = viewModel::updateProfilePhoto,
+                            onSahayamUserLoggedIn = { profile ->
+                                viewModel.updateUserName(profile.name)
+                                val mappedLang = when (profile.language.lowercase()) {
+                                    "telugu" -> com.example.utils.AppLanguage.TE
+                                    "english" -> com.example.utils.AppLanguage.EN
+                                    "hindi" -> com.example.utils.AppLanguage.HI
+                                    "tamil" -> com.example.utils.AppLanguage.TA
+                                    "kannada" -> com.example.utils.AppLanguage.KN
+                                    "spanish" -> com.example.utils.AppLanguage.ES
+                                    else -> null
+                                }
+                                if (mappedLang != null) {
+                                    viewModel.selectLanguage(mappedLang)
+                                }
+                            },
                             onNavigate = viewModel::navigateTo,
                             onLock = viewModel::lockApp
                         )
@@ -501,12 +540,14 @@ private fun SahayamAppRoot(
                             onSelectCountryMode = viewModel::selectCountryMode,
                             onSelectWeightLbs = viewModel::selectWeightUnitLbs,
                             onChangePin = viewModel::startChangePin,
+                            onStartNewUserSignup = viewModel::startNewUserSignup,
                             onSwitchRole = { showRolePickerFromSettings = true },
                             onOpenPrivacy = { viewModel.navigateTo(AppScreen.Privacy) },
                             onOpenFamilyPlus = { viewModel.navigateTo(AppScreen.FamilyPlus) },
                             onBuildBackupJson = viewModel::buildBackupJson,
                             onRestoreBackupJson = viewModel::restoreBackupJson,
                             onNotify = viewModel::notify,
+                            onSignedOut = viewModel::reopenAuthScreen,
                             cloudUserEmail = currentUser?.email,
                             isCloudSignedIn = currentUid != null,
                             cloudClinicCount = cloudClinics.size,

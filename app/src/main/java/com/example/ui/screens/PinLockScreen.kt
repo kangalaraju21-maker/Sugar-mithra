@@ -31,12 +31,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,11 +65,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.PinStage
+import com.example.firebase.CloudConnectedBadge
+import com.example.firebase.CloudSignInCard
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.LargeNumberPad
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.SahayamBrandLogo
 import com.example.ui.components.rememberProfilePhotoPicker
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.CautionAmber
 import com.example.ui.theme.CautionAmberTint
@@ -95,6 +104,7 @@ fun PinLockScreen(
     onNameChange: (String) -> Unit = {},
     onUpdateProfilePhoto: (String) -> Unit = {},
     onChangeCountry: () -> Unit = {},
+    onStartNewUserSignup: () -> Unit = {},
     onPinComplete: (String) -> Unit,
     onClearError: () -> Unit
 ) {
@@ -105,6 +115,13 @@ fun PinLockScreen(
     var nameDraft by remember(userName) { mutableStateOf(userName) }
     var editingName by remember { mutableStateOf(userName.isBlank()) }
     var localNameError by remember { mutableStateOf<String?>(null) }
+    var showNewUserDialog by remember { mutableStateOf(false) }
+    var cloudUserEmail by remember {
+        mutableStateOf(runCatching { Firebase.auth.currentUser?.email }.getOrNull())
+    }
+    var isCloudSignedIn by remember {
+        mutableStateOf(runCatching { Firebase.auth.currentUser != null }.getOrDefault(false))
+    }
     val isLockedOut = lockoutSecondsRemaining > 0
 
     val showNameInput = stage == PinStage.CREATE_NEW || editingName || userName.isBlank()
@@ -192,6 +209,7 @@ fun PinLockScreen(
                             contentDescription = "సహాయం / Sahayam — tap to upload photo",
                             borderColor = Color.White,
                             borderWidth = 3.5.dp,
+                            showCameraBadge = stage == PinStage.CREATE_NEW,
                             onClick = openProfilePhotoPicker,
                             modifier = Modifier.testTag("pin_profile_avatar_button")
                         )
@@ -202,7 +220,17 @@ fun PinLockScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    if (stage == PinStage.CREATE_NEW) {
+                        Text(
+                            text = "ఫోటో అప్‌లోడ్ చేయడానికి పై చిత్రంపై నొక్కండి",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            color = Color(0xFFCCFBF1)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
                         text = "సహాయం",
@@ -627,9 +655,104 @@ fun PinLockScreen(
                     }
                 }
 
+                // Optional Cloud Account Sign-In during New User Signup
+                if (stage == PinStage.CREATE_NEW) {
+                    if (isCloudSignedIn) {
+                        CloudConnectedBadge(
+                            userEmail = cloudUserEmail,
+                            syncedCount = 0
+                        )
+                    } else {
+                        CloudSignInCard(
+                            titleTe = "Google తో సైన్ అప్ (ఐచ్ఛికం)",
+                            subtitleTe = "క్లౌడ్ బ్యాకప్, లైవ్ హాస్పిటల్స్ & కుటుంబ సింక్ కోసం Google తో సైన్ ఇన్ చేయండి.",
+                            onSignedIn = {
+                                val user = runCatching { Firebase.auth.currentUser }.getOrNull()
+                                isCloudSignedIn = user != null
+                                cloudUserEmail = user?.email
+                                if (nameDraft.isBlank() && !user?.displayName.isNullOrBlank()) {
+                                    val gName = user?.displayName.orEmpty().take(40)
+                                    nameDraft = gName
+                                    onNameChange(gName)
+                                }
+                            }
+                        )
+                    }
+                } else if (stage == PinStage.UNLOCK) {
+                    OutlinedButton(
+                        onClick = { showNewUserDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("pin_new_user_signup_button"),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, PrimaryTeal)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PersonAdd,
+                            contentDescription = "New User Sign Up",
+                            tint = PrimaryTeal,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "కొత్త యూజర్ సైన్-అప్ / New User Sign Up",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = PrimaryTeal
+                        )
+                    }
+                }
+
                 DisclaimerFooter(language = language)
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showNewUserDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewUserDialog = false },
+            title = {
+                Text(
+                    text = "కొత్త యూజర్ సైన్-అప్?",
+                    fontFamily = NotoTeluguFont,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "భాష, దేశం, ప్రొఫైల్ ఫోటో, పేరు మరియు కొత్త 4-అంకెల పిన్‌తో కొత్త సైన్-అప్ ప్రారంభించాలా? (మీ పాత ఆరోగ్య రికార్డులు తొలగించబడవు.)",
+                    fontFamily = NotoTeluguFont,
+                    fontSize = 15.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNewUserDialog = false
+                        onStartNewUserSignup()
+                    },
+                    modifier = Modifier.testTag("confirm_new_user_signup_button")
+                ) {
+                    Text(
+                        text = "ప్రారంభించు / Start",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryTeal
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewUserDialog = false }) {
+                    Text(
+                        text = "రద్దు / Cancel",
+                        fontFamily = NotoTeluguFont,
+                        color = InkSecondary
+                    )
+                }
+            }
+        )
     }
 }

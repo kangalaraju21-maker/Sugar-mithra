@@ -133,6 +133,9 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     private val _countryChosen = MutableStateFlow(repository.isCountryChosen())
     val countryChosen: StateFlow<Boolean> = _countryChosen.asStateFlow()
 
+    private val _authIntroCompleted = MutableStateFlow(repository.isAuthIntroCompleted())
+    val authIntroCompleted: StateFlow<Boolean> = _authIntroCompleted.asStateFlow()
+
     private val _useWeightLbs = MutableStateFlow(repository.isWeightUnitLbs())
     val useWeightLbs: StateFlow<Boolean> = _useWeightLbs.asStateFlow()
 
@@ -266,6 +269,37 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
         _pendingPin.value = ""
         _pinError.value = null
         _pinStage.value = PinStage.CREATE_NEW
+    }
+
+    fun completeAuthIntro() {
+        repository.setAuthIntroCompleted(true)
+        _authIntroCompleted.value = true
+    }
+
+    fun reopenAuthScreen() {
+        repository.setAuthIntroCompleted(false)
+        _authIntroCompleted.value = false
+    }
+
+    /**
+     * Starts a fresh New User Sign-Up flow (Mobile/Google Auth -> Language -> Country ->
+     * DPDP Privacy -> Profile Photo + Name + 4-digit PIN) while preserving existing local health logs.
+     */
+    fun startNewUserSignup() {
+        repository.setAuthIntroCompleted(false)
+        _authIntroCompleted.value = false
+        repository.setLanguageChosen(false)
+        _languageChosen.value = false
+        repository.setCountryChosen(false)
+        _countryChosen.value = false
+        repository.setDpdpAgreed(false)
+        _dpdpAgreed.value = false
+        repository.setUserName("")
+        _userName.value = ""
+        _pendingPin.value = ""
+        _pinError.value = null
+        _pinStage.value = PinStage.CREATE_NEW
+        _currentScreen.value = AppScreen.Home
     }
 
     fun regenerateFamilyCode() {

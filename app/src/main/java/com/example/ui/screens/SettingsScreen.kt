@@ -31,16 +31,23 @@ import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -94,12 +101,14 @@ fun SettingsScreen(
     onSelectCountryMode: (CountryMode) -> Unit,
     onSelectWeightLbs: (Boolean) -> Unit,
     onChangePin: () -> Unit,
+    onStartNewUserSignup: () -> Unit = {},
     onSwitchRole: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenFamilyPlus: () -> Unit = {},
     onBuildBackupJson: () -> String,
     onRestoreBackupJson: (String) -> Unit,
     onNotify: (String) -> Unit,
+    onSignedOut: () -> Unit = {},
     cloudUserEmail: String? = null,
     isCloudSignedIn: Boolean = false,
     cloudClinicCount: Int = 0,
@@ -110,6 +119,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val strings = AppStrings.of(language)
+    var showNewUserDialog by remember { mutableStateOf(false) }
     val openProfilePhotoPicker = rememberProfilePhotoPicker(
         onPhotoSaved = onUpdateProfilePhoto,
         onFailed = { onNotify("ఫోటో సేవ్ కాలేదు / Could not save photo") }
@@ -284,6 +294,7 @@ fun SettingsScreen(
                                 scope.launch {
                                     signOutGoogle(context)
                                     onNotify("క్లౌడ్ నుండి సైన్ అవుట్ అయింది / Signed out")
+                                    onSignedOut()
                                 }
                             },
                             modifier = Modifier
@@ -649,6 +660,26 @@ fun SettingsScreen(
                             color = BpBlueDark
                         )
                     }
+
+                    OutlinedButton(
+                        onClick = { showNewUserDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 58.dp)
+                            .testTag("settings_new_user_signup_button"),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(2.dp, PrimaryTeal)
+                    ) {
+                        Icon(Icons.Rounded.PersonAdd, contentDescription = null, tint = PrimaryTeal)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "కొత్త యూజర్ సైన్-అప్ / New User Sign Up",
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = PrimaryTeal
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(118.dp))
             }
@@ -657,5 +688,50 @@ fun SettingsScreen(
         Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
             DisclaimerFooter(language = language)
         }
+    }
+
+    if (showNewUserDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewUserDialog = false },
+            title = {
+                Text(
+                    text = "కొత్త యూజర్ సైన్-అప్?",
+                    fontFamily = NotoTeluguFont,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "భాష, దేశం, ప్రొఫైల్ ఫోటో, పేరు మరియు కొత్త 4-అంకెల పిన్‌తో కొత్త సైన్-అప్ ప్రారంభించాలా? (మీ పాత ఆరోగ్య రికార్డులు తొలగించబడవు.)",
+                    fontFamily = NotoTeluguFont,
+                    fontSize = 15.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNewUserDialog = false
+                        onStartNewUserSignup()
+                    },
+                    modifier = Modifier.testTag("settings_confirm_new_user_signup_button")
+                ) {
+                    Text(
+                        text = "ప్రారంభించు / Start",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryTeal
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewUserDialog = false }) {
+                    Text(
+                        text = "రద్దు / Cancel",
+                        fontFamily = NotoTeluguFont,
+                        color = InkSecondary
+                    )
+                }
+            }
+        )
     }
 }
