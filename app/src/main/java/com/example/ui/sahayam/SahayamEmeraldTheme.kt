@@ -58,14 +58,14 @@ object EmPalette {
     val Deep = Color(0xFF0B4F4A)           // --header start / --text-green
     val Primary = Color(0xFF0F766E)        // --header end / --button-green
     val ButtonDeep = Color(0xFF0B5C4D)     // --button-deep
-    val Mint = Color(0xFFE6F4F1)           // --card-mint
+    val Mint = Color(0xFFD2EFE7)           // --card-mint (boosted clearly above white)
     val MintBg = Color(0xFFEEF7F3)         // --bg
-    val PillMint = Color(0xFFD9EFE6)       // --pill-mint
-    val IconCircle = Color(0xFFE0F2EC)     // --icon-circle
+    val PillMint = Color(0xFFBCE6D9)       // --pill-mint
+    val IconCircle = Color(0xFFC6EAE0)     // --icon-circle
     val White = Color(0xFFFFFFFF)          // --card-white
     val Ink = Color(0xFF0F172A)            // --text
     val Muted = Color(0xFF64748B)          // --grey
-    val Border = Color(0xFFCDE8DD)         // --border-mint
+    val Border = Color(0xFF9FD7C6)         // --border-mint
     // Danger Card: Blood & Call 108 only
     val AlertRed = Color(0xFFDC2626)       // --red
     val AlertTint = Color(0xFFFFF0F0)      // --card-red-light
