@@ -53,7 +53,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.MpinVerifyResult
+import com.example.data.OtpVerifyResult
 import com.example.data.SahayamFamilyMember
 import com.example.data.SahayamUserProfile
 import com.example.data.SahayamUserStore
@@ -78,6 +81,7 @@ import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.LocalSahayamStrings
+import kotlinx.coroutines.delay
 import java.util.UUID
 
 private val PROFILE_LANGUAGES = listOf("English", "Telugu", "Hindi", "Tamil", "Kannada")
@@ -365,6 +369,7 @@ fun SahayamProfileScreen(
         ManageMpinDialog(
             hasMpin = hasMpin,
             userPhone = user.fullNumber,
+            maskedPhone = SahayamUserStore.maskPhone(user.countryCode, user.mobile, user.fullNumber),
             userStore = userStore,
             onDismiss = { showMpinDialog = false },
             onUpdated = { enabled ->
@@ -606,165 +611,401 @@ private fun AddFamilyDialog(onDismiss: () -> Unit, onAdd: (String, String, Strin
 private fun ManageMpinDialog(
     hasMpin: Boolean,
     userPhone: String,
+    maskedPhone: String,
     userStore: SahayamUserStore,
     onDismiss: () -> Unit,
     onUpdated: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val s = LocalSahayamStrings.current
+    var mode by remember { mutableStateOf("MANAGE") } // "MANAGE", "FORGOT_OTP", "RESET_PIN"
     var currentPin by remember { mutableStateOf("") }
+    var otpInput by remember { mutableStateOf("") }
+    var otpLockSeconds by remember { mutableIntStateOf(userStore.otpLockRemainingSeconds()) }
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(mode, otpLockSeconds) {
+        if (mode == "FORGOT_OTP" && otpLockSeconds > 0) {
+            delay(1000L)
+            otpLockSeconds = userStore.otpLockRemainingSeconds()
+            if (otpLockSeconds == 0) errorMsg = null
+        }
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(22.dp), color = EmPalette.White, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = if (hasMpin) s.mpinUpdateButton else s.mpinSetupTitle,
-                    fontFamily = NotoTeluguFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = EmPalette.Deep
-                )
-                Text(
-                    text = s.mpinSetupSub,
-                    fontFamily = NotoTeluguFont,
-                    fontSize = 13.sp,
-                    color = EmPalette.Muted
-                )
-
-                if (hasMpin) {
-                    OutlinedTextField(
-                        value = currentPin,
-                        onValueChange = {
-                            currentPin = it.filter { c -> c.isDigit() }.take(4)
-                            errorMsg = null
-                        },
-                        label = { Text(s.mpinCurrentLabel) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = EmPalette.Deep,
-                            unfocusedBorderColor = EmPalette.Border
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("profile_mpin_current_input")
-                    )
-                }
-
-                OutlinedTextField(
-                    value = newPin,
-                    onValueChange = {
-                        newPin = it.filter { c -> c.isDigit() }.take(4)
-                        errorMsg = null
-                    },
-                    label = { Text(s.mpinNewLabel) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = EmPalette.Deep,
-                        unfocusedBorderColor = EmPalette.Border
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("profile_mpin_new_input")
-                )
-                OutlinedTextField(
-                    value = confirmPin,
-                    onValueChange = {
-                        confirmPin = it.filter { c -> c.isDigit() }.take(4)
-                        errorMsg = null
-                    },
-                    label = { Text(s.mpinConfirmLabel) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = EmPalette.Deep,
-                        unfocusedBorderColor = EmPalette.Border
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("profile_mpin_confirm_input")
-                )
-
-                errorMsg?.let { msg ->
-                    Text(
-                        text = msg,
-                        color = EmPalette.AlertRed,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text(s.cancel, color = EmPalette.Muted)
-                    }
-                    Button(
-                        onClick = {
-                            if (hasMpin) {
-                                when (val verify = userStore.verifyMpin(userPhone, currentPin)) {
-                                    is MpinVerifyResult.WrongPin -> {
-                                        errorMsg = "${s.mpinErrWrongCurrent} (${verify.remainingAttempts} ${s.mpinAttemptsLeft})"
-                                        return@Button
+                when (mode) {
+                    "FORGOT_OTP" -> {
+                        Text(
+                            text = s.mpinResetOtpTitle,
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = EmPalette.Deep
+                        )
+                        Text(
+                            text = maskedPhone,
+                            fontFamily = JakartaFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                            color = EmPalette.Muted
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = EmPalette.Mint,
+                            border = BorderStroke(1.dp, EmPalette.Border)
+                        ) {
+                            Text(
+                                text = s.loginDemoOtpHint,
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                color = EmPalette.Deep,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = otpInput,
+                            onValueChange = {
+                                if (otpLockSeconds == 0) {
+                                    otpInput = it.filter { c -> c.isDigit() }.take(4)
+                                    errorMsg = null
+                                }
+                            },
+                            enabled = otpLockSeconds == 0,
+                            label = { Text(s.mpinOtpLabel) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmPalette.Deep,
+                                unfocusedBorderColor = EmPalette.Border
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_mpin_otp_input")
+                        )
+                        if (otpLockSeconds > 0 || errorMsg != null) {
+                            Text(
+                                text = if (otpLockSeconds > 0) "${s.mpinOtpLockedMsg} ${otpLockSeconds}s" else errorMsg.orEmpty(),
+                                color = EmPalette.AlertRed,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                when (val otpRes = userStore.verifyResetOtp(otpInput)) {
+                                    is OtpVerifyResult.WrongOtp -> {
+                                        otpInput = ""
+                                        errorMsg = "${s.loginWrongOtp} (${otpRes.remainingAttempts} ${s.mpinAttemptsLeft})"
                                     }
-                                    is MpinVerifyResult.LockedOut -> {
-                                        errorMsg = "${s.mpinLockedMsg} ${verify.remainingSeconds}s"
-                                        return@Button
+                                    is OtpVerifyResult.LockedOut -> {
+                                        otpInput = ""
+                                        otpLockSeconds = otpRes.remainingSeconds
                                     }
-                                    else -> Unit
+                                    OtpVerifyResult.Success -> {
+                                        otpInput = ""
+                                        newPin = ""
+                                        confirmPin = ""
+                                        errorMsg = null
+                                        mode = "RESET_PIN"
+                                    }
                                 }
-                            }
-                            when {
-                                newPin.length != 4 -> errorMsg = s.mpinErrFourDigits
-                                newPin != confirmPin -> errorMsg = s.mpinErrMismatch
-                                else -> {
-                                    userStore.setMpin(userPhone, newPin)
-                                    Toast.makeText(context, s.mpinSavedToast, Toast.LENGTH_SHORT).show()
-                                    onUpdated(true)
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 52.dp)
-                            .testTag("profile_mpin_save_button")
-                    ) {
-                        Text(s.save, color = EmPalette.White, fontWeight = FontWeight.Bold)
+                            },
+                            enabled = otpLockSeconds == 0,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EmPalette.Orange,
+                                contentColor = EmPalette.White,
+                                disabledContainerColor = EmPalette.Mint,
+                                disabledContentColor = EmPalette.Deep
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("profile_mpin_otp_verify_button")
+                        ) {
+                            Text(
+                                text = s.mpinResetOtpVerifyBtn,
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                errorMsg = null
+                                otpInput = ""
+                                mode = "MANAGE"
+                            },
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = s.mpinBackButton,
+                                color = EmPalette.Deep,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
-                }
 
-                if (hasMpin) {
-                    TextButton(
-                        onClick = {
-                            when (val verify = userStore.verifyMpin(userPhone, currentPin)) {
-                                is MpinVerifyResult.Success -> {
-                                    userStore.removeMpin(userPhone)
-                                    Toast.makeText(context, s.mpinRemovedToast, Toast.LENGTH_SHORT).show()
-                                    onUpdated(false)
-                                }
-                                is MpinVerifyResult.WrongPin -> {
-                                    errorMsg = "${s.mpinErrWrongCurrent} (${verify.remainingAttempts} ${s.mpinAttemptsLeft})"
-                                }
-                                is MpinVerifyResult.LockedOut -> {
-                                    errorMsg = "${s.mpinLockedMsg} ${verify.remainingSeconds}s"
-                                }
-                                MpinVerifyResult.NotConfigured -> onUpdated(false)
+                    "RESET_PIN" -> {
+                        Text(
+                            text = s.mpinResetTitle,
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = EmPalette.Deep
+                        )
+                        Text(
+                            text = s.mpinResetSub,
+                            fontFamily = NotoTeluguFont,
+                            fontSize = 13.sp,
+                            color = EmPalette.Muted
+                        )
+                        OutlinedTextField(
+                            value = newPin,
+                            onValueChange = {
+                                newPin = it.filter { c -> c.isDigit() }.take(4)
+                                errorMsg = null
+                            },
+                            label = { Text(s.mpinNewLabel) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmPalette.Deep,
+                                unfocusedBorderColor = EmPalette.Border
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_mpin_reset_new_input")
+                        )
+                        OutlinedTextField(
+                            value = confirmPin,
+                            onValueChange = {
+                                confirmPin = it.filter { c -> c.isDigit() }.take(4)
+                                errorMsg = null
+                            },
+                            label = { Text(s.mpinConfirmLabel) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmPalette.Deep,
+                                unfocusedBorderColor = EmPalette.Border
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_mpin_reset_confirm_input")
+                        )
+                        errorMsg?.let { msg ->
+                            Text(
+                                text = msg,
+                                color = EmPalette.AlertRed,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Text(s.cancel, color = EmPalette.Muted)
                             }
-                        },
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .heightIn(min = 48.dp)
-                            .testTag("profile_mpin_remove_button")
-                    ) {
-                        Text(s.mpinRemoveButton, color = EmPalette.AlertRed, fontWeight = FontWeight.Bold)
+                            Button(
+                                onClick = {
+                                    when {
+                                        newPin.length != 4 -> errorMsg = s.mpinErrFourDigits
+                                        newPin != confirmPin -> errorMsg = s.mpinErrMismatch
+                                        else -> {
+                                            userStore.setMpin(userPhone, newPin)
+                                            Toast.makeText(context, s.mpinResetSuccessToast, Toast.LENGTH_SHORT).show()
+                                            onUpdated(true)
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .testTag("profile_mpin_reset_save_button")
+                            ) {
+                                Text(s.save, color = EmPalette.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Text(
+                            text = if (hasMpin) s.mpinUpdateButton else s.mpinSetupTitle,
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = EmPalette.Deep
+                        )
+                        Text(
+                            text = s.mpinSetupSub,
+                            fontFamily = NotoTeluguFont,
+                            fontSize = 13.sp,
+                            color = EmPalette.Muted
+                        )
+
+                        if (hasMpin) {
+                            OutlinedTextField(
+                                value = currentPin,
+                                onValueChange = {
+                                    currentPin = it.filter { c -> c.isDigit() }.take(4)
+                                    errorMsg = null
+                                },
+                                label = { Text(s.mpinCurrentLabel) },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = EmPalette.Deep,
+                                    unfocusedBorderColor = EmPalette.Border
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("profile_mpin_current_input")
+                            )
+                            TextButton(
+                                onClick = {
+                                    errorMsg = null
+                                    otpInput = ""
+                                    otpLockSeconds = userStore.otpLockRemainingSeconds()
+                                    mode = "FORGOT_OTP"
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("profile_mpin_forgot_button")
+                            ) {
+                                Text(
+                                    text = s.mpinForgotButton,
+                                    color = EmPalette.Deep,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = newPin,
+                            onValueChange = {
+                                newPin = it.filter { c -> c.isDigit() }.take(4)
+                                errorMsg = null
+                            },
+                            label = { Text(s.mpinNewLabel) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmPalette.Deep,
+                                unfocusedBorderColor = EmPalette.Border
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_mpin_new_input")
+                        )
+                        OutlinedTextField(
+                            value = confirmPin,
+                            onValueChange = {
+                                confirmPin = it.filter { c -> c.isDigit() }.take(4)
+                                errorMsg = null
+                            },
+                            label = { Text(s.mpinConfirmLabel) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmPalette.Deep,
+                                unfocusedBorderColor = EmPalette.Border
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_mpin_confirm_input")
+                        )
+
+                        errorMsg?.let { msg ->
+                            Text(
+                                text = msg,
+                                color = EmPalette.AlertRed,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Text(s.cancel, color = EmPalette.Muted)
+                            }
+                            Button(
+                                onClick = {
+                                    if (hasMpin) {
+                                        when (val verify = userStore.verifyMpin(userPhone, currentPin)) {
+                                            is MpinVerifyResult.WrongPin -> {
+                                                errorMsg = "${s.mpinErrWrongCurrent} (${verify.remainingAttempts} ${s.mpinAttemptsLeft})"
+                                                return@Button
+                                            }
+                                            is MpinVerifyResult.LockedOut -> {
+                                                errorMsg = "${s.mpinLockedMsg} ${verify.remainingSeconds}s"
+                                                return@Button
+                                            }
+                                            else -> Unit
+                                        }
+                                    }
+                                    when {
+                                        newPin.length != 4 -> errorMsg = s.mpinErrFourDigits
+                                        newPin != confirmPin -> errorMsg = s.mpinErrMismatch
+                                        else -> {
+                                            userStore.setMpin(userPhone, newPin)
+                                            Toast.makeText(context, s.mpinSavedToast, Toast.LENGTH_SHORT).show()
+                                            onUpdated(true)
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .testTag("profile_mpin_save_button")
+                            ) {
+                                Text(s.save, color = EmPalette.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        if (hasMpin) {
+                            TextButton(
+                                onClick = {
+                                    when (val verify = userStore.verifyMpin(userPhone, currentPin)) {
+                                        is MpinVerifyResult.Success -> {
+                                            userStore.removeMpin(userPhone)
+                                            Toast.makeText(context, s.mpinRemovedToast, Toast.LENGTH_SHORT).show()
+                                            onUpdated(false)
+                                        }
+                                        is MpinVerifyResult.WrongPin -> {
+                                            errorMsg = "${s.mpinErrWrongCurrent} (${verify.remainingAttempts} ${s.mpinAttemptsLeft})"
+                                        }
+                                        is MpinVerifyResult.LockedOut -> {
+                                            errorMsg = "${s.mpinLockedMsg} ${verify.remainingSeconds}s"
+                                        }
+                                        MpinVerifyResult.NotConfigured -> onUpdated(false)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("profile_mpin_remove_button")
+                            ) {
+                                Text(s.mpinRemoveButton, color = EmPalette.AlertRed, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }

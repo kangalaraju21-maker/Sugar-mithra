@@ -76,6 +76,12 @@ sealed class MpinVerifyResult {
     data object NotConfigured : MpinVerifyResult()
 }
 
+sealed class OtpVerifyResult {
+    data object Success : OtpVerifyResult()
+    data class WrongOtp(val remainingAttempts: Int) : OtpVerifyResult()
+    data class LockedOut(val remainingSeconds: Int) : OtpVerifyResult()
+}
+
 /**
  * Offline-first local persistence for Sahayam user profile, family members,
  * salted SHA-256 MPIN authentication, and one-time starter data flag.
@@ -255,6 +261,48 @@ class SahayamUserStore(context: Context) {
         return Base64.encodeToString(digest, Base64.NO_WRAP)
     }
 
+    // --- OTP Reset Verification (Rate-limited + Constant-Time) ---
+
+    fun otpLockRemainingSeconds(): Int {
+        val lockUntil = prefs.getLong(KEY_OTP_LOCK_UNTIL, 0L)
+        val diff = lockUntil - System.currentTimeMillis()
+        return if (diff > 0L) ((diff + 999L) / 1000L).toInt() else 0
+    }
+
+    /**
+     * Verifies the 4-digit OTP for offline MPIN recovery with attempt lockout
+     * and constant-time comparison.
+     */
+    fun verifyResetOtp(enteredOtp: String): OtpVerifyResult {
+        val lockedSecs = otpLockRemainingSeconds()
+        if (lockedSecs > 0) return OtpVerifyResult.LockedOut(lockedSecs)
+
+        val cleanOtp = enteredOtp.trim()
+        val expectedBytes = DEMO_OTP.toByteArray(Charsets.UTF_8)
+        val actualBytes = cleanOtp.toByteArray(Charsets.UTF_8)
+
+        return if (PIN_REGEX.matches(cleanOtp) && MessageDigest.isEqual(actualBytes, expectedBytes)) {
+            prefs.edit()
+                .remove(KEY_OTP_FAILS)
+                .remove(KEY_OTP_LOCK_UNTIL)
+                .apply()
+            OtpVerifyResult.Success
+        } else {
+            val attempts = prefs.getInt(KEY_OTP_FAILS, 0) + 1
+            if (attempts >= MAX_OTP_ATTEMPTS) {
+                val lockUntil = System.currentTimeMillis() + OTP_LOCKOUT_MS
+                prefs.edit()
+                    .putInt(KEY_OTP_FAILS, 0)
+                    .putLong(KEY_OTP_LOCK_UNTIL, lockUntil)
+                    .apply()
+                OtpVerifyResult.LockedOut((OTP_LOCKOUT_MS / 1000L).toInt())
+            } else {
+                prefs.edit().putInt(KEY_OTP_FAILS, attempts).apply()
+                OtpVerifyResult.WrongOtp(MAX_OTP_ATTEMPTS - attempts)
+            }
+        }
+    }
+
     fun loadFamilyMembers(): List<SahayamFamilyMember> {
         val raw = prefs.getString(KEY_FAMILY_MEMBERS, null) ?: return defaultFamilyMembers()
         return runCatching {
@@ -313,10 +361,21 @@ class SahayamUserStore(context: Context) {
         private const val KEY_MPIN_BY_PHONE = "sahayamMpinByPhone"
         private const val KEY_MPIN_FAILS = "sahayamMpinFailedCount"
         private const val KEY_MPIN_LOCK_UNTIL = "sahayamMpinLockUntilMs"
+        private const val KEY_OTP_FAILS = "sahayamOtpFailedCount"
+        private const val KEY_OTP_LOCK_UNTIL = "sahayamOtpLockUntilMs"
         private const val KEY_FAMILY_MEMBERS = "sahayamFamilyMembers"
         private const val KEY_DUMMY_SEEDED = "sahayam_dummy_seeded_v1"
         private const val MAX_MPIN_ATTEMPTS = 5
         private const val MPIN_LOCKOUT_MS = 30_000L
+        private const val MAX_OTP_ATTEMPTS = 5
+        private const val OTP_LOCKOUT_MS = 30_000L
+        const val DEMO_OTP = "1234"
         private val PIN_REGEX = Regex("^[0-9]{4}$")
+
+        fun maskPhone(countryCode: String, mobile: String, fallback: String): String {
+            return if (mobile.length >= 4) {
+                "$countryCode ${"X".repeat(mobile.length - 4)}${mobile.takeLast(4)}"
+            } else fallback
+        }
     }
 }

@@ -21,10 +21,18 @@ data class ReferralState(
     val myCode: String,
     val appliedCode: String?,
     val shareCount: Int,
-    val records: List<ReferralRecord>
+    val records: List<ReferralRecord>,
+    val earnedCoins: Int = 0,
+    val reservedUpgradeCoins: Int = 0
 ) {
+    val availableCoins: Int
+        get() = (earnedCoins - reservedUpgradeCoins).coerceAtLeast(0)
+
     val totalPoints: Int
-        get() = records.sumOf { it.points }
+        get() = availableCoins
+
+    val availableValuePaise: Int
+        get() = availableCoins * ReferralStore.COIN_PAISE_VALUE
 }
 
 /**
@@ -47,21 +55,37 @@ class ReferralStore(context: Context) {
         val applied = prefs.getString(KEY_APPLIED_CODE, null)?.takeIf { it.isNotBlank() }
         val shareCount = prefs.getInt(KEY_SHARE_COUNT, 0)
         val records = loadRecords()
+        val earned = loadEarnedCoins(records)
+        val reserved = prefs.getInt(KEY_RESERVED_UPGRADE_COINS, 0).coerceIn(0, earned)
 
         return ReferralState(
             myCode = code,
             appliedCode = applied,
             shareCount = shareCount,
-            records = records
+            records = records,
+            earnedCoins = earned,
+            reservedUpgradeCoins = reserved
         )
+    }
+
+    private fun loadEarnedCoins(records: List<ReferralRecord>): Int {
+        val stored = prefs.getInt(KEY_TOTAL_EARNED_COINS, -1)
+        return if (stored >= 0) {
+            stored
+        } else {
+            val migrated = records.filter { it.points > 0 }.sumOf { it.points }
+            prefs.edit().putInt(KEY_TOTAL_EARNED_COINS, migrated).apply()
+            migrated
+        }
     }
 
     fun recordShare(channel: String, userName: String, userMobile: String): ReferralState {
         val current = loadState(userName, userMobile)
         val updatedCount = current.shareCount + 1
+        val updatedEarned = current.earnedCoins + POINTS_PER_SHARE
         val newRecord = ReferralRecord(
             id = UUID.randomUUID().toString(),
-            label = if (channel == "WhatsApp") "WhatsApp లో షేర్ చేశారు" else "కోడ్ షేర్ చేశారు",
+            label = if (channel == "WhatsApp") "WhatsApp share bonus" else "Code share bonus",
             channel = channel,
             dateLabel = formatNow(),
             points = POINTS_PER_SHARE
@@ -69,12 +93,14 @@ class ReferralStore(context: Context) {
         val updatedRecords = (listOf(newRecord) + current.records).take(25)
         prefs.edit()
             .putInt(KEY_SHARE_COUNT, updatedCount)
+            .putInt(KEY_TOTAL_EARNED_COINS, updatedEarned)
             .putString(KEY_RECORDS, serializeRecords(updatedRecords))
             .apply()
 
         return current.copy(
             shareCount = updatedCount,
-            records = updatedRecords
+            records = updatedRecords,
+            earnedCoins = updatedEarned
         )
     }
 
@@ -92,9 +118,10 @@ class ReferralStore(context: Context) {
             return Result.failure(IllegalArgumentException("self_code"))
         }
 
+        val updatedEarned = current.earnedCoins + POINTS_FOR_APPLY
         val newRecord = ReferralRecord(
             id = UUID.randomUUID().toString(),
-            label = "స్నేహితుడి కోడ్: $cleaned",
+            label = cleaned,
             channel = "Applied Code",
             dateLabel = formatNow(),
             points = POINTS_FOR_APPLY
@@ -102,15 +129,67 @@ class ReferralStore(context: Context) {
         val updatedRecords = (listOf(newRecord) + current.records).take(25)
         prefs.edit()
             .putString(KEY_APPLIED_CODE, cleaned)
+            .putInt(KEY_TOTAL_EARNED_COINS, updatedEarned)
             .putString(KEY_RECORDS, serializeRecords(updatedRecords))
             .apply()
 
         return Result.success(
             current.copy(
                 appliedCode = cleaned,
-                records = updatedRecords
+                records = updatedRecords,
+                earnedCoins = updatedEarned
             )
         )
+    }
+
+    /**
+     * Reserves coins for the selected Upgrade plan discount (1 coin = 50 paise / ₹0.50).
+     * Automatically releases any previous reservation before applying the new count
+     * so users never lose coins or double-spend when changing plans.
+     */
+    fun reserveCoinsForUpgrade(
+        desiredCoins: Int,
+        planPaise: Int,
+        recordLabel: String,
+        userName: String,
+        userMobile: String
+    ): ReferralState {
+        val current = loadState(userName, userMobile)
+        val maxForPlan = (planPaise.coerceAtLeast(0)) / COIN_PAISE_VALUE
+        val clamped = desiredCoins.coerceIn(0, minOf(current.earnedCoins, maxForPlan))
+        val updatedRecords = if (clamped > 0 && clamped != current.reservedUpgradeCoins) {
+            val entry = ReferralRecord(
+                id = UUID.randomUUID().toString(),
+                label = recordLabel,
+                channel = "Coin Discount",
+                dateLabel = formatNow(),
+                points = -clamped
+            )
+            (listOf(entry) + current.records).take(25)
+        } else {
+            current.records
+        }
+
+        prefs.edit()
+            .putInt(KEY_RESERVED_UPGRADE_COINS, clamped)
+            .putString(KEY_RECORDS, serializeRecords(updatedRecords))
+            .apply()
+
+        return current.copy(
+            reservedUpgradeCoins = clamped,
+            records = updatedRecords
+        )
+    }
+
+    /**
+     * Releases any coins currently reserved for an Upgrade plan preview back to available balance.
+     */
+    fun releaseUpgradeCoins(userName: String, userMobile: String): ReferralState {
+        val current = loadState(userName, userMobile)
+        prefs.edit()
+            .putInt(KEY_RESERVED_UPGRADE_COINS, 0)
+            .apply()
+        return current.copy(reservedUpgradeCoins = 0)
     }
 
     private fun loadRecords(): List<ReferralRecord> {
@@ -174,8 +253,20 @@ class ReferralStore(context: Context) {
         private const val KEY_APPLIED_CODE = "applied_referral_code"
         private const val KEY_SHARE_COUNT = "referral_share_count"
         private const val KEY_RECORDS = "referral_records"
+        private const val KEY_TOTAL_EARNED_COINS = "referral_total_earned_coins"
+        private const val KEY_RESERVED_UPGRADE_COINS = "referral_reserved_upgrade_coins"
 
         const val POINTS_PER_SHARE = 10
         const val POINTS_FOR_APPLY = 50
+        const val COIN_PAISE_VALUE = 50 // 1 coin = ₹0.50 (50 paise)
+
+        fun coinsToPaise(coins: Int): Int = coins.coerceAtLeast(0) * COIN_PAISE_VALUE
+
+        fun formatRupeesFromPaise(paise: Int): String {
+            val safe = paise.coerceAtLeast(0)
+            val rupees = safe / 100
+            val rem = safe % 100
+            return if (rem == 0) "₹$rupees" else "₹$rupees.${rem.toString().padStart(2, '0')}"
+        }
     }
 }

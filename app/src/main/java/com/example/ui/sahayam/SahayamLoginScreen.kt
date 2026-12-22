@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.MpinVerifyResult
+import com.example.data.OtpVerifyResult
 import com.example.data.SahayamUserProfile
 import com.example.data.SahayamUserStore
 import com.example.ui.components.ProfileAvatar
@@ -96,8 +97,6 @@ import com.example.utils.LocalSahayamStrings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-private const val LOGIN_DEMO_OTP = "1234"
 
 private data class LoginCountry(
     val flag: String,
@@ -155,8 +154,9 @@ fun SahayamLoginScreen(
     var mpinError by remember { mutableStateOf<String?>(null) }
     var mpinLockSeconds by remember { mutableIntStateOf(userStore.mpinLockRemainingSeconds()) }
 
-    // Optional Set MPIN state (after registration or OTP login without MPIN)
+    // Optional Set / Reset MPIN state (after registration, OTP login, or Forgot MPIN)
     var pendingProfile by remember { mutableStateOf<SahayamUserProfile?>(null) }
+    var isResettingMpin by remember { mutableStateOf(false) }
     var newMpinInput by remember { mutableStateOf("") }
     var confirmMpinInput by remember { mutableStateOf("") }
     var setMpinError by remember { mutableStateOf<String?>(null) }
@@ -165,6 +165,7 @@ fun SahayamLoginScreen(
     val otpDigits = remember { mutableStateListOf("", "", "", "") }
     val otpFocus = remember { List(4) { FocusRequester() } }
     var otpError by remember { mutableStateOf<String?>(null) }
+    var otpLockSeconds by remember { mutableIntStateOf(userStore.otpLockRemainingSeconds()) }
     var resendSeconds by remember { mutableIntStateOf(30) }
     val shake = remember { Animatable(0f) }
 
@@ -204,9 +205,18 @@ fun SahayamLoginScreen(
         }
     }
 
+    LaunchedEffect(step, otpLockSeconds) {
+        if (step == SahayamLoginStep.OTP && otpLockSeconds > 0) {
+            delay(1000L)
+            otpLockSeconds = userStore.otpLockRemainingSeconds()
+            if (otpLockSeconds == 0) otpError = null
+        }
+    }
+
     LaunchedEffect(step) {
         when (step) {
             SahayamLoginStep.OTP -> {
+                otpLockSeconds = userStore.otpLockRemainingSeconds()
                 delay(150L)
                 runCatching { otpFocus[0].requestFocus() }
             }
@@ -220,9 +230,7 @@ fun SahayamLoginScreen(
     }
 
     val fullNumber = "${selectedCountry.code}$mobileInput"
-    val maskedPhone = if (mobileInput.length >= 4) {
-        "${selectedCountry.code} ${"X".repeat(mobileInput.length - 4)}${mobileInput.takeLast(4)}"
-    } else fullNumber
+    val maskedPhone = SahayamUserStore.maskPhone(selectedCountry.code, mobileInput, fullNumber)
 
     val triggerShake: () -> Unit = {
         scope.launch {
@@ -337,9 +345,11 @@ fun SahayamLoginScreen(
                                 if (targetUser == null) {
                                     step = SahayamLoginStep.MOBILE
                                 } else {
-                                    val userMasked = if (targetUser.mobile.length >= 4) {
-                                        "${targetUser.countryCode} ${"X".repeat(targetUser.mobile.length - 4)}${targetUser.mobile.takeLast(4)}"
-                                    } else targetUser.fullNumber
+                                    val userMasked = SahayamUserStore.maskPhone(
+                                        targetUser.countryCode,
+                                        targetUser.mobile,
+                                        targetUser.fullNumber
+                                    )
 
                                     Text(
                                         text = s.mpinTitle,
@@ -486,7 +496,39 @@ fun SahayamLoginScreen(
                                         )
                                     }
 
-                                    Spacer(modifier = Modifier.height(22.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    TextButton(
+                                        onClick = {
+                                            selectedCountry = LOGIN_COUNTRIES.find { it.code == targetUser.countryCode }
+                                                ?: LOGIN_COUNTRIES.first()
+                                            mobileInput = targetUser.mobile
+                                            for (i in 0..3) {
+                                                mpinDigits[i] = ""
+                                                otpDigits[i] = ""
+                                            }
+                                            mpinError = null
+                                            otpError = null
+                                            otpLockSeconds = userStore.otpLockRemainingSeconds()
+                                            resendSeconds = 30
+                                            pendingProfile = targetUser
+                                            isResettingMpin = true
+                                            step = SahayamLoginStep.OTP
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("login_forgot_mpin_button")
+                                    ) {
+                                        Text(
+                                            text = s.mpinForgotButton,
+                                            fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.5.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
 
                                     Button(
                                         onClick = {
@@ -545,6 +587,7 @@ fun SahayamLoginScreen(
                                         onClick = {
                                             for (i in 0..3) mpinDigits[i] = ""
                                             mpinError = null
+                                            isResettingMpin = false
                                             step = SahayamLoginStep.MOBILE
                                         },
                                         shape = RoundedCornerShape(16.dp),
@@ -563,15 +606,6 @@ fun SahayamLoginScreen(
                                             color = EmPalette.Deep
                                         )
                                     }
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = s.mpinForgotHint,
-                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
-                                        fontSize = 12.5.sp,
-                                        color = EmPalette.Muted,
-                                        textAlign = TextAlign.Center
-                                    )
                                 }
                             }
 
@@ -738,6 +772,8 @@ fun SahayamLoginScreen(
                                             mobileError = null
                                             for (i in 0..3) otpDigits[i] = ""
                                             otpError = null
+                                            otpLockSeconds = userStore.otpLockRemainingSeconds()
+                                            isResettingMpin = false
                                             resendSeconds = 30
                                             step = SahayamLoginStep.OTP
                                         }
@@ -820,7 +856,19 @@ fun SahayamLoginScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    IconButton(onClick = { step = SahayamLoginStep.MOBILE }) {
+                                    IconButton(
+                                        onClick = {
+                                            for (i in 0..3) otpDigits[i] = ""
+                                            otpError = null
+                                            if (isResettingMpin && rememberedHasMpin) {
+                                                isResettingMpin = false
+                                                step = SahayamLoginStep.MPIN_LOGIN
+                                            } else {
+                                                isResettingMpin = false
+                                                step = SahayamLoginStep.MOBILE
+                                            }
+                                        }
+                                    ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                             contentDescription = "Back",
@@ -830,8 +878,8 @@ fun SahayamLoginScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Column {
                                         Text(
-                                            text = s.loginEnterOtp,
-                                            fontFamily = NotoTeluguFont,
+                                            text = if (isResettingMpin) s.mpinResetOtpTitle else s.loginEnterOtp,
+                                            fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 20.sp,
                                             color = EmPalette.Deep
@@ -883,6 +931,7 @@ fun SahayamLoginScreen(
                                                 BasicTextField(
                                                     value = otpDigits[i],
                                                     onValueChange = { raw ->
+                                                        if (otpLockSeconds > 0) return@BasicTextField
                                                         val digits = raw.filter { it.isDigit() }
                                                         otpError = null
                                                         when {
@@ -898,6 +947,7 @@ fun SahayamLoginScreen(
                                                             }
                                                         }
                                                     },
+                                                    enabled = otpLockSeconds == 0,
                                                     singleLine = true,
                                                     cursorBrush = SolidColor(EmPalette.Primary),
                                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -929,13 +979,16 @@ fun SahayamLoginScreen(
                                     }
                                 }
 
-                                if (otpError != null) {
+                                if (otpLockSeconds > 0 || otpError != null) {
                                     Spacer(modifier = Modifier.height(14.dp))
+                                    val alertText = if (otpLockSeconds > 0) {
+                                        "${s.mpinOtpLockedMsg} ${otpLockSeconds}s"
+                                    } else otpError.orEmpty()
                                     Text(
-                                        text = otpError.orEmpty(),
-                                        fontFamily = NotoTeluguFont,
+                                        text = alertText,
+                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
+                                        fontSize = 14.5.sp,
                                         color = EmPalette.AlertRed,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier
@@ -978,41 +1031,68 @@ fun SahayamLoginScreen(
 
                                 Button(
                                     onClick = {
-                                        if (otpDigits.joinToString("") != LOGIN_DEMO_OTP) {
-                                            otpError = s.loginWrongOtp
-                                            triggerShake()
-                                        } else {
-                                            val existing = userStore.findExistingUserByPhone(fullNumber)
-                                            if (existing != null) {
-                                                val refreshed = existing.copy(loginTime = System.currentTimeMillis())
-                                                userStore.saveUser(refreshed)
-                                                if (userStore.hasMpin(refreshed.fullNumber)) {
-                                                    onLoginSuccess(refreshed)
+                                        when (val otpRes = userStore.verifyResetOtp(otpDigits.joinToString(""))) {
+                                            is OtpVerifyResult.WrongOtp -> {
+                                                for (i in 0..3) otpDigits[i] = ""
+                                                runCatching { otpFocus[0].requestFocus() }
+                                                otpError = "${s.loginWrongOtp} (${otpRes.remainingAttempts} ${s.mpinAttemptsLeft})"
+                                                triggerShake()
+                                            }
+                                            is OtpVerifyResult.LockedOut -> {
+                                                for (i in 0..3) otpDigits[i] = ""
+                                                otpLockSeconds = otpRes.remainingSeconds
+                                                triggerShake()
+                                            }
+                                            OtpVerifyResult.Success -> {
+                                                val existing = userStore.findExistingUserByPhone(fullNumber)
+                                                if (isResettingMpin) {
+                                                    val resetTarget = pendingProfile ?: existing
+                                                    if (resetTarget != null) {
+                                                        pendingProfile = resetTarget
+                                                        newMpinInput = ""
+                                                        confirmMpinInput = ""
+                                                        setMpinError = null
+                                                        step = SahayamLoginStep.SET_MPIN
+                                                    } else {
+                                                        isResettingMpin = false
+                                                        step = SahayamLoginStep.PROFILE
+                                                    }
+                                                } else if (existing != null) {
+                                                    val refreshed = existing.copy(loginTime = System.currentTimeMillis())
+                                                    userStore.saveUser(refreshed)
+                                                    if (userStore.hasMpin(refreshed.fullNumber)) {
+                                                        onLoginSuccess(refreshed)
+                                                    } else {
+                                                        pendingProfile = refreshed
+                                                        newMpinInput = ""
+                                                        confirmMpinInput = ""
+                                                        setMpinError = null
+                                                        step = SahayamLoginStep.SET_MPIN
+                                                    }
                                                 } else {
-                                                    pendingProfile = refreshed
-                                                    newMpinInput = ""
-                                                    confirmMpinInput = ""
-                                                    setMpinError = null
-                                                    step = SahayamLoginStep.SET_MPIN
+                                                    step = SahayamLoginStep.PROFILE
                                                 }
-                                            } else {
-                                                step = SahayamLoginStep.PROFILE
                                             }
                                         }
                                     },
+                                    enabled = otpLockSeconds == 0,
                                     shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = EmPalette.Orange,
+                                        contentColor = EmPalette.White,
+                                        disabledContainerColor = EmPalette.Mint,
+                                        disabledContentColor = EmPalette.Deep
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(56.dp)
                                         .testTag("login_verify_button")
                                 ) {
                                     Text(
-                                        text = s.loginVerifyLogin,
-                                        fontFamily = NotoTeluguFont,
+                                        text = if (isResettingMpin) s.mpinResetOtpVerifyBtn else s.loginVerifyLogin,
+                                        fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp,
-                                        color = EmPalette.White
+                                        fontSize = 17.sp
                                     )
                                 }
                             }
@@ -1244,7 +1324,7 @@ fun SahayamLoginScreen(
                             SahayamLoginStep.SET_MPIN -> {
                                 val target = pendingProfile
                                 Text(
-                                    text = s.mpinSetupTitle,
+                                    text = if (isResettingMpin) s.mpinResetTitle else s.mpinSetupTitle,
                                     fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 21.sp,
@@ -1253,7 +1333,7 @@ fun SahayamLoginScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = s.mpinSetupSub,
+                                    text = if (isResettingMpin) s.mpinResetSub else s.mpinSetupSub,
                                     fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                     fontSize = 14.sp,
                                     color = EmPalette.Muted,
@@ -1341,10 +1421,17 @@ fun SahayamLoginScreen(
                                             newMpinInput != confirmMpinInput -> setMpinError = s.mpinErrMismatch
                                             target != null -> {
                                                 userStore.setMpin(target.fullNumber, newMpinInput)
-                                                android.widget.Toast.makeText(context, s.mpinSavedToast, android.widget.Toast.LENGTH_SHORT).show()
-                                                onLoginSuccess(target)
+                                                val refreshed = target.copy(loginTime = System.currentTimeMillis())
+                                                userStore.saveUser(refreshed)
+                                                val toastText = if (isResettingMpin) s.mpinResetSuccessToast else s.mpinSavedToast
+                                                isResettingMpin = false
+                                                android.widget.Toast.makeText(context, toastText, android.widget.Toast.LENGTH_SHORT).show()
+                                                onLoginSuccess(refreshed)
                                             }
-                                            else -> step = SahayamLoginStep.MOBILE
+                                            else -> {
+                                                isResettingMpin = false
+                                                step = SahayamLoginStep.MOBILE
+                                            }
                                         }
                                     },
                                     shape = RoundedCornerShape(16.dp),
@@ -1355,7 +1442,7 @@ fun SahayamLoginScreen(
                                         .testTag("login_save_mpin_button")
                                 ) {
                                     Text(
-                                        text = s.mpinSaveButton,
+                                        text = if (isResettingMpin) s.mpinResetSaveButton else s.mpinSaveButton,
                                         fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.5.sp,
@@ -1366,7 +1453,13 @@ fun SahayamLoginScreen(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 TextButton(
                                     onClick = {
-                                        if (target != null) {
+                                        if (isResettingMpin) {
+                                            isResettingMpin = false
+                                            newMpinInput = ""
+                                            confirmMpinInput = ""
+                                            setMpinError = null
+                                            step = if (rememberedHasMpin) SahayamLoginStep.MPIN_LOGIN else SahayamLoginStep.MOBILE
+                                        } else if (target != null) {
                                             onLoginSuccess(target)
                                         } else {
                                             step = SahayamLoginStep.MOBILE
@@ -1377,7 +1470,7 @@ fun SahayamLoginScreen(
                                         .testTag("login_skip_mpin_button")
                                 ) {
                                     Text(
-                                        text = s.mpinSkipButton,
+                                        text = if (isResettingMpin) s.mpinBackButton else s.mpinSkipButton,
                                         fontFamily = if (activeLang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,

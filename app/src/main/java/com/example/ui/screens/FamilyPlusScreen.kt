@@ -35,12 +35,19 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,11 +63,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.ReferralStore
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.sahayam.BilingualLabel
 import com.example.ui.sahayam.EmPalette
 import com.example.ui.sahayam.EmeraldBottomNav
 import com.example.ui.sahayam.EmeraldCard
+import com.example.ui.sahayam.EmeraldCreamInfoCard
 import com.example.ui.sahayam.EmeraldMintInfoCard
 import com.example.ui.sahayam.EmeraldWarningCard
 import com.example.ui.sahayam.SahayamTab
@@ -71,6 +80,7 @@ import com.example.utils.CountryMode
 import com.example.utils.HealthSafetyUtils
 import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
+import kotlin.math.roundToInt
 
 private val UpgradeGold = Color(0xFFD4AF37)
 
@@ -148,6 +158,9 @@ private const val KEY_EARLY_ACCESS_COUNTRY = "early_access_country"
 fun FamilyPlusScreen(
     countryMode: CountryMode,
     language: AppLanguage,
+    userName: String = "",
+    userMobile: String = "",
+    onOpenReferral: (() -> Unit)? = null,
     onBack: () -> Unit,
     onSelectTab: ((SahayamTab) -> Unit)? = null
 ) {
@@ -160,6 +173,7 @@ fun FamilyPlusScreen(
     val prefs = remember(context) {
         context.getSharedPreferences(PREF_FAMILY_PLUS, Context.MODE_PRIVATE)
     }
+    val referralStore = remember(context) { ReferralStore(context) }
 
     var previewCountry by remember(countryMode) { mutableStateOf(countryMode) }
     var isYearly by remember {
@@ -168,6 +182,36 @@ fun FamilyPlusScreen(
     var earlyAccessSaved by remember {
         mutableStateOf(prefs.getBoolean(KEY_EARLY_ACCESS_SAVED, false))
     }
+
+    var referralState by remember(userName, userMobile) {
+        mutableStateOf(referralStore.loadState(userName, userMobile))
+    }
+    val isIndia = previewCountry == CountryMode.INDIA
+    val totalEligibleCoins = referralState.earnedCoins
+    val planPaise = if (isYearly) 59900 else 19900
+    val maxCoinsForPlan = minOf(totalEligibleCoins, planPaise / ReferralStore.COIN_PAISE_VALUE)
+
+    var useCoins by remember {
+        mutableStateOf(referralState.reservedUpgradeCoins > 0)
+    }
+    var selectedCoins by remember(totalEligibleCoins) {
+        mutableIntStateOf(
+            if (referralState.reservedUpgradeCoins > 0) {
+                referralState.reservedUpgradeCoins
+            } else {
+                totalEligibleCoins
+            }
+        )
+    }
+
+    val effectiveCoins = if (isIndia && useCoins) {
+        selectedCoins.coerceIn(0, maxCoinsForPlan)
+    } else 0
+    val discountPaise = ReferralStore.coinsToPaise(effectiveCoins)
+    val finalPaise = (planPaise - discountPaise).coerceAtLeast(0)
+    val planFormatted = ReferralStore.formatRupeesFromPaise(planPaise)
+    val discountFormatted = ReferralStore.formatRupeesFromPaise(discountPaise)
+    val finalFormatted = ReferralStore.formatRupeesFromPaise(finalPaise)
 
     val price = remember(previewCountry, activeLang) { priceForCountry(previewCountry, activeLang) }
 
@@ -526,23 +570,54 @@ fun FamilyPlusScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            if (isYearly) {
+                            if (isIndia && effectiveCoins > 0) {
                                 Text(
-                                    text = "${price.yearlyOriginal} ${s.upgPerYear}",
+                                    text = "${planFormatted}/- ${if (isYearly) s.upgPerYear else s.upgPerMonth}",
                                     fontFamily = fontFamily,
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     color = EmPalette.Muted,
                                     textDecoration = TextDecoration.LineThrough
                                 )
+                                Text(
+                                    text = "$finalFormatted/- ${if (isYearly) s.upgPerYear else s.upgPerMonth}",
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 27.sp,
+                                    color = EmPalette.Ink,
+                                    textAlign = TextAlign.Center
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = EmPalette.Mint
+                                ) {
+                                    Text(
+                                        text = "-$discountFormatted ($effectiveCoins 🪙)",
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = EmPalette.Deep,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            } else {
+                                if (isYearly) {
+                                    Text(
+                                        text = "${price.yearlyOriginal} ${s.upgPerYear}",
+                                        fontFamily = fontFamily,
+                                        fontSize = 13.sp,
+                                        color = EmPalette.Muted,
+                                        textDecoration = TextDecoration.LineThrough
+                                    )
+                                }
+                                Text(
+                                    text = if (isYearly) "${price.yearly}/- ${s.upgPerYear}" else "${price.monthly}/- ${s.upgPerMonth}",
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 26.sp,
+                                    color = EmPalette.Ink,
+                                    textAlign = TextAlign.Center
+                                )
                             }
-                            Text(
-                                text = if (isYearly) "${price.yearly}/- ${s.upgPerYear}" else "${price.monthly}/- ${s.upgPerMonth}",
-                                fontFamily = fontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 26.sp,
-                                color = EmPalette.Ink,
-                                textAlign = TextAlign.Center
-                            )
                             Text(
                                 text = if (isYearly) {
                                     "${price.yearlyMonthlyEquivalent} • ${s.upgBestValue} (${previewCountry.labelPrimary})"
@@ -555,6 +630,266 @@ fun FamilyPlusScreen(
                                 color = EmPalette.Deep,
                                 textAlign = TextAlign.Center
                             )
+                        }
+                    }
+                }
+            }
+
+            // 3b. Referral Coins Discount Card (1 coin = ₹0.50)
+            item {
+                EmeraldCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .testTag("family_plus_coins_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = s.refCoinDiscountTitle,
+                                fontFamily = fontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.5.sp,
+                                color = EmPalette.Deep,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = EmPalette.CardCream,
+                                border = BorderStroke(1.dp, EmPalette.Border)
+                            ) {
+                                Text(
+                                    text = s.refCoinsValue,
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                    color = EmPalette.Deep,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        if (!isIndia) {
+                            Text(
+                                text = s.refIndiaOnlyNote,
+                                fontFamily = fontFamily,
+                                fontSize = 13.5.sp,
+                                color = EmPalette.Muted
+                            )
+                        } else if (totalEligibleCoins == 0) {
+                            EmeraldCreamInfoCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${s.refAvailableCoins}: 0 🪙",
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                        Text(
+                                            text = s.refCoinsValue,
+                                            fontFamily = fontFamily,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = EmPalette.Muted
+                                        )
+                                    }
+                                    if (onOpenReferral != null) {
+                                        OutlinedButton(
+                                            onClick = onOpenReferral,
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.5.dp, EmPalette.Deep),
+                                            colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("family_plus_earn_coins_button")
+                                        ) {
+                                            Text(
+                                                text = s.refEarnCoinsBtn,
+                                                fontFamily = fontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.5.sp,
+                                                color = EmPalette.Deep
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${s.refAvailableCoins}: $totalEligibleCoins 🪙",
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = EmPalette.Ink
+                                    )
+                                    Text(
+                                        text = "= ${ReferralStore.formatRupeesFromPaise(ReferralStore.coinsToPaise(totalEligibleCoins))}",
+                                        fontFamily = JakartaFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.5.sp,
+                                        color = EmPalette.Deep
+                                    )
+                                }
+                                Switch(
+                                    checked = useCoins,
+                                    onCheckedChange = { checked ->
+                                        useCoins = checked
+                                        if (checked && selectedCoins == 0) {
+                                            selectedCoins = maxCoinsForPlan
+                                        }
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = EmPalette.White,
+                                        checkedTrackColor = EmPalette.Deep,
+                                        uncheckedThumbColor = EmPalette.Deep,
+                                        uncheckedTrackColor = EmPalette.MintBg
+                                    ),
+                                    modifier = Modifier.testTag("family_plus_use_coins_switch")
+                                )
+                            }
+
+                            if (useCoins) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${s.refApplyCoinsLabel}: $effectiveCoins 🪙",
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                        Surface(
+                                            onClick = { selectedCoins = maxCoinsForPlan },
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = EmPalette.Deep,
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("family_plus_max_coins_chip")
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = s.refMaxCoins,
+                                                    fontFamily = fontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.5.sp,
+                                                    color = EmPalette.White
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (maxCoinsForPlan > 0) {
+                                        Slider(
+                                            value = effectiveCoins.toFloat(),
+                                            onValueChange = { v ->
+                                                selectedCoins = v.roundToInt().coerceIn(0, maxCoinsForPlan)
+                                            },
+                                            valueRange = 0f..maxCoinsForPlan.toFloat(),
+                                            colors = SliderDefaults.colors(
+                                                thumbColor = EmPalette.Deep,
+                                                activeTrackColor = EmPalette.Deep,
+                                                inactiveTrackColor = EmPalette.Mint
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("family_plus_coins_slider")
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                selectedCoins = (effectiveCoins - 10).coerceAtLeast(0)
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.2.dp, EmPalette.Deep),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                        ) {
+                                            Text("-10 🪙", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                selectedCoins = (effectiveCoins + 10).coerceAtMost(maxCoinsForPlan)
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.2.dp, EmPalette.Deep),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                        ) {
+                                            Text("+10 🪙", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
+                                        }
+                                    }
+
+                                    // Exact Price Breakdown Box
+                                    EmeraldMintInfoCard(modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(s.refPlanPriceLabel, fontFamily = fontFamily, fontSize = 13.5.sp, color = EmPalette.Ink)
+                                                Text(planFormatted, fontFamily = JakartaFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = EmPalette.Ink)
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text("${s.refCoinDiscountLabel} (-$effectiveCoins 🪙)", fontFamily = fontFamily, fontSize = 13.5.sp, color = EmPalette.Deep)
+                                                Text("-$discountFormatted", fontFamily = JakartaFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = EmPalette.Deep)
+                                            }
+                                            HorizontalDivider(color = EmPalette.Border)
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(s.refFinalPriceLabel, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = EmPalette.Deep)
+                                                Text(finalFormatted, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, color = EmPalette.Ink)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -633,31 +968,59 @@ fun FamilyPlusScreen(
                                 .fillMaxWidth()
                                 .testTag("family_plus_interest_confirmed")
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Interest Saved",
-                                    tint = EmPalette.Deep,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = s.upgSavedTitle,
-                                        fontFamily = fontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = EmPalette.Deep
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = "Interest Saved",
+                                        tint = EmPalette.Deep,
+                                        modifier = Modifier.size(26.dp)
                                     )
-                                    Text(
-                                        text = s.upgSavedSub,
-                                        fontFamily = fontFamily,
-                                        fontSize = 12.5.sp,
-                                        color = EmPalette.Muted
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = s.upgSavedTitle,
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                        Text(
+                                            text = if (referralState.reservedUpgradeCoins > 0) {
+                                                val savedVal = ReferralStore.formatRupeesFromPaise(
+                                                    ReferralStore.coinsToPaise(referralState.reservedUpgradeCoins)
+                                                )
+                                                "${referralState.reservedUpgradeCoins} 🪙 ($savedVal) ${s.refReservedMsg}"
+                                            } else s.upgSavedSub,
+                                            fontFamily = fontFamily,
+                                            fontSize = 12.5.sp,
+                                            color = EmPalette.Muted
+                                        )
+                                    }
+                                }
+                                if (referralState.reservedUpgradeCoins > 0) {
+                                    TextButton(
+                                        onClick = {
+                                            referralState = referralStore.releaseUpgradeCoins(userName, userMobile)
+                                            useCoins = false
+                                        },
+                                        modifier = Modifier
+                                            .align(Alignment.End)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("family_plus_release_coins_button")
+                                    ) {
+                                        Text(
+                                            text = s.refReleaseCoinsBtn,
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = EmPalette.AlertRed
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -670,6 +1033,17 @@ fun FamilyPlusScreen(
                                 .putString(KEY_EARLY_ACCESS_BILLING, if (isYearly) "yearly" else "monthly")
                                 .putString(KEY_EARLY_ACCESS_COUNTRY, previewCountry.code)
                                 .apply()
+                            referralState = if (isIndia && effectiveCoins > 0) {
+                                referralStore.reserveCoinsForUpgrade(
+                                    desiredCoins = effectiveCoins,
+                                    planPaise = planPaise,
+                                    recordLabel = "${s.refSavedCoinRecord} (${if (isYearly) s.upgYearly else s.upgMonthly})",
+                                    userName = userName,
+                                    userMobile = userMobile
+                                )
+                            } else {
+                                referralStore.releaseUpgradeCoins(userName, userMobile)
+                            }
                             earlyAccessSaved = true
                             Toast.makeText(
                                 context,
@@ -693,12 +1067,18 @@ fun FamilyPlusScreen(
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
+                        val displayPrice = if (isIndia && effectiveCoins > 0) {
+                            finalFormatted
+                        } else if (isYearly) {
+                            price.yearly
+                        } else {
+                            price.monthly
+                        }
                         Text(
-                            text = if (earlyAccessSaved) {
-                                s.upgNotifySaved
+                            text = if (earlyAccessSaved && (!isIndia || effectiveCoins == referralState.reservedUpgradeCoins)) {
+                                "${s.upgNotifySaved} • $displayPrice"
                             } else {
-                                if (isYearly) "${s.upgNotifyMe} • ${price.yearly}"
-                                else "${s.upgNotifyMe} • ${price.monthly}"
+                                "${s.upgNotifyMe} • $displayPrice"
                             },
                             fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,

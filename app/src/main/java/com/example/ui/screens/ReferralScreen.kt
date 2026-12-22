@@ -95,6 +95,7 @@ private val ReferralGold = Color(0xFFD4AF37)
 fun ReferralScreen(
     userName: String,
     userMobile: String,
+    onOpenUpgrade: (() -> Unit)? = null,
     onBack: () -> Unit,
     onSelectTab: ((SahayamTab) -> Unit)? = null
 ) {
@@ -275,8 +276,8 @@ fun ReferralScreen(
                                     color = EmPalette.White
                                 )
                                 Text(
-                                    text = "+${ReferralStore.POINTS_PER_SHARE} / +${ReferralStore.POINTS_FOR_APPLY} ⭐",
-                                    fontFamily = JakartaFont,
+                                    text = "${s.refCoinsValue}  •  +${ReferralStore.POINTS_PER_SHARE} / +${ReferralStore.POINTS_FOR_APPLY} 🪙",
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.sp,
                                     color = EmPalette.CardCream
@@ -322,8 +323,33 @@ fun ReferralScreen(
                     }
                     EmeraldPeachInfoCard(modifier = Modifier.weight(1f)) {
                         StatMiniContent(
-                            value = "${state.totalPoints}",
-                            label = s.refPoints
+                            value = "${state.availableCoins}",
+                            label = "${s.refPoints}\n${ReferralStore.formatRupeesFromPaise(state.availableValuePaise)}"
+                        )
+                    }
+                }
+            }
+
+            if (onOpenUpgrade != null) {
+                item {
+                    OutlinedButton(
+                        onClick = onOpenUpgrade,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
+                        border = BorderStroke(1.5.dp, EmPalette.Deep),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp)
+                            .heightIn(min = 52.dp)
+                            .testTag("referral_use_on_upgrade_button")
+                    ) {
+                        Text(
+                            text = "${s.refUseOnUpgradeBtn} (${ReferralStore.formatRupeesFromPaise(state.availableValuePaise)})",
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = EmPalette.Deep,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -565,7 +591,7 @@ fun ReferralScreen(
                                             color = EmPalette.Deep
                                         )
                                         Text(
-                                            text = "+${ReferralStore.POINTS_FOR_APPLY} ⭐",
+                                            text = "+${ReferralStore.POINTS_FOR_APPLY} 🪙 (${ReferralStore.formatRupeesFromPaise(ReferralStore.coinsToPaise(ReferralStore.POINTS_FOR_APPLY))})",
                                             fontFamily = JakartaFont,
                                             fontSize = 12.sp,
                                             color = EmPalette.Muted
@@ -855,6 +881,19 @@ private fun ReferralRecordRow(record: ReferralRecord) {
                 )
             }
         }
-        EmeraldStatusPill(label = "+${record.points} pts")
+        val isSpend = record.points < 0
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = if (isSpend) EmPalette.CardPeach else EmPalette.Mint
+        ) {
+            Text(
+                text = if (isSpend) "${record.points} 🪙" else "+${record.points} 🪙",
+                fontFamily = JakartaFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = EmPalette.Deep,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
     }
 }

@@ -329,6 +329,9 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                 SahayamOverlay.FAMILY_PLUS -> FamilyPlusScreen(
                     countryMode = countryMode,
                     language = language,
+                    userName = current.name,
+                    userMobile = current.mobile,
+                    onOpenReferral = { overlay = SahayamOverlay.REFERRAL },
                     onBack = goBack,
                     onSelectTab = { tab ->
                         overlay = SahayamOverlay.NONE
@@ -339,6 +342,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                 SahayamOverlay.REFERRAL -> ReferralScreen(
                     userName = current.name,
                     userMobile = current.mobile,
+                    onOpenUpgrade = { overlay = SahayamOverlay.FAMILY_PLUS },
                     onBack = goBack,
                     onSelectTab = { tab ->
                         overlay = SahayamOverlay.NONE
