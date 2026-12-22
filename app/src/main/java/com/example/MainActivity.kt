@@ -170,7 +170,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         val controller = WindowCompat.getInsetsController(window, view)
         controller.isAppearanceLightStatusBars = !useLightStatusBarIcons
-        controller.isAppearanceLightNavigationBars = !showSplash
+        controller.isAppearanceLightNavigationBars = !showSplash && activeUser != null
     }
 
     CompositionLocalProvider(

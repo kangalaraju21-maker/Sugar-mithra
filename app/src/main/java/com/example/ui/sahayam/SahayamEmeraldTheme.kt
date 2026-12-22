@@ -64,28 +64,28 @@ import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
 import com.example.utils.loc
 
-// Exact Sahayam Warm Cream & Deep Green Palette (Orange reserved for Main Buttons & Active Nav)
+// Locked VelaCare Color Theme (EXACT user spec — no bright teal/blue)
 object EmPalette {
-    val Deep = Color(0xFF14532D)           // --deep-green (Header, Headings, Active chips, Secondary borders)
-    val Primary = Color(0xFF14532D)        // --deep-green
-    val ButtonDeep = Color(0xFFFF7A00)     // --orange (Main Action Buttons ONLY)
-    val Orange = Color(0xFFFF7A00)         // --orange
-    val MintBg = Color(0xFFFAF6E3)         // --bg-cream (ALL screen backgrounds)
-    val White = Color(0xFFFFFFFF)          // --card-white (Big main cards & bottom nav)
-    val Mint = Color(0xFFD9F2DF)           // --card-mint (Small card rotation 1)
-    val CardCream = Color(0xFFFFF8D6)      // --card-cream (Small card rotation 2 & active nav pill)
-    val CardPeach = Color(0xFFFFE8D1)      // --card-peach (Small card rotation 3)
-    val PillMint = Color(0xFFD9F2DF)       // --card-mint (Pills & badges)
-    val IconCircle = Color(0xFFFFF3C4)     // --icon-yellow (Icon circle / box default)
-    val IconYellow = Color(0xFFFFF3C4)     // --icon-yellow
-    val Ink = Color(0xFF111827)            // --text-black (Numbers & primary body)
-    val Muted = Color(0xFF6B7280)          // --text-grey (Small labels & inactive nav)
-    val Border = Color(0xFFEDE6C8)         // --border (Warm cream border)
+    val Deep = Color(0xFF0B3D2E)           // Dark Green
+    val Primary = Color(0xFF0B3D2E)        // Dark Green
+    val ButtonDeep = Color(0xFFF97316)     // Orange Button
+    val Orange = Color(0xFFF97316)         // Orange Button
+    val MintBg = Color(0xFFFFF8E7)         // Cream Background (ALL cream screens)
+    val White = Color(0xFFFFFFFF)          // Crisp white cards & bottom nav
+    val Mint = Color(0xFFDCFCE7)           // Light Green (Sugar card & mint highlights)
+    val CardCream = Color(0xFFFEF3C7)      // Soft Light Yellow (BP card & active tint)
+    val CardPeach = Color(0xFFFFEDD5)      // Soft warm orange-cream accent
+    val PillMint = Color(0xFFDCFCE7)       // Light Green pill
+    val IconCircle = Color(0xFFFEF3C7)     // Soft warm yellow icon circle
+    val IconYellow = Color(0xFFFEF3C7)     // Soft warm yellow
+    val Ink = Color(0xFF1A2E1F)            // Dark Text
+    val Muted = Color(0xFF4B5E52)          // Soft muted dark-green text
+    val Border = Color(0xFFE8DFC8)         // Soft warm cream border
     // Danger / Emergency ONLY: Blood & Call 108
-    val AlertRed = Color(0xFFDC2626)       // red text
-    val AlertTint = Color(0xFFFFE1E1)      // --card-pink
+    val AlertRed = Color(0xFFDC2626)
+    val AlertTint = Color(0xFFFFE1E1)
     // Disclaimer / Note
-    val WarnYellowTint = Color(0xFFFFF8D6) // --card-cream
+    val WarnYellowTint = Color(0xFFFEF3C7)
 
     val HeaderGradient: Brush
         get() = Brush.linearGradient(colors = listOf(Deep, Deep))
@@ -301,43 +301,140 @@ fun EmeraldStatusPill(
     }
 }
 
-/** Crisp emerald circle logo with white heart + medical plus icon. */
+/**
+ * Official VelaCare Logo:
+ * Cream rounded square (#FFF8E7), dark green (#0B3D2E) bold V letter,
+ * orange (#F97316) heartbeat line inside V, small orange droplet,
+ * and light green (#DCFCE7) leaf at bottom left of V.
+ */
+@Composable
+fun VelaCareLogo(
+    size: Dp = 44.dp,
+    showBorder: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val corner = size * 0.24f
+    Surface(
+        shape = RoundedCornerShape(corner),
+        color = EmPalette.MintBg,
+        border = if (showBorder) BorderStroke(1.2.dp, EmPalette.Border) else null,
+        shadowElevation = if (size >= 72.dp) 10.dp else 2.dp,
+        modifier = modifier.size(size)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(size * 0.10f)) {
+            val w = this.size.width
+            val h = this.size.height
+
+            // 1. Light green leaf at bottom left of V
+            val leaf = Path().apply {
+                moveTo(w * 0.34f, h * 0.85f)
+                cubicTo(w * 0.10f, h * 0.84f, w * 0.04f, h * 0.67f, w * 0.10f, h * 0.56f)
+                cubicTo(w * 0.23f, h * 0.59f, w * 0.35f, h * 0.70f, w * 0.34f, h * 0.85f)
+                close()
+            }
+            drawPath(leaf, color = Color(0xFFDCFCE7))
+            drawPath(
+                leaf,
+                color = EmPalette.Deep.copy(alpha = 0.35f),
+                style = Stroke(width = (w * 0.022f).coerceAtLeast(1f))
+            )
+            // Tiny leaf vein
+            drawLine(
+                color = EmPalette.Deep.copy(alpha = 0.45f),
+                start = Offset(w * 0.32f, h * 0.83f),
+                end = Offset(w * 0.16f, h * 0.64f),
+                strokeWidth = (w * 0.020f).coerceAtLeast(1f),
+                cap = StrokeCap.Round
+            )
+
+            // 2. Bold Dark Green "V"
+            val vPath = Path().apply {
+                moveTo(w * 0.16f, h * 0.16f)
+                lineTo(w * 0.34f, h * 0.16f)
+                lineTo(w * 0.50f, h * 0.64f)
+                lineTo(w * 0.66f, h * 0.16f)
+                lineTo(w * 0.84f, h * 0.16f)
+                lineTo(w * 0.58f, h * 0.86f)
+                lineTo(w * 0.42f, h * 0.86f)
+                close()
+            }
+            drawPath(vPath, color = EmPalette.Deep)
+
+            // 3. Small orange droplet inside/beside upper-right of V
+            val drop = Path().apply {
+                moveTo(w * 0.80f, h * 0.22f)
+                cubicTo(w * 0.80f, h * 0.22f, w * 0.90f, h * 0.34f, w * 0.90f, h * 0.40f)
+                cubicTo(w * 0.90f, h * 0.46f, w * 0.855f, h * 0.50f, w * 0.80f, h * 0.50f)
+                cubicTo(w * 0.745f, h * 0.50f, w * 0.70f, h * 0.46f, w * 0.70f, h * 0.40f)
+                cubicTo(w * 0.70f, h * 0.34f, w * 0.80f, h * 0.22f, w * 0.80f, h * 0.22f)
+                close()
+            }
+            drawPath(drop, color = EmPalette.Orange)
+
+            // 4. Cream backing stroke + Orange heartbeat ECG line inside V
+            val ecg = Path().apply {
+                moveTo(w * 0.08f, h * 0.56f)
+                lineTo(w * 0.31f, h * 0.56f)
+                lineTo(w * 0.38f, h * 0.43f)
+                lineTo(w * 0.46f, h * 0.69f)
+                lineTo(w * 0.54f, h * 0.34f)
+                lineTo(w * 0.61f, h * 0.62f)
+                lineTo(w * 0.67f, h * 0.56f)
+                lineTo(w * 0.90f, h * 0.56f)
+            }
+            drawPath(
+                path = ecg,
+                color = EmPalette.MintBg,
+                style = Stroke(width = (w * 0.105f).coerceAtLeast(3f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            drawPath(
+                path = ecg,
+                color = EmPalette.Orange,
+                style = Stroke(width = (w * 0.056f).coerceAtLeast(1.8f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+    }
+}
+
+/** VelaCare wordmark with the last 'e' highlighted in Orange (#F97316). */
+@Composable
+fun VelaCareWordmark(
+    fontSize: TextUnit = 36.sp,
+    onDark: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val mainColor = if (onDark) EmPalette.MintBg else EmPalette.Deep
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "VelaCar",
+            fontFamily = JakartaFont,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = fontSize,
+            letterSpacing = (-0.5).sp,
+            color = mainColor
+        )
+        Text(
+            text = "e",
+            fontFamily = JakartaFont,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = fontSize,
+            letterSpacing = (-0.5).sp,
+            color = EmPalette.Orange
+        )
+    }
+}
+
+/** Backward-compatible alias delegating to the official VelaCareLogo. */
 @Composable
 fun SahayamEmLogo(
     size: Dp = 44.dp,
     inverted: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = if (inverted) EmPalette.White else EmPalette.Primary
-    val heartColor = if (inverted) EmPalette.Primary else EmPalette.White
-    val plusColor = if (inverted) EmPalette.White else EmPalette.Primary
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(bgColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(size * 0.58f)) {
-            val w = this.size.width
-            val h = this.size.height
-            val heart = Path().apply {
-                moveTo(w * 0.50f, h * 0.88f)
-                cubicTo(w * 0.14f, h * 0.64f, w * 0.04f, h * 0.40f, w * 0.18f, h * 0.22f)
-                cubicTo(w * 0.30f, h * 0.08f, w * 0.46f, h * 0.14f, w * 0.50f, h * 0.28f)
-                cubicTo(w * 0.54f, h * 0.14f, w * 0.70f, h * 0.08f, w * 0.82f, h * 0.22f)
-                cubicTo(w * 0.96f, h * 0.40f, w * 0.86f, h * 0.64f, w * 0.50f, h * 0.88f)
-                close()
-            }
-            drawPath(heart, color = heartColor)
-            val cx = w * 0.50f
-            val cy = h * 0.48f
-            val arm = w * 0.17f
-            val sw = w * 0.12f
-            drawLine(plusColor, Offset(cx, cy - arm), Offset(cx, cy + arm), strokeWidth = sw, cap = StrokeCap.Round)
-            drawLine(plusColor, Offset(cx - arm, cy), Offset(cx + arm, cy), strokeWidth = sw, cap = StrokeCap.Round)
-        }
-    }
+    VelaCareLogo(size = size, showBorder = !inverted, modifier = modifier)
 }
 
 /** Smooth Emerald Canvas Line Chart supporting 1 or 2 series (e.g. Sugar, or BP Systolic + Diastolic). */
@@ -450,9 +547,10 @@ fun EmeraldTrendChart(
                         style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
                 }
-                pts1.forEach { p ->
-                    drawCircle(EmPalette.White, radius = 10f, center = p)
-                    drawCircle(EmPalette.Deep, radius = 6.5f, center = p)
+                pts1.forEachIndexed { idx, p ->
+                    val isLast = idx == pts1.lastIndex
+                    drawCircle(EmPalette.White, radius = if (isLast) 12f else 9.5f, center = p)
+                    drawCircle(if (isLast) EmPalette.Orange else EmPalette.Deep, radius = if (isLast) 7.5f else 6f, center = p)
                 }
 
                 if (!secondaryValues.isNullOrEmpty()) {
@@ -513,25 +611,25 @@ fun EmeraldBottomNav(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding(),
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // White Bottom Bar
+        // Mint Bottom Bar (#DCFCE7) extending seamlessly under system gesture/nav bar
         Surface(
-            color = EmPalette.White,
+            color = EmPalette.Mint,
             shadowElevation = 14.dp,
-            border = BorderStroke(1.dp, EmPalette.Border),
+            border = BorderStroke(1.dp, EmPalette.Deep.copy(alpha = 0.14f)),
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(74.dp)
                 .testTag("emerald_bottom_nav")
         ) {
             val s = LocalSahayamStrings.current
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(78.dp),
                 contentAlignment = Alignment.Center
             ) {
             Row(
@@ -592,6 +690,7 @@ fun EmeraldBottomNav(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .offset(y = (-22).dp)
         ) {
             Surface(
@@ -613,15 +712,20 @@ fun EmeraldBottomNav(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = s.navAdd,
-                fontFamily = NotoTeluguFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-                color = EmPalette.Orange,
+                fontFamily = if (LocalSahayamLang.current == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 12.5.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.2.sp,
+                color = EmPalette.Deep,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = true)
+                )
             )
         }
     }
@@ -637,7 +741,8 @@ private fun BottomNavItem(
     modifier: Modifier = Modifier,
     @DrawableRes imageRes: Int? = null
 ) {
-    val tint = if (selected) EmPalette.Orange else EmPalette.Muted
+    val labelColor = if (selected) EmPalette.Ink else EmPalette.Deep
+    val isEnglish = LocalSahayamLang.current == AppLanguage.EN
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -680,20 +785,33 @@ private fun BottomNavItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = tint,
+                    tint = if (selected) EmPalette.Orange else EmPalette.Deep,
                     modifier = Modifier.size(23.dp)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
-            fontFamily = NotoTeluguFont,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 11.sp,
-            color = tint,
+            fontFamily = if (isEnglish) JakartaFont else NotoTeluguFont,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            letterSpacing = 0.2.sp,
+            color = labelColor,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            style = androidx.compose.ui.text.TextStyle(
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = true)
+            )
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .width(if (selected) 20.dp else 0.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (selected) EmPalette.Orange else Color.Transparent)
         )
     }
 }

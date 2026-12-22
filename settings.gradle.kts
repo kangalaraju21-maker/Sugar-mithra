@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Sahayam"
+rootProject.name = "VelaCare"
 
 include(":app")

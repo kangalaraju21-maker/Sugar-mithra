@@ -241,7 +241,7 @@ fun SugarLogScreen(
                     val (bgCol, borderCol, inkCol) = when (helperLevel) {
                         BadgeLevel.DANGER -> Triple(SugarRedTint, EmergencyCrimson, EmergencyCrimson)
                         BadgeLevel.CAUTION -> Triple(CautionAmberTint, CautionAmber, Color(0xFF92400E))
-                        BadgeLevel.OK -> Triple(MedGreenTint, MedGreen, Color(0xFF14532D))
+                        BadgeLevel.OK -> Triple(MedGreenTint, MedGreen, Color(0xFF0B3D2E))
                         null -> Triple(SoftCreamSurface, BorderStone, InkPrimary)
                     }
                     Surface(

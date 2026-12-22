@@ -368,7 +368,7 @@ fun SettingsScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = locText(language, "Sahayam Family Plus", "సహాయం ఫ్యామిలీ ప్లస్", "सहायम फैमिली प्लस", "சஹாயம் ஃபேமிலி பிளஸ்", "ಸಹಾಯಂ ಫ್ಯಾಮಿಲಿ ಪ್ಲಸ್"),
+                                text = locText(language, "VelaCare Family Plus", "VelaCare ఫ్యామిలీ ప్లస్", "VelaCare फैमिली प्लस", "VelaCare ஃபேமிலி பிளஸ்", "VelaCare ಫ್ಯಾಮಿಲಿ ಪ್ಲಸ್"),
                                 fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.5.sp,

@@ -900,7 +900,7 @@ fun DangerAlertOverlay(
                         .testTag("danger_find_hospital_button"),
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF0F766E),
+                        containerColor = Color(0xFF0B3D2E),
                         contentColor = Color.White
                     ),
                     border = BorderStroke(2.dp, Color.White)

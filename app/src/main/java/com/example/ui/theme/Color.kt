@@ -2,55 +2,55 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Locked Sahayam Warm Cream & Deep Green Palette (EXACT user spec)
-val PrimaryTeal = Color(0xFF14532D)      // --deep-green
-val TealGradientDark = Color(0xFF14532D) // --deep-green
-val TealTint = Color(0xFFD9F2DF)         // --card-mint
+// Locked VelaCare Palette (EXACT user spec — no bright teal/blue)
+val PrimaryTeal = Color(0xFF0B3D2E)      // Dark Green
+val TealGradientDark = Color(0xFF0B3D2E) // Dark Green
+val TealTint = Color(0xFFDCFCE7)         // Light Green
 
-val WarmPaperBg = Color(0xFFFAF6E3)      // --bg-cream
-val SurfaceWhite = Color(0xFFFFFFFF)     // --card-white
-val SoftCreamSurface = Color(0xFFFFF8D6) // --card-cream
-val BorderStone = Color(0xFFEDE6C8)      // --border
+val WarmPaperBg = Color(0xFFFFF8E7)      // Cream Background
+val SurfaceWhite = Color(0xFFFFFFFF)     // Crisp White Card
+val SoftCreamSurface = Color(0xFFFEF3C7) // Soft Light Yellow Card (BP)
+val BorderStone = Color(0xFFE8DFC8)      // Soft Warm Border
 
-val InkPrimary = Color(0xFF111827)       // --text-black
-val InkSecondary = Color(0xFF6B7280)     // --text-grey
+val InkPrimary = Color(0xFF1A2E1F)       // Dark Text
+val InkSecondary = Color(0xFF4B5E52)     // Soft Muted Green-Grey
 
 // Danger / Emergency ONLY (Blood & Call 108)
-val SugarRed = Color(0xFFDC2626)         // red text
-val SugarRedDark = Color(0xFFDC2626)     // red text
-val SugarRedTint = Color(0xFFFFE1E1)     // --card-pink
+val SugarRed = Color(0xFFDC2626)         // Red text
+val SugarRedDark = Color(0xFFDC2626)     // Red text
+val SugarRedTint = Color(0xFFFFE1E1)     // Soft alert pink
 
-// Map all former Blue/Purple/Orange/Insulin tokens cleanly
-val BpBlue = Color(0xFF14532D)
-val BpBlueDark = Color(0xFF14532D)
-val BpBlueTint = Color(0xFFD9F2DF)
+// Map all former Blue/Purple/Orange/Insulin tokens cleanly to VelaCare
+val BpBlue = Color(0xFF0B3D2E)
+val BpBlueDark = Color(0xFF0B3D2E)
+val BpBlueTint = Color(0xFFFEF3C7)
 
-val MedGreen = Color(0xFF14532D)
-val MedGreenDark = Color(0xFF14532D)
-val MedGreenTint = Color(0xFFD9F2DF)
+val MedGreen = Color(0xFF0B3D2E)
+val MedGreenDark = Color(0xFF0B3D2E)
+val MedGreenTint = Color(0xFFDCFCE7)
 
-val GraphPurple = Color(0xFF14532D)
-val GraphPurpleDark = Color(0xFF14532D)
-val GraphPurpleTint = Color(0xFFFFE8D1)
+val GraphPurple = Color(0xFF0B3D2E)
+val GraphPurpleDark = Color(0xFF0B3D2E)
+val GraphPurpleTint = Color(0xFFDCFCE7)
 
-val GraphOrange = Color(0xFFFF7A00)
-val GraphOrangeDark = Color(0xFFFF7A00)
-val GraphOrangeTint = Color(0xFFFFE8D1)
+val GraphOrange = Color(0xFFF97316)      // Orange Button
+val GraphOrangeDark = Color(0xFFF97316)
+val GraphOrangeTint = Color(0xFFFFEDD5)
 
 val EmergencyCrimson = Color(0xFFDC2626)
 val EmergencyDarkRed = Color(0xFFDC2626)
 
-val CardTeal = Color(0xFF14532D)
-val CardTealTint = Color(0xFFD9F2DF)
+val CardTeal = Color(0xFF0B3D2E)
+val CardTealTint = Color(0xFFDCFCE7)
 
-val CautionAmber = Color(0xFF14532D)
-val CautionAmberTint = Color(0xFFFFF8D6)
-val CandleYellow = Color(0xFFFFF3C4)
+val CautionAmber = Color(0xFF0B3D2E)
+val CautionAmberTint = Color(0xFFFEF3C7)
+val CandleYellow = Color(0xFFFEF3C7)
 
-val InsulinPurple = Color(0xFF14532D)
-val InsulinPurpleDark = Color(0xFF14532D)
-val InsulinPurpleTint = Color(0xFFFFE8D1)
+val InsulinPurple = Color(0xFF0B3D2E)
+val InsulinPurpleDark = Color(0xFF0B3D2E)
+val InsulinPurpleTint = Color(0xFFDCFCE7)
 
-val DisclaimerBg = Color(0xFFFFF8D6)     // --card-cream
-val DisclaimerBorder = Color(0xFFEDE6C8) // --border
-val DisclaimerInk = Color(0xFF111827)    // --text-black
+val DisclaimerBg = Color(0xFFFEF3C7)     // Soft Light Yellow
+val DisclaimerBorder = Color(0xFFE8DFC8) // Soft Warm Border
+val DisclaimerInk = Color(0xFF1A2E1F)    // Dark Text

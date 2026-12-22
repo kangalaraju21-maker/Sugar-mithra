@@ -2,8 +2,8 @@ package com.example.utils
 
 internal fun buildSahayamCopyHi() = SahayamStrings(
     core = SahayamCoreCopy(
-        appName = "सहायम",
-        appSubtitle = "शुगर व बीपी केयर",
+        appName = "VelaCare",
+        appSubtitle = "Sugar BP Reminder",
         navHome = "होम",
         navMeds = "दवाएँ",
         navAdd = "जोड़ें",
@@ -34,8 +34,8 @@ internal fun buildSahayamCopyHi() = SahayamStrings(
         view = "देखें"
     ),
     login = SahayamLoginCopy(
-        loginWelcomeTitle = "सहायम में स्वागत है",
-        loginSubtitle = "शुगर व बीपी स्वास्थ्य साथी",
+        loginWelcomeTitle = "VelaCare में स्वागत है",
+        loginSubtitle = "आपका स्वास्थ्य • रोज़ाना देखभाल",
         loginEnterMobile = "📱 अपना मोबाइल नंबर दर्ज करें",
         loginSendOtp = "📩 ओटीपी भेजें",
         loginOfflineTrust = "🔒 आपका डेटा 100% आपके फोन में सुरक्षित रहता है।",
@@ -230,7 +230,7 @@ internal fun buildSahayamCopyHi() = SahayamStrings(
     ),
     upgrade = SahayamUpgradeCopy(
         upgTitle = "👑 अपग्रेड प्लान",
-        upgHeroName = "सहायम फैमिली प्लस",
+        upgHeroName = "VelaCare फैमिली प्लस",
         upgHeroBadge = "प्रिव्यू",
         upgHeroBody = "माता-पिता के स्वास्थ्य की शांति — कहीं से भी एक साथ देखभाल।",
         upgPriceByCountry = "🌍 देश के अनुसार मूल्य",

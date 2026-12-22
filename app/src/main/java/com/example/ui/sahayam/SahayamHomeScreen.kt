@@ -188,21 +188,14 @@ fun SahayamHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SahayamEmLogo(size = 44.dp)
+                VelaCareLogo(size = 44.dp, showBorder = true)
                 Column {
+                    VelaCareWordmark(fontSize = 20.sp, onDark = false)
                     Text(
-                        text = s.appName,
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = EmPalette.Deep,
-                        lineHeight = 22.sp
-                    )
-                    Text(
-                        text = s.appSubtitle,
+                        text = "Sugar BP Reminder",
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         color = EmPalette.Muted
                     )
                 }
@@ -258,12 +251,12 @@ fun SahayamHomeScreen(
             }
         }
 
-        // 2. Greeting (Single Language Only)
+        // 2. Greeting (Single Language Only — e.g. Hello Raju)
         Text(
-            text = "${s.homeGreetingPrefix}, ${user.name} 👋",
-            fontFamily = NotoTeluguFont,
+            text = "${if (activeLang == AppLanguage.TE) "నమస్కారం" else "Hello"} ${user.name}",
+            fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
+            fontSize = 25.sp,
             color = EmPalette.Ink
         )
 
@@ -301,8 +294,12 @@ fun SahayamHomeScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = if (!sugarHigh && !bpHigh) s.homeAllNormal else s.homeConsultDoctor,
-                            fontFamily = NotoTeluguFont,
+                            text = if (activeLang == AppLanguage.TE) {
+                                if (!sugarHigh && !bpHigh) "అన్నీ సాధారణంగా ఉన్నాయి" else "డాక్టర్‌ను సంప్రదించండి"
+                            } else {
+                                if (!sugarHigh && !bpHigh) "Everything looks normal" else s.homeConsultDoctor
+                            },
+                            fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
                             color = EmPalette.White
@@ -466,8 +463,8 @@ fun SahayamHomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = s.homeWeekTrend,
-                        fontFamily = NotoTeluguFont,
+                        text = if (activeLang == AppLanguage.TE) "7 రోజుల షుగర్ ట్రెండ్" else "7-Day Sugar Trend",
+                        fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
                         color = EmPalette.Deep

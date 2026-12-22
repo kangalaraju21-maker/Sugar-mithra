@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Sahayam</string>
-    <string name="app_title_te">సహాయం</string>
-    <string name="app_title_en">Sahayam</string>
+    <string name="app_name">VelaCare</string>
+    <string name="app_title_te">VelaCare</string>
+    <string name="app_title_en">VelaCare</string>
     <string name="disclaimer_te">ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు</string>
     <string name="disclaimer_en">Not a substitute for doctor advice</string>
     <string name="home_greeting_te">నమస్కారం, ఏం చేయాలి?</string>

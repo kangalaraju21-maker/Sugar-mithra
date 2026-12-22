@@ -528,11 +528,11 @@ fun FamilyScreen(
                                     val name = emergencyCard.name.ifBlank { fallbackName }
                                     val msg = locText(
                                         lang,
-                                        en = "Sahayam Family Code ($name): $familyCode\nUse this code in Sahayam Family View to see my sugar, BP, and medicine summary.",
-                                        te = "సహాయం కుటుంబ కోడ్ ($name): $familyCode\nఈ కోడ్ ఉపయోగించి నా షుగర్, బీపీ మరియు మందుల వివరాలు చూడవచ్చు.",
-                                        hi = "सहायम परिवार कोड ($name): $familyCode\nमेरा शुगर, बीपी और दवाइयों का विवरण देखने के लिए इस कोड का उपयोग करें।",
-                                        ta = "சஹாயம் குடும்ப குறியீடு ($name): $familyCode\nஎன் சர்க்கரை, பிபி மற்றும் மருந்து விவரங்களைப் பார்க்க இந்த குறியீட்டைப் பயன்படுத்தவும்.",
-                                        kn = "ಸಹಾಯಂ ಕುಟುಂಬ ಕೋಡ್ ($name): $familyCode\nನನ್ನ ಶುಗರ್, ಬಿಪಿ ಮತ್ತು ಔಷಧಿ ವಿವರಗಳನ್ನು ನೋಡಲು ಈ ಕೋಡ್ ಬಳಸಿ."
+                                        en = "VelaCare Family Code ($name): $familyCode\nUse this code in VelaCare Family View to see my sugar, BP, and medicine summary.",
+                                        te = "VelaCare కుటుంబ కోడ్ ($name): $familyCode\nఈ కోడ్ ఉపయోగించి నా షుగర్, బీపీ మరియు మందుల వివరాలు చూడవచ్చు.",
+                                        hi = "VelaCare परिवार कोड ($name): $familyCode\nमेरा शुगर, बीपी और दवाइयों का विवरण देखने के लिए इस कोड का उपयोग करें।",
+                                        ta = "VelaCare குடும்ப குறியீடு ($name): $familyCode\nஎன் சர்க்கரை, பிபி மற்றும் மருந்து விவரங்களைப் பார்க்க இந்த குறியீட்டைப் பயன்படுத்தவும்.",
+                                        kn = "VelaCare ಕುಟುಂಬ ಕೋಡ್ ($name): $familyCode\nನನ್ನ ಶುಗರ್, ಬಿಪಿ ಮತ್ತು ಔಷಧಿ ವಿವರಗಳನ್ನು ನೋಡಲು ಈ ಕೋಡ್ ಬಳಸಿ."
                                     )
                                     DateCalcUtils.shareOnWhatsApp(context, msg)
                                 },

@@ -320,7 +320,7 @@ fun EmergencyCardScreen(
                                                 Text(
                                                     text = locText(
                                                         lang,
-                                                        en = "Health ID • Sahayam",
+                                                        en = "Health ID • VelaCare",
                                                         te = "ఆరోగ్య గుర్తింపు కార్డు",
                                                         hi = "स्वास्थ्य पहचान कार्ड",
                                                         ta = "சுகாதார அடையாள அட்டை",
@@ -560,7 +560,7 @@ fun EmergencyCardScreen(
                                                 HealthSafetyUtils.sendSms(
                                                     context,
                                                     card.familyPhone,
-                                                    "Sahayam Emergency: Please contact ${card.name.ifBlank { "me" }}. Blood: ${card.bloodGroup.ifBlank { "-" }}."
+                                                    "VelaCare Emergency: Please contact ${card.name.ifBlank { "me" }}. Blood: ${card.bloodGroup.ifBlank { "-" }}."
                                                 )
                                             } else {
                                                 Toast.makeText(
@@ -690,11 +690,11 @@ fun EmergencyCardScreen(
                                             Text(
                                                 text = locText(
                                                     lang,
-                                                    en = "• Sahayam  •  Verified Profile",
-                                                    te = "• సహాయం  •  ధృవీకరించిన ప్రొఫైల్",
-                                                    hi = "• सहायम  •  सत्यापित प्रोफ़ाइल",
-                                                    ta = "• சஹாயம்  •  சரிபார்க்கப்பட்ட சுயவிவரம்",
-                                                    kn = "• ಸಹಾಯಂ  •  ಪರಿಶೀಲಿಸಿದ ಪ್ರೊಫೈಲ್"
+                                                    en = "• VelaCare  •  Verified Profile",
+                                                    te = "• VelaCare  •  ధృవీకరించిన ప్రొఫైల్",
+                                                    hi = "• VelaCare  •  सत्यापित प्रोफ़ाइल",
+                                                    ta = "• VelaCare  •  சரிபார்க்கப்பட்ட சுயவிவரம்",
+                                                    kn = "• VelaCare  •  ಪರಿಶೀಲಿಸಿದ ಪ್ರೊಫೈಲ್"
                                                 ),
                                                 fontFamily = fontFamily,
                                                 fontWeight = FontWeight.SemiBold,
@@ -1699,7 +1699,7 @@ private fun buildEmergencyCardSummary(card: EmergencyCardEntity, lang: AppLangua
     val none = locText(lang, en = "None", te = "లేవు", hi = "कोई नहीं", ta = "ஏதுமில்லை", kn = "ಯಾವುದೂ ಇಲ್ಲ")
     val notSet = locText(lang, en = "Not set", te = "నమోదు కాలేదు", hi = "दर्ज नहीं", ta = "பதிவு இல்லை", kn = "ದಾಖಲಾಗಿಲ್ಲ")
     return buildString {
-        appendLine(locText(lang, en = "SAHAYAM — EMERGENCY MEDICAL CARD", te = "సహాయం — అత్యవసర వైద్య కార్డు", hi = "सहायम — आपातकालीन मेडिकल कार्ड", ta = "சஹாயம் — அவசர மருத்துவ அட்டை", kn = "ಸಹಾಯಂ — ತುರ್ತು ವೈದ್ಯಕೀಯ ಕಾರ್ಡ್"))
+        appendLine(locText(lang, en = "VELACARE — EMERGENCY MEDICAL CARD", te = "VelaCare — అత్యవసర వైద్య కార్డు", hi = "VelaCare — आपातकालीन मेडिकल कार्ड", ta = "VelaCare — அவசர மருத்துவ அட்டை", kn = "VelaCare — ತುರ್ತು ವೈದ್ಯಕೀಯ ಕಾರ್ಡ್"))
         appendLine("${locText(lang, en = "Name", te = "పేరు", hi = "नाम", ta = "பெயர்", kn = "ಹೆಸರು")}: ${card.name.ifBlank { notSet }}")
         appendLine("${locText(lang, en = "Blood Group", te = "రక్తం గ్రూపు", hi = "रक्त समूह", ta = "இரத்த வகை", kn = "ರಕ್ತದ ಗುಂಪು")}: ${card.bloodGroup.ifBlank { "-" }}")
         appendLine("${locText(lang, en = "Age / Height", te = "వయస్సు / ఎత్తు", hi = "आयु / ऊंचाई", ta = "வயது / உயரம்", kn = "ವಯಸ್ಸು / ಎತ್ತರ")}: ${card.age.ifBlank { "-" }} yrs • ${card.heightCm.ifBlank { "-" }} cm")
@@ -1725,7 +1725,7 @@ private fun copyToClipboard(context: Context, phone: String, lang: AppLanguage) 
 private fun shareEmergencyCardText(context: Context, summary: String, lang: AppLanguage) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Sahayam Emergency Medical Card")
+        putExtra(Intent.EXTRA_SUBJECT, "VelaCare Emergency Medical Card")
         putExtra(Intent.EXTRA_TEXT, summary)
     }
     runCatching {
@@ -1746,12 +1746,12 @@ private fun downloadEmergencyCardPdf(context: Context, card: EmergencyCardEntity
         val page = doc.startPage(pageInfo)
         val canvas = page.canvas
 
-        val deepEmerald = android.graphics.Color.parseColor("#14532D")
-        val mint = android.graphics.Color.parseColor("#D9F2DF")
+        val deepEmerald = android.graphics.Color.parseColor("#0B3D2E")
+        val mint = android.graphics.Color.parseColor("#DCFCE7")
         val red = android.graphics.Color.parseColor("#DC2626")
         val redTint = android.graphics.Color.parseColor("#FFE1E1")
-        val ink = android.graphics.Color.parseColor("#111827")
-        val muted = android.graphics.Color.parseColor("#6B7280")
+        val ink = android.graphics.Color.parseColor("#1A2E1F")
+        val muted = android.graphics.Color.parseColor("#4B5E52")
 
         val bgPaint = Paint().apply { color = deepEmerald }
         canvas.drawRect(0f, 0f, 595f, 118f, bgPaint)
@@ -1761,10 +1761,10 @@ private fun downloadEmergencyCardPdf(context: Context, card: EmergencyCardEntity
             textSize = 26f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("Sahayam — Emergency Medical Card", 36f, 56f, titlePaint)
+        canvas.drawText("VelaCare — Emergency Medical Card", 36f, 56f, titlePaint)
 
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#D9F2DF")
+            color = android.graphics.Color.parseColor("#DCFCE7")
             textSize = 14f
         }
         canvas.drawText("Show this card in emergency  •  Health ID", 36f, 84f, subPaint)

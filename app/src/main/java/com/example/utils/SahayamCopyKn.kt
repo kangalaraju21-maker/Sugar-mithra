@@ -2,8 +2,8 @@ package com.example.utils
 
 internal fun buildSahayamCopyKn() = SahayamStrings(
     core = SahayamCoreCopy(
-        appName = "ಸಹಾಯಂ",
-        appSubtitle = "ಶುಗರ್ & ಬಿಪಿ ಕೇರ್",
+        appName = "VelaCare",
+        appSubtitle = "Sugar BP Reminder",
         navHome = "ಹೋಮ್",
         navMeds = "ಔಷಧ",
         navAdd = "ಸೇರಿಸಿ",
@@ -34,8 +34,8 @@ internal fun buildSahayamCopyKn() = SahayamStrings(
         view = "ನೋಡಿ"
     ),
     login = SahayamLoginCopy(
-        loginWelcomeTitle = "ಸಹಾಯಂಗೆ ಸ್ವಾಗತ",
-        loginSubtitle = "ಶುಗರ್ & ಬಿಪಿ ಆರೋಗ್ಯ ಸಂಗಾತಿ",
+        loginWelcomeTitle = "VelaCare ಗೆ ಸ್ವಾಗತ",
+        loginSubtitle = "ನಿಮ್ಮ ಆರೋಗ್ಯ • ದೈನಂದಿನ ಕಾಳಜಿ",
         loginEnterMobile = "📱 ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ",
         loginSendOtp = "📩 ಓಟಿಪಿ ಕಳುಹಿಸಿ",
         loginOfflineTrust = "🔒 ನಿಮ್ಮ ಡೇಟಾ ಈ ಫೋನ್‌ನಲ್ಲೇ ಸುರಕ್ಷಿತವಾಗಿರುತ್ತದೆ.",
@@ -230,7 +230,7 @@ internal fun buildSahayamCopyKn() = SahayamStrings(
     ),
     upgrade = SahayamUpgradeCopy(
         upgTitle = "👑 ಅಪ್‌ಗ್ರೇಡ್ ಯೋಜನೆ",
-        upgHeroName = "ಸಹಾಯಂ ಫ್ಯಾಮಿಲಿ ಪ್ಲಸ್",
+        upgHeroName = "VelaCare ಫ್ಯಾಮಿಲಿ ಪ್ಲಸ್",
         upgHeroBadge = "ಪ್ರಿವ್ಯೂ",
         upgHeroBody = "ಪೋಷಕರ ಆರೋಗ್ಯವನ್ನು ಎಲ್ಲಿದ್ದರೂ ಗಮನಿಸಿ.",
         upgPriceByCountry = "🌍 ದೇಶದ ಬೆಲೆ",

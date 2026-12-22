@@ -93,7 +93,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 // Strictly enforced single color palette for SahayamLoginModal
-private val ModalPrimary = Color(0xFF0F766E)     // Emerald Green
+private val ModalPrimary = Color(0xFF0B3D2E)     // VelaCare Dark Green
 private val ModalLightGreen = Color(0xFFCCFBF1)  // Light Green Background
 private val ModalWhite = Color(0xFFFFFFFF)       // White
 private val ModalInk = Color(0xFF0F172A)         // Dark Slate Text
