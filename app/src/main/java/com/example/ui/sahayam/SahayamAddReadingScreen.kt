@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -47,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +70,7 @@ import com.example.data.BpLogEntity
 import com.example.data.SahayamFamilyMember
 import com.example.data.SugarLogEntity
 import com.example.data.SugarMealType
+import com.example.ui.components.VoiceNumberButton
 import com.example.ui.components.rememberLocalizedSpeaker
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
@@ -284,6 +287,37 @@ fun SahayamAddReadingScreen(
                         StepperPillButton(label = "+5", onClick = { sugarValue = (sugarValue + 5).coerceAtMost(600) }, modifier = Modifier.weight(1f))
                     }
 
+                    key("sugar_voice") {
+                        VoiceNumberButton(
+                            accentColor = EmPalette.Primary,
+                            initialUseEnglish = (lang == AppLanguage.EN),
+                            exampleHintTe = "ఉదా: \"145\" లేదా \"పరగడుపున 120\"",
+                            exampleHintEn = "e.g. \"145\" or \"fasting 120\"",
+                            onNumbersRecognized = { numbers ->
+                                val parsed = numbers.firstOrNull()?.coerceIn(30, 600)
+                                if (parsed != null) {
+                                    sugarValue = parsed
+                                    speak(
+                                        locText(
+                                            lang,
+                                            "Sugar set to $parsed. Please check and tap Save.",
+                                            "షుగర్ $parsed నమోదైంది. చూసి సేవ్ నొక్కండి.",
+                                            "शुगर $parsed दर्ज किया गया। जांच कर सेव दबाएं।",
+                                            "சர்க்கரை $parsed பதிவு செய்யப்பட்டது. சேமி என்பதை அழுத்தவும்.",
+                                            "ಶುಗರ್ $parsed ದಾಖಲಾಗಿದೆ. ಪರಿಶೀಲಿಸಿ ಸೇವ್ ಒತ್ತಿರಿ."
+                                        ),
+                                        "Sugar set to $parsed.",
+                                        1
+                                    )
+                                }
+                            },
+                            onMealTypeRecognized = { detectedMeal ->
+                                sugarMeal = detectedMeal
+                            },
+                            onError = { }
+                        )
+                    }
+
                     Text(
                         text = s.addWhenTaken,
                         fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
@@ -391,6 +425,51 @@ fun SahayamAddReadingScreen(
                         onMinus = { pulse = (pulse - 1).coerceAtLeast(40) },
                         onPlus = { pulse = (pulse + 1).coerceAtMost(180) }
                     )
+
+                    key("bp_voice") {
+                        VoiceNumberButton(
+                            accentColor = EmPalette.Primary,
+                            initialUseEnglish = (lang == AppLanguage.EN),
+                            exampleHintTe = "ఉదా: \"120 బై 80\" లేదా \"130 85\"",
+                            exampleHintEn = "e.g. \"120 by 80\" or \"130 85\"",
+                            onNumbersRecognized = { numbers ->
+                                if (numbers.size >= 2) {
+                                    val sys = numbers[0].coerceIn(70, 240)
+                                    val dia = numbers[1].coerceIn(40, 150)
+                                    systolic = sys
+                                    diastolic = dia
+                                    speak(
+                                        locText(
+                                            lang,
+                                            "BP set to $sys over $dia. Please check and tap Save.",
+                                            "బీపీ $sys బై $dia నమోదైంది. చూసి సేవ్ నొక్కండి.",
+                                            "बीपी $sys बाय $dia दर्ज किया गया। जांच कर सेव दबाएं।",
+                                            "ரத்த அழுத்தம் $sys/$dia பதிவு செய்யப்பட்டது. சேமி என்பதை அழுத்தவும்.",
+                                            "ಬಿಪಿ $sys ಬೈ $dia ದಾಖಲಾಗಿದೆ. ಪರಿಶೀಲಿಸಿ ಸೇವ್ ಒತ್ತಿರಿ."
+                                        ),
+                                        "BP set to $sys over $dia.",
+                                        1
+                                    )
+                                } else if (numbers.size == 1) {
+                                    val sys = numbers[0].coerceIn(70, 240)
+                                    systolic = sys
+                                    speak(
+                                        locText(
+                                            lang,
+                                            "Top BP set to $sys. Adjust lower value if needed.",
+                                            "పై బీపీ $sys నమోదైంది. కింది సంఖ్య అవసరమైతే మార్చండి.",
+                                            "ऊपरी बीपी $sys दर्ज किया गया।",
+                                            "மேல் ரத்த அழுத்தம் $sys பதிவு செய்யப்பட்டது.",
+                                            "ಮೇಲಿನ ಬಿಪಿ $sys ದಾಖಲಾಗಿದೆ."
+                                        ),
+                                        "Top BP set to $sys.",
+                                        1
+                                    )
+                                }
+                            },
+                            onError = { }
+                        )
+                    }
                 }
             }
         }
@@ -457,7 +536,7 @@ fun SahayamAddReadingScreen(
             colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .testTag("add_reading_save_button")
         ) {
             Text(
@@ -554,7 +633,7 @@ fun SahayamAddReadingScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(104.dp))
+        Spacer(modifier = Modifier.navigationBarsPadding().height(116.dp))
     }
 
     if (showTypeSugarDialog) {

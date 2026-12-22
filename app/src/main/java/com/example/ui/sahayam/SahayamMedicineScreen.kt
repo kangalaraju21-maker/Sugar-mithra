@@ -1,6 +1,11 @@
 package com.example.ui.sahayam
 
+import android.Manifest
 import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,10 +18,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,12 +106,18 @@ fun SahayamMedicineScreen(
     onAddMedicine: (name: String, timeLabel: String, category: MedicineCategory, dose: String, whenToTake: String) -> Unit,
     onDeleteMedicine: (MedicineEntity) -> Unit
 ) {
+    val context = LocalContext.current
     val s = LocalSahayamStrings.current
     val lang = LocalSahayamLang.current
     val fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont
     val speak = rememberLocalizedSpeaker(lang)
     var showAddDialog by remember { mutableStateOf(false) }
     var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Pending, 2=Taken
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        showAddDialog = true
+    }
 
     val todayKey = HealthSafetyUtils.todayDateKey()
     val takenCount = medicines.count { it.lastTakenDate == todayKey }
@@ -167,7 +180,18 @@ fun SahayamMedicineScreen(
                 }
             }
             Surface(
-                onClick = { showAddDialog = true },
+                onClick = {
+                    val needsNotifPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    if (needsNotifPermission) {
+                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        showAddDialog = true
+                    }
+                },
                 shape = RoundedCornerShape(14.dp),
                 color = EmPalette.Orange,
                 modifier = Modifier
@@ -439,7 +463,7 @@ fun SahayamMedicineScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(104.dp))
+        Spacer(modifier = Modifier.navigationBarsPadding().height(116.dp))
     }
 
     if (showAddDialog) {

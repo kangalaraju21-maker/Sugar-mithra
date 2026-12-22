@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -221,6 +222,7 @@ fun SahayamLoginScreen(
             .background(EmPalette.Deep)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
             .imePadding()
             .testTag("sahayam_login_screen"),
         contentAlignment = Alignment.TopCenter

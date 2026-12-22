@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -629,13 +630,15 @@ fun EmeraldBottomNav(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .height(78.dp),
+                    .displayCutoutPadding()
+                    .heightIn(min = 78.dp)
+                    .padding(vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
             Row(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceAround

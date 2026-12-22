@@ -87,6 +87,7 @@ fun VoiceNumberButton(
     accentColor: Color = CardTeal,
     autoStart: Boolean = false,
     pauseRestartToken: Int = 0,
+    initialUseEnglish: Boolean = false,
     exampleHintTe: String = "ఉదా: \"145\" అని చెప్పండి",
     exampleHintEn: String = "Tap Speak or Google Mic to enter by voice",
     onNumbersRecognized: (List<Int>) -> Unit,
@@ -101,7 +102,7 @@ fun VoiceNumberButton(
     val currentOnError by rememberUpdatedState(onError)
 
     var isListening by remember { mutableStateOf(false) }
-    var useEnglish by remember { mutableStateOf(false) }
+    var useEnglish by remember(initialUseEnglish) { mutableStateOf(initialUseEnglish) }
     var lastHeardText by remember { mutableStateOf<String?>(null) }
     var inlineStatus by remember { mutableStateOf<String?>(null) }
     var showPermissionSettings by remember { mutableStateOf(false) }
@@ -136,7 +137,7 @@ fun VoiceNumberButton(
             }
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 6)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, exampleHintTe)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, if (localeTag == "en-IN") exampleHintEn else exampleHintTe)
         }
 
     fun handleMatches(matches: List<String>) {
@@ -150,16 +151,29 @@ fun VoiceNumberButton(
         val numbers = TeluguSpeechParser.extractNumbers(matches)
         if (numbers.isNotEmpty()) {
             showPermissionSettings = false
-            inlineStatus = "నమోదైంది: ${numbers.joinToString(" / ")} (చూసి Save నొక్కండి)"
+            inlineStatus = if (useEnglish) {
+                "Entered: ${numbers.joinToString(" / ")} (Check & tap Save)"
+            } else {
+                "నమోదైంది: ${numbers.joinToString(" / ")} (చూసి Save నొక్కండి)"
+            }
             currentOnNumbers(numbers)
         } else if (detectedMeal != null) {
-            reportVoiceError("సమయం ఎంచుకున్నాము. ఇప్పుడు నంబరు చెప్పండి / Meal set. Now say the number.")
+            reportVoiceError(
+                if (useEnglish) "Meal time set. Now say the number."
+                else "సమయం ఎంచుకున్నాము. ఇప్పుడు నంబరు చెప్పండి."
+            )
         } else {
             val heard = matches.firstOrNull()?.takeIf { it.isNotBlank() }
             if (heard != null) {
-                reportVoiceError("\"$heard\" వినిపించింది, కానీ నంబరు అర్థం కాలేదు. మళ్లీ స్పష్టంగా చెప్పండి.")
+                reportVoiceError(
+                    if (useEnglish) "Heard \"$heard\", but no number found. Please speak clearly."
+                    else "\"$heard\" వినిపించింది, కానీ నంబరు అర్థం కాలేదు. మళ్లీ స్పష్టంగా చెప్పండి."
+                )
             } else {
-                reportVoiceError("నంబరు వినిపించలేదు. మళ్లీ చెప్పండి ($exampleHintTe)")
+                reportVoiceError(
+                    if (useEnglish) "No number heard. Try again ($exampleHintEn)"
+                    else "నంబరు వినిపించలేదు. మళ్లీ చెప్పండి ($exampleHintTe)"
+                )
             }
         }
     }
@@ -380,13 +394,13 @@ fun VoiceNumberButton(
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = if (useEnglish) {
-                    "🎙️ Speak Reading (Google Mic • EN)"
+                    "Speak Reading (Google Mic)"
                 } else {
-                    "🎙️ మాట్లాడి నమోదు చేయండి (Google మైక్)"
+                    "మాట్లాడి నమోదు చేయండి (Google మైక్)"
                 },
-                fontFamily = NotoTeluguFont,
+                fontFamily = if (useEnglish) JakartaFont else NotoTeluguFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 16.5.sp
+                fontSize = 15.5.sp
             )
         }
 
@@ -400,9 +414,9 @@ fun VoiceNumberButton(
                 onClick = {
                     useEnglish = !useEnglish
                     inlineStatus = if (useEnglish) {
-                        "భాష: English (IN) — ఉదా: \"one forty five\""
+                        "Language: English (IN) — $exampleHintEn"
                     } else {
-                        "భాష: తెలుగు (IN) — ఉదా: \"145\" లేదా \"నూట నలభై ఐదు\""
+                        "భాష: తెలుగు (IN) — $exampleHintTe"
                     }
                 },
                 shape = RoundedCornerShape(14.dp),
@@ -417,8 +431,8 @@ fun VoiceNumberButton(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = if (useEnglish) "🌐 EN" else "🌐 తెలుగు",
-                        fontFamily = NotoTeluguFont,
+                        text = if (useEnglish) "EN" else "తెలుగు",
+                        fontFamily = if (useEnglish) JakartaFont else NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = TealGradientDark
@@ -477,8 +491,12 @@ fun VoiceNumberButton(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isListening) "వింటున్నాను... ఆపండి" else "డైరెక్ట్ మైక్ / Inline Mic",
-                        fontFamily = NotoTeluguFont,
+                        text = if (isListening) {
+                            if (useEnglish) "Listening... Stop" else "వింటున్నాను... ఆపండి"
+                        } else {
+                            if (useEnglish) "Quick Inline Mic" else "డైరెక్ట్ మైక్"
+                        },
+                        fontFamily = if (useEnglish) JakartaFont else NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.5.sp,
                         color = if (isListening) TealGradientDark else InkPrimary
@@ -515,8 +533,8 @@ fun VoiceNumberButton(
                     }
                     if (!lastHeardText.isNullOrBlank()) {
                         Text(
-                            text = "వినిపించింది: \"$lastHeardText\"",
-                            fontFamily = NotoTeluguFont,
+                            text = if (useEnglish) "Heard: \"$lastHeardText\"" else "వినిపించింది: \"$lastHeardText\"",
+                            fontFamily = if (useEnglish) JakartaFont else NotoTeluguFont,
                             fontWeight = FontWeight.Medium,
                             fontSize = 12.5.sp,
                             color = InkSecondary

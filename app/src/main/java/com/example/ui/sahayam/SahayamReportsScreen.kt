@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -352,7 +353,7 @@ fun SahayamReportsScreen(
             },
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
-            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("reports_download_pdf_button")
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("reports_download_pdf_button")
         ) {
             Text(s.reportsDownloadPdf, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = EmPalette.White)
         }
@@ -369,11 +370,11 @@ fun SahayamReportsScreen(
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
             border = BorderStroke(1.5.dp, EmPalette.Deep),
-            modifier = Modifier.fillMaxWidth().height(54.dp).testTag("reports_share_button")
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("reports_share_button")
         ) {
             Text(s.reportsShareSummary, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = EmPalette.Deep)
         }
 
-        Spacer(modifier = Modifier.height(104.dp))
+        Spacer(modifier = Modifier.navigationBarsPadding().height(116.dp))
     }
 }

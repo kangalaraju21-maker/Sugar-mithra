@@ -13,9 +13,13 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -428,6 +433,8 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                 BackHandler { activeTab = SahayamTab.HOME }
             }
 
+            val isImeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -435,6 +442,8 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
             ) {
                 Box(
                     modifier = Modifier
+                        .displayCutoutPadding()
+                        .imePadding()
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
                         .fillMaxHeight()
@@ -542,12 +551,14 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                 }
                 }
 
-                // Persistent 5-slot Bottom Nav (Home | Medicine | BIG + Add | Reports | Profile)
-                EmeraldBottomNav(
-                    activeTab = activeTab,
-                    onSelectTab = { activeTab = it },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
+                // Persistent 5-slot Bottom Nav (hidden while soft keyboard is open so inputs stay clear)
+                if (!isImeOpen) {
+                    EmeraldBottomNav(
+                        activeTab = activeTab,
+                        onSelectTab = { activeTab = it },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
             }
         }
     }
