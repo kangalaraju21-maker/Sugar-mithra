@@ -97,10 +97,10 @@ import com.example.utils.HealthSafetyUtils
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
-private val SoftHeaderWave = Color(0xFF146B64)
+private val SoftHeaderWave = EmPalette.Primary
 private val PremiumGold = Color(0xFFD4AF37)
 private val PremiumGoldSoft = Color(0xFFF6E29B)
-private val UncheckedGrey = Color(0xFFCBD5E1)
+private val UncheckedGrey = EmPalette.Border
 private const val PREF_FAMILY_ACCESS = "sahayam_family_view_access"
 
 @Composable

@@ -82,8 +82,8 @@ import com.example.utils.DateCalcUtils
 import com.example.utils.NetworkUtils
 import java.util.Calendar
 
-private val SoftHeaderWave = Color(0xFF146B64)
-private val UncheckedTrackGrey = Color(0xFFCBD5E1)
+private val SoftHeaderWave = EmPalette.Primary
+private val UncheckedTrackGrey = EmPalette.Border
 
 @Composable
 fun TestsScreen(

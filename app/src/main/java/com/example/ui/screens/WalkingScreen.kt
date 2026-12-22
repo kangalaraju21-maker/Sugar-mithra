@@ -105,9 +105,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val SoftMintBar = Color(0xFFB3DFD3)
-private val RingTrackMint = Color(0xFFDCEEE9)
-private val SoftHeaderTint = Color(0xFF146B64)
+private val SoftMintBar = EmPalette.PillMint
+private val RingTrackMint = EmPalette.PillMint
+private val SoftHeaderTint = EmPalette.Primary
 
 private data class WeeklyBarDay(
     val teLabel: String,

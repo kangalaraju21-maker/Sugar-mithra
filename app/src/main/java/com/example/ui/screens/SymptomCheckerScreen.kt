@@ -74,8 +74,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val SoftHeaderWave = Color(0xFF146B64)
-private val TrackMint = Color(0xFFDCEEE9)
+private val SoftHeaderWave = EmPalette.Primary
+private val TrackMint = EmPalette.PillMint
 
 @Composable
 fun SymptomCheckerScreen(

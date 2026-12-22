@@ -77,9 +77,9 @@ import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
 import com.example.utils.HealthSafetyUtils
 
-private val SoftHeaderWave = Color(0xFF146B64)
-private val TrackMint = Color(0xFFDCEEE9)
-private val SoftLeafGreen = Color(0xFFB5DFD5)
+private val SoftHeaderWave = EmPalette.Primary
+private val TrackMint = EmPalette.PillMint
+private val SoftLeafGreen = EmPalette.Border
 
 private fun firstAidIconFor(guideId: String): ImageVector = when (guideId) {
     "delivery" -> Icons.Rounded.PregnantWoman

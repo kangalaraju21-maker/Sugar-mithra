@@ -184,8 +184,6 @@ fun SahayamAddReadingScreen(
 
         if (isSugarTab) {
             EmeraldCard(
-                borderColor = if (isSugarHigh || isSugarLow) EmPalette.AlertRed else EmPalette.Border,
-                borderWidth = if (isSugarHigh || isSugarLow) 2.dp else 1.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -286,8 +284,6 @@ fun SahayamAddReadingScreen(
             }
         } else {
             EmeraldCard(
-                borderColor = if (isBpHigh) EmPalette.AlertRed else EmPalette.Border,
-                borderWidth = if (isBpHigh) 2.dp else 1.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(

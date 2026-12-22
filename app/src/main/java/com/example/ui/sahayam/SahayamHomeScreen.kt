@@ -265,7 +265,7 @@ fun SahayamHomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.horizontalGradient(listOf(EmPalette.Deep, EmPalette.Primary)))
+                    .background(EmPalette.HeaderGradient)
                     .padding(20.dp)
             ) {
                 Row(
@@ -332,7 +332,7 @@ fun SahayamHomeScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            EmeraldCard(
+            EmeraldMintInfoCard(
                 onClick = { onSelectTab(SahayamTab.ADD) },
                 modifier = Modifier
                     .weight(1f)
@@ -344,11 +344,11 @@ fun SahayamHomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(shape = CircleShape, color = EmPalette.Mint, modifier = Modifier.size(36.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.WaterDrop, null, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
-                            }
-                        }
+                        EmeraldIconCircle(
+                            icon = Icons.Rounded.WaterDrop,
+                            circleSize = 36.dp,
+                            iconSize = 20.dp
+                        )
                         EmeraldStatusPill(label = sugarStatus, isWarning = sugarHigh)
                     }
                     BilingualLabel(te = "షుగర్", en = "Sugar • $sugarMealLabel", teSize = 15.sp, enSize = 11.5.sp)
@@ -369,7 +369,7 @@ fun SahayamHomeScreen(
                 }
             }
 
-            EmeraldCard(
+            EmeraldMintInfoCard(
                 onClick = { onSelectTab(SahayamTab.ADD) },
                 modifier = Modifier
                     .weight(1f)
@@ -381,11 +381,11 @@ fun SahayamHomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(shape = CircleShape, color = EmPalette.Mint, modifier = Modifier.size(36.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Favorite, null, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
-                            }
-                        }
+                        EmeraldIconCircle(
+                            icon = Icons.Rounded.Favorite,
+                            circleSize = 36.dp,
+                            iconSize = 20.dp
+                        )
                         EmeraldStatusPill(label = bpStatus, isWarning = bpHigh)
                     }
                     BilingualLabel(te = "బీపీ", en = "BP • $bpTimeLabel", teSize = 15.sp, enSize = 11.5.sp)

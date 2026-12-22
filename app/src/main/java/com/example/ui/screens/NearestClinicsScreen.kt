@@ -105,10 +105,10 @@ import com.example.utils.ResolvedClinic
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val SoftHeaderWave = Color(0xFF146B64)
-private val OpenBadgeBg = Color(0xFFE6F7EE)
-private val OpenDotGreen = Color(0xFF16A34A)
-private val UncheckedGrey = Color(0xFFCBD5E1)
+private val SoftHeaderWave = EmPalette.Primary
+private val OpenBadgeBg = EmPalette.PillMint
+private val OpenDotGreen = EmPalette.Primary
+private val UncheckedGrey = EmPalette.Border
 
 @Composable
 fun NearestClinicsScreen(

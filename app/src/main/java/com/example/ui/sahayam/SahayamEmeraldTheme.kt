@@ -53,19 +53,27 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 
-// Strict single-family Emerald Green Corporate Premium Palette
+// Strict single-family Emerald Green Corporate Premium Palette (EXACT user spec)
 object EmPalette {
-    val Deep = Color(0xFF0B4F4A)       // Deep Emerald
-    val Primary = Color(0xFF0F766E)    // Primary Emerald
-    val Mint = Color(0xFFE6F4F1)       // Light Mint
-    val MintBg = Color(0xFFF3F8F6)     // Softest Mint-White Canvas
-    val White = Color(0xFFFFFFFF)      // Pure White Cards
-    val Ink = Color(0xFF0F172A)        // High-Contrast Dark Slate
-    val Muted = Color(0xFF475569)      // Secondary Slate
-    val Border = Color(0xFFD5E6E2)     // Crisp Mint-Grey Border
-    // Used ONLY for urgent High-Sugar / High-BP danger warnings
-    val AlertRed = Color(0xFFDC2626)
-    val AlertTint = Color(0xFFFEF2F2)
+    val Deep = Color(0xFF0B4F4A)           // --header start / --text-green
+    val Primary = Color(0xFF0F766E)        // --header end / --button-green
+    val ButtonDeep = Color(0xFF0B5C4D)     // --button-deep
+    val Mint = Color(0xFFE6F4F1)           // --card-mint
+    val MintBg = Color(0xFFEEF7F3)         // --bg
+    val PillMint = Color(0xFFD9EFE6)       // --pill-mint
+    val IconCircle = Color(0xFFE0F2EC)     // --icon-circle
+    val White = Color(0xFFFFFFFF)          // --card-white
+    val Ink = Color(0xFF0F172A)            // --text
+    val Muted = Color(0xFF64748B)          // --grey
+    val Border = Color(0xFFCDE8DD)         // --border-mint
+    // Danger Card: Blood & Call 108 only
+    val AlertRed = Color(0xFFDC2626)       // --red
+    val AlertTint = Color(0xFFFFF0F0)      // --card-red-light
+    // Warning Card: Doctor advice disclaimer only
+    val WarnYellowTint = Color(0xFFFFF6D6) // --card-yellow-light
+
+    val HeaderGradient: Brush
+        get() = Brush.linearGradient(colors = listOf(Deep, Primary))
 }
 
 enum class SahayamTab {
@@ -111,14 +119,15 @@ fun BilingualLabel(
     }
 }
 
+/** Card Type 1: Pedda Main Card — White #FFFFFF, radius 24dp, shadow 8dp, border 1dp #E6F4F1 */
 @Composable
 fun EmeraldCard(
     modifier: Modifier = Modifier,
     backgroundColor: Color = EmPalette.White,
-    borderColor: Color = EmPalette.Border,
+    borderColor: Color = EmPalette.Mint,
     borderWidth: Dp = 1.dp,
-    cornerRadius: Dp = 22.dp,
-    elevation: Dp = 3.dp,
+    cornerRadius: Dp = 24.dp,
+    elevation: Dp = 6.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -146,6 +155,76 @@ fun EmeraldCard(
     }
 }
 
+/** Card Type 2: Chinna Info Card — Mint #E6F4F1, radius 18dp, border 1dp #CDE8DD */
+@Composable
+fun EmeraldMintInfoCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 18.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    EmeraldCard(
+        modifier = modifier,
+        backgroundColor = EmPalette.Mint,
+        borderColor = EmPalette.Border,
+        borderWidth = 1.dp,
+        cornerRadius = cornerRadius,
+        elevation = 0.dp,
+        onClick = onClick,
+        content = content
+    )
+}
+
+/** Card Type 4: Icon Circle — #E0F2EC circle with #0F766E icon */
+@Composable
+fun EmeraldIconCircle(
+    icon: ImageVector,
+    contentDescription: String? = null,
+    circleSize: Dp = 42.dp,
+    iconSize: Dp = 22.dp,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = CircleShape,
+        color = EmPalette.IconCircle,
+        modifier = modifier.size(circleSize)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = EmPalette.Primary,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
+
+/** Card Type 6: Warning Card — Light Yellow #FFF6D6 (Doctor advice disclaimer only) */
+@Composable
+fun EmeraldWarningCard(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = EmPalette.WarnYellowTint,
+        border = BorderStroke(1.dp, EmPalette.Border.copy(alpha = 0.6f)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = text,
+            fontFamily = NotoTeluguFont,
+            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = EmPalette.Ink,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+        )
+    }
+}
+
+/** Card Type 3: Pill / Badge — Mint #D9EFE6, radius 999dp, text #0B4F4A */
 @Composable
 fun EmeraldStatusPill(
     label: String,
@@ -154,8 +233,8 @@ fun EmeraldStatusPill(
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (isWarning) EmPalette.AlertTint else EmPalette.Mint,
-        border = BorderStroke(1.dp, if (isWarning) EmPalette.AlertRed.copy(alpha = 0.35f) else EmPalette.Primary.copy(alpha = 0.25f)),
+        color = if (isWarning) EmPalette.AlertTint else EmPalette.PillMint,
+        border = BorderStroke(1.dp, if (isWarning) EmPalette.AlertRed.copy(alpha = 0.45f) else EmPalette.Border),
         modifier = modifier
     ) {
         Text(

@@ -75,19 +75,19 @@ import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 
 // Badge dot & tiny pill tints strictly for the small right-side indicator only
-private val BadgeLowBg = Color(0xFFECFDF5)
-private val BadgeLowDot = Color(0xFF16A34A)
-private val BadgeLowInk = Color(0xFF0B4F4A)
+private val BadgeLowBg = EmPalette.PillMint
+private val BadgeLowDot = EmPalette.Primary
+private val BadgeLowInk = EmPalette.Deep
 
-private val BadgeMedBg = Color(0xFFFEF9C3)
-private val BadgeMedDot = Color(0xFFF59E0B)
-private val BadgeMedInk = Color(0xFF92400E)
+private val BadgeMedBg = EmPalette.WarnYellowTint
+private val BadgeMedDot = EmPalette.Deep
+private val BadgeMedInk = EmPalette.Deep
 
-private val BadgeHighBg = Color(0xFFFEF2F2)
-private val BadgeHighDot = Color(0xFFEF4444)
-private val BadgeHighInk = Color(0xFF991B1B)
+private val BadgeHighBg = EmPalette.AlertTint
+private val BadgeHighDot = EmPalette.AlertRed
+private val BadgeHighInk = EmPalette.AlertRed
 
-private val SoftHeaderWave = Color(0xFF146B64)
+private val SoftHeaderWave = EmPalette.Primary
 
 @Composable
 fun FoodScreen(
