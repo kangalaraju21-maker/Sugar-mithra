@@ -62,7 +62,9 @@ import com.example.R
 import com.example.data.PinStage
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.LargeNumberPad
+import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.SahayamBrandLogo
+import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.CautionAmber
 import com.example.ui.theme.CautionAmberTint
@@ -89,11 +91,16 @@ fun PinLockScreen(
     language: AppLanguage = AppLanguage.TE,
     countryMode: CountryMode = CountryMode.INDIA,
     userName: String = "",
+    profilePhotoPath: String? = null,
     onNameChange: (String) -> Unit = {},
+    onUpdateProfilePhoto: (String) -> Unit = {},
     onChangeCountry: () -> Unit = {},
     onPinComplete: (String) -> Unit,
     onClearError: () -> Unit
 ) {
+    val openProfilePhotoPicker = rememberProfilePhotoPicker(
+        onPhotoSaved = onUpdateProfilePhoto
+    )
     var digits by remember(stage) { mutableStateOf("") }
     var nameDraft by remember(userName) { mutableStateOf(userName) }
     var editingName by remember { mutableStateOf(userName.isBlank()) }
@@ -179,22 +186,15 @@ fun PinLockScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(contentAlignment = Alignment.BottomEnd) {
-                        Surface(
-                            shape = CircleShape,
-                            border = BorderStroke(3.5.dp, Color.White),
-                            shadowElevation = 10.dp,
-                            color = TealTint,
-                            modifier = Modifier.size(96.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_elder_avatar_1797827054360),
-                                contentDescription = "సహాయం / Sahayam",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                            )
-                        }
+                        ProfileAvatar(
+                            photoPath = profilePhotoPath,
+                            size = 96.dp,
+                            contentDescription = "సహాయం / Sahayam — tap to upload photo",
+                            borderColor = Color.White,
+                            borderWidth = 3.5.dp,
+                            onClick = openProfilePhotoPicker,
+                            modifier = Modifier.testTag("pin_profile_avatar_button")
+                        )
                         SahayamBrandLogo(
                             size = 38.dp,
                             inverted = false,

@@ -209,6 +209,9 @@ class SahayamRepository(
     fun getUserName(): String = pinPreferences.getUserName()
     fun setUserName(name: String) = pinPreferences.setUserName(name)
 
+    fun getProfilePhotoPath(): String? = pinPreferences.getProfilePhotoPath()
+    fun setProfilePhotoPath(path: String?) = pinPreferences.setProfilePhotoPath(path)
+
     fun getLanguage(): AppLanguage = pinPreferences.getLanguage()
     fun setLanguage(language: AppLanguage) = pinPreferences.setLanguage(language)
 

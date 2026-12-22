@@ -111,6 +111,16 @@ class PinPreferences(context: Context) {
         prefs.edit().putString(KEY_USER_NAME, name.trim()).apply()
     }
 
+    fun getProfilePhotoPath(): String? = prefs.getString(KEY_PROFILE_PHOTO_PATH, null)?.takeIf { it.isNotBlank() }
+
+    fun setProfilePhotoPath(path: String?) {
+        if (path.isNullOrBlank()) {
+            prefs.edit().remove(KEY_PROFILE_PHOTO_PATH).apply()
+        } else {
+            prefs.edit().putString(KEY_PROFILE_PHOTO_PATH, path).apply()
+        }
+    }
+
     fun getLanguage(): AppLanguage = AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, null))
 
     fun setLanguage(language: AppLanguage) {
@@ -169,6 +179,7 @@ class PinPreferences(context: Context) {
         private const val KEY_COUNTRY_CHOSEN = "country_chosen_v1"
         private const val KEY_USER_ROLE = "user_role_v1"
         private const val KEY_USER_NAME = "user_name_v1"
+        private const val KEY_PROFILE_PHOTO_PATH = "profile_photo_path_v1"
         private const val KEY_LANGUAGE = "app_language_v1"
         private const val KEY_COUNTRY_MODE = "country_mode_v1"
         private const val KEY_WEIGHT_LBS = "weight_unit_lbs_v1"

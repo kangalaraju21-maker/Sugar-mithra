@@ -64,7 +64,9 @@ import com.example.data.TestType
 import com.example.data.WaterReminderStore
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.EmergencyDialButton
+import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.rememberLocalizedSpeaker
+import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.BpBlue
 import com.example.ui.theme.BpBlueTint
@@ -98,6 +100,7 @@ fun HomeScreen(
     dueTests: List<TestReminderEntity>,
     lowRefillCount: Int = 0,
     userName: String = "",
+    profilePhotoPath: String? = null,
     language: AppLanguage = AppLanguage.TE,
     isOnline: Boolean = false,
     pendingSyncCount: Int = 0,
@@ -109,10 +112,14 @@ fun HomeScreen(
     onSyncNow: () -> Unit = {},
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onOpenLanguageSelect: () -> Unit = {},
+    onUpdateProfilePhoto: (String) -> Unit = {},
     onNavigate: (AppScreen) -> Unit,
     onLock: () -> Unit
 ) {
     val strings = AppStrings.of(language)
+    val openProfilePhotoPicker = rememberProfilePhotoPicker(
+        onPhotoSaved = onUpdateProfilePhoto
+    )
 
     Box(
         modifier = Modifier
@@ -140,22 +147,14 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        border = BorderStroke(3.dp, Color.White),
-                        shadowElevation = 6.dp,
-                        color = TealTint,
-                        modifier = Modifier.size(66.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_elder_avatar_1797827054360),
-                            contentDescription = "Sahayam Profile",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                        )
-                    }
+                    ProfileAvatar(
+                        photoPath = profilePhotoPath,
+                        size = 66.dp,
+                        contentDescription = "Sahayam Profile — tap to change photo",
+                        showCameraBadge = true,
+                        onClick = openProfilePhotoPicker,
+                        modifier = Modifier.testTag("home_profile_avatar_button")
+                    )
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -143,11 +144,20 @@ fun WalkingScreen(
         sensorTracker.resetSession()
         isWalking = true
         sensorTracker.start(mode)
+        val hasStepSensor = sensorSnapshot.hasStepCounter || sensorSnapshot.hasStepDetector
         val needsPerm =
-            (sensorSnapshot.hasStepCounter && !sensorTracker.hasActivityRecognitionPermission()) ||
+            (hasStepSensor && !sensorTracker.hasActivityRecognitionPermission()) ||
                 (sensorSnapshot.hasGpsHardware && !sensorTracker.hasFineLocationPermission())
         if (needsPerm) {
             sensorPermissionLauncher.launch(permissionsToRequest)
+        }
+    }
+
+    val view = LocalView.current
+    DisposableEffect(view, isWalking) {
+        view.keepScreenOn = isWalking
+        onDispose {
+            view.keepScreenOn = false
         }
     }
 

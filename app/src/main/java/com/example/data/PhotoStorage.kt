@@ -3,6 +3,8 @@ package com.example.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,9 +14,21 @@ import java.util.UUID
 
 object PhotoStorage {
     private const val DIR_NAME = "medicine_photos"
+    private const val PROFILE_DIR_NAME = "profile_photos"
     private const val MAX_DIMENSION = 512
 
-    suspend fun saveMedicinePhoto(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+    suspend fun saveMedicinePhoto(context: Context, uri: Uri): String? =
+        saveScaledPhoto(context, uri, DIR_NAME, "med")
+
+    suspend fun saveProfilePhoto(context: Context, uri: Uri): String? =
+        saveScaledPhoto(context, uri, PROFILE_DIR_NAME, "profile")
+
+    private suspend fun saveScaledPhoto(
+        context: Context,
+        uri: Uri,
+        dirName: String,
+        prefix: String
+    ): String? = withContext(Dispatchers.IO) {
         runCatching {
             val resolver = context.contentResolver
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -23,20 +37,44 @@ object PhotoStorage {
             }
             val sampleSize = calculateInSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, MAX_DIMENSION)
             val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val bitmap = resolver.openInputStream(uri)?.use { stream ->
+            val decoded = resolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, decodeOpts)
             } ?: return@runCatching null
 
-            val scaled = scaleDownIfNeeded(bitmap, MAX_DIMENSION)
-            val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
-            val dest = File(dir, "med_${UUID.randomUUID()}.jpg")
+            val rotated = rotateIfNeeded(context, uri, decoded)
+            val scaled = scaleDownIfNeeded(rotated, MAX_DIMENSION)
+            val dir = File(context.filesDir, dirName).apply { mkdirs() }
+            val dest = File(dir, "${prefix}_${UUID.randomUUID()}.jpg")
             FileOutputStream(dest).use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
             }
-            if (scaled !== bitmap) bitmap.recycle()
+            if (rotated !== decoded) decoded.recycle()
+            if (scaled !== rotated) rotated.recycle()
             scaled.recycle()
             dest.absolutePath
         }.getOrNull()
+    }
+
+    private fun rotateIfNeeded(context: Context, uri: Uri, bitmap: Bitmap): Bitmap {
+        val orientation = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        val degrees = when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> return bitmap
+        }
+        val matrix = Matrix().apply { postRotate(degrees) }
+        return runCatching {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        }.getOrDefault(bitmap)
     }
 
     fun deletePhotoIfExists(path: String?) {

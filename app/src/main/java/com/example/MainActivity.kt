@@ -130,6 +130,7 @@ private fun SahayamAppRoot(
     var showRolePickerFromSettings by remember { mutableStateOf(false) }
     val userRole by viewModel.userRole.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
+    val profilePhotoPath by viewModel.profilePhotoPath.collectAsStateWithLifecycle()
     val language by viewModel.language.collectAsStateWithLifecycle()
     val countryMode by viewModel.countryMode.collectAsStateWithLifecycle()
     val useWeightLbs by viewModel.useWeightLbs.collectAsStateWithLifecycle()
@@ -322,7 +323,9 @@ private fun SahayamAppRoot(
                     language = language,
                     countryMode = countryMode,
                     userName = userName,
+                    profilePhotoPath = profilePhotoPath,
                     onNameChange = viewModel::updateUserName,
+                    onUpdateProfilePhoto = viewModel::updateProfilePhoto,
                     onChangeCountry = { editingCountryOverlay = true },
                     onPinComplete = viewModel::submitPin,
                     onClearError = viewModel::clearPinError
@@ -359,6 +362,7 @@ private fun SahayamAppRoot(
                             dueTests = dueTests,
                             lowRefillCount = lowRefillCount,
                             userName = userName,
+                            profilePhotoPath = profilePhotoPath,
                             language = language,
                             isOnline = isOnline,
                             pendingSyncCount = pendingSyncCount,
@@ -370,6 +374,7 @@ private fun SahayamAppRoot(
                             onSyncNow = { viewModel.syncNow(NetworkUtils.isDeviceOnline(context)) },
                             onSelectLanguage = viewModel::selectLanguage,
                             onOpenLanguageSelect = { editingLanguageOverlay = true },
+                            onUpdateProfilePhoto = viewModel::updateProfilePhoto,
                             onNavigate = viewModel::navigateTo,
                             onLock = viewModel::lockApp
                         )
@@ -488,6 +493,10 @@ private fun SahayamAppRoot(
                             language = language,
                             countryMode = countryMode,
                             useWeightLbs = useWeightLbs,
+                            userName = userName,
+                            profilePhotoPath = profilePhotoPath,
+                            onUpdateProfilePhoto = viewModel::updateProfilePhoto,
+                            onRemoveProfilePhoto = viewModel::removeProfilePhoto,
                             onSelectLanguage = viewModel::selectLanguage,
                             onSelectCountryMode = viewModel::selectCountryMode,
                             onSelectWeightLbs = viewModel::selectWeightUnitLbs,

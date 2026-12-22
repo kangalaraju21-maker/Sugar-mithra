@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LockReset
@@ -48,7 +50,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.DisclaimerFooter
+import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.SahayamTopBar
+import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.BpBlue
 import com.example.ui.theme.BpBlueDark
@@ -82,6 +86,10 @@ fun SettingsScreen(
     language: AppLanguage,
     countryMode: CountryMode,
     useWeightLbs: Boolean,
+    userName: String = "",
+    profilePhotoPath: String? = null,
+    onUpdateProfilePhoto: (String) -> Unit = {},
+    onRemoveProfilePhoto: () -> Unit = {},
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectCountryMode: (CountryMode) -> Unit,
     onSelectWeightLbs: (Boolean) -> Unit,
@@ -102,6 +110,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val strings = AppStrings.of(language)
+    val openProfilePhotoPicker = rememberProfilePhotoPicker(
+        onPhotoSaved = onUpdateProfilePhoto,
+        onFailed = { onNotify("ఫోటో సేవ్ కాలేదు / Could not save photo") }
+    )
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -159,6 +171,107 @@ fun SettingsScreen(
         ) {
             item {
                 Spacer(modifier = Modifier.height(6.dp))
+                // Profile Photo Upload Card
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.5.dp, CardTeal.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_profile_photo_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            ProfileAvatar(
+                                photoPath = profilePhotoPath,
+                                size = 76.dp,
+                                contentDescription = "Profile photo",
+                                borderColor = CardTeal,
+                                borderWidth = 2.5.dp,
+                                showCameraBadge = true,
+                                onClick = openProfilePhotoPicker
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "ప్రొఫైల్ ఫోటో / Profile Photo",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    color = InkPrimary
+                                )
+                                Text(
+                                    text = if (userName.isNotBlank()) userName else "మీ ఫోటోను ఇక్కడ అప్‌లోడ్ చేసుకోండి (100% ఆఫ్‌లైన్)",
+                                    fontFamily = NotoTeluguFont,
+                                    fontSize = 13.5.sp,
+                                    color = InkSecondary
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = openProfilePhotoPicker,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_upload_photo_button"),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CameraAlt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (profilePhotoPath.isNullOrBlank()) {
+                                        "ఫోటో ఎంచుకోండి / Upload"
+                                    } else {
+                                        "ఫోటో మార్చు / Change"
+                                    },
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = Color.White
+                                )
+                            }
+
+                            if (!profilePhotoPath.isNullOrBlank()) {
+                                OutlinedButton(
+                                    onClick = onRemoveProfilePhoto,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_remove_photo_button"),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.5.dp, SugarRed)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Delete,
+                                        contentDescription = "Remove profile photo",
+                                        tint = SugarRed,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
                 // Firebase Cloud Account (Google Sign-In / Sign-Out)
                 if (isCloudSignedIn) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

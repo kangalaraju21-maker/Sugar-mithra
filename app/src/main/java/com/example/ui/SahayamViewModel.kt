@@ -121,6 +121,9 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     private val _userName = MutableStateFlow(repository.getUserName())
     val userName: StateFlow<String> = _userName.asStateFlow()
 
+    private val _profilePhotoPath = MutableStateFlow(repository.getProfilePhotoPath())
+    val profilePhotoPath: StateFlow<String?> = _profilePhotoPath.asStateFlow()
+
     private val _language = MutableStateFlow(repository.getLanguage())
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
 
@@ -197,6 +200,24 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
                 repository.saveEmergencyCard(emergencyCard.value.copy(name = cleaned))
             }
         }
+    }
+
+    fun updateProfilePhoto(newPath: String) {
+        val oldPath = _profilePhotoPath.value
+        if (!oldPath.isNullOrBlank() && oldPath != newPath) {
+            com.example.data.PhotoStorage.deletePhotoIfExists(oldPath)
+        }
+        repository.setProfilePhotoPath(newPath)
+        _profilePhotoPath.value = newPath
+        _feedbackMessage.value = "ప్రొఫైల్ ఫోటో అప్‌లోడ్ అయింది! / Photo updated"
+    }
+
+    fun removeProfilePhoto() {
+        val oldPath = _profilePhotoPath.value
+        com.example.data.PhotoStorage.deletePhotoIfExists(oldPath)
+        repository.setProfilePhotoPath(null)
+        _profilePhotoPath.value = null
+        _feedbackMessage.value = "ప్రొఫైల్ ఫోటో తొలగించబడింది / Photo removed"
     }
 
     fun selectLanguage(lang: AppLanguage) {

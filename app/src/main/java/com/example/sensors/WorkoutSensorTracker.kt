@@ -35,6 +35,7 @@ data class WorkoutSensorSnapshot(
     val hasAccelerometer: Boolean = false,
     val hasGyroscope: Boolean = false,
     val hasStepCounter: Boolean = false,
+    val hasStepDetector: Boolean = false,
     val hasGpsHardware: Boolean = false,
     val hasMagnetometer: Boolean = false,
     val hasLightSensor: Boolean = false,
@@ -53,9 +54,11 @@ data class WorkoutSensorSnapshot(
     val gyroRateRadSec: Float = 0f,
     val gyroMotionActive: Boolean = false,
 
-    // Hardware Step Counter telemetry
+    // Hardware Step Counter / Step Detector telemetry
     val stepCounterStatus: SensorStatus = SensorStatus.READY,
     val hardwareSteps: Int = 0,
+    val detectorSteps: Int = 0,
+    val sessionSteps: Int = 0,
 
     // GPS live telemetry
     val gpsStatus: SensorStatus = SensorStatus.READY,
@@ -123,13 +126,9 @@ data class WorkoutSensorSnapshot(
             val lux = lightLux ?: return false
             return lightStatus == SensorStatus.ACTIVE && lux < 15f
         }
-    /** Best available step count for the current session without double-counting. */
+    /** Best available step count for the current session (never jumps backwards). */
     val displaySteps: Int
-        get() = if (stepCounterStatus == SensorStatus.ACTIVE && hardwareSteps > 0) {
-            hardwareSteps
-        } else {
-            accelSteps
-        }
+        get() = sessionSteps
 
     val distanceKm: Double
         get() = if (gpsDistanceMeters > 5.0) {
@@ -168,6 +167,7 @@ class WorkoutSensorTracker(context: Context) {
     private val accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val gyroSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val stepCounterSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+    private val stepDetectorSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
     private val magneticSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
     private val lightSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_LIGHT)
 
@@ -177,9 +177,8 @@ class WorkoutSensorTracker(context: Context) {
     private var isTracking = false
     private var currentMode = "WALK"
 
-    // Accelerometer step detection state
-    private var lastMagnitude = 9.8f
-    private var lastAccelStepTime = 0L
+    // Sampling-rate-independent accelerometer step detector
+    private val stepPeakDetector = StepPeakDetector()
 
     // Hardware step counter baseline for the current workout session
     private var initialHardwareSteps: Float? = null
@@ -203,9 +202,10 @@ class WorkoutSensorTracker(context: Context) {
         override fun onSensorChanged(event: SensorEvent) {
             if (!isTracking) return
             when (event.sensor.type) {
-                Sensor.TYPE_ACCELEROMETER -> handleAccelerometer(event.values)
+                Sensor.TYPE_ACCELEROMETER -> handleAccelerometer(event.values, event.timestamp)
                 Sensor.TYPE_GYROSCOPE -> handleGyroscope(event.values)
                 Sensor.TYPE_STEP_COUNTER -> handleStepCounter(event.values)
+                Sensor.TYPE_STEP_DETECTOR -> handleStepDetector()
                 Sensor.TYPE_MAGNETIC_FIELD -> handleMagnetometer(event.values)
                 Sensor.TYPE_LIGHT -> handleLight(event.values)
             }
@@ -252,10 +252,13 @@ class WorkoutSensorTracker(context: Context) {
         val hasGps = hasGpsProvider()
         val gpsEnabled = isGpsEnabled()
 
+        val hasAnyHardwareStep = stepCounterSensor != null || stepDetectorSensor != null
+
         return WorkoutSensorSnapshot(
             hasAccelerometer = accelSensor != null,
             hasGyroscope = gyroSensor != null,
             hasStepCounter = stepCounterSensor != null,
+            hasStepDetector = stepDetectorSensor != null,
             hasGpsHardware = hasGps,
             hasMagnetometer = magneticSensor != null,
             hasLightSensor = lightSensor != null,
@@ -264,7 +267,7 @@ class WorkoutSensorTracker(context: Context) {
             accelStatus = if (accelSensor != null) SensorStatus.READY else SensorStatus.UNAVAILABLE,
             gyroStatus = if (gyroSensor != null) SensorStatus.READY else SensorStatus.UNAVAILABLE,
             stepCounterStatus = when {
-                stepCounterSensor == null -> SensorStatus.UNAVAILABLE
+                !hasAnyHardwareStep -> SensorStatus.UNAVAILABLE
                 !hasActivityPerm -> SensorStatus.PERMISSION_REQUIRED
                 else -> SensorStatus.READY
             },
@@ -329,6 +332,7 @@ class WorkoutSensorTracker(context: Context) {
                 hasAccelerometer = accelSensor != null,
                 hasGyroscope = gyroSensor != null,
                 hasStepCounter = stepCounterSensor != null,
+                hasStepDetector = stepDetectorSensor != null,
                 hasGpsHardware = hasGps,
                 hasMagnetometer = magneticSensor != null,
                 hasLightSensor = lightSensor != null,
@@ -346,7 +350,7 @@ class WorkoutSensorTracker(context: Context) {
                     else -> SensorStatus.READY
                 },
                 stepCounterStatus = when {
-                    stepCounterSensor == null -> SensorStatus.UNAVAILABLE
+                    stepCounterSensor == null && stepDetectorSensor == null -> SensorStatus.UNAVAILABLE
                     !hasActivityPerm -> SensorStatus.PERMISSION_REQUIRED
                     isTracking -> SensorStatus.ACTIVE
                     else -> SensorStatus.READY
@@ -374,14 +378,18 @@ class WorkoutSensorTracker(context: Context) {
 
         // If user granted permissions mid-session, register the newly allowed sensors immediately.
         if (isTracking) {
-            if (stepCounterSensor != null && hasActivityPerm) {
-                runCatching {
-                    sensorManager?.unregisterListener(sensorListener, stepCounterSensor)
-                    sensorManager?.registerListener(
-                        sensorListener,
-                        stepCounterSensor,
-                        SensorManager.SENSOR_DELAY_UI
-                    )
+            if (hasActivityPerm) {
+                stepCounterSensor?.let { sc ->
+                    runCatching {
+                        sensorManager?.unregisterListener(sensorListener, sc)
+                        sensorManager?.registerListener(sensorListener, sc, SensorManager.SENSOR_DELAY_UI)
+                    }
+                }
+                stepDetectorSensor?.let { sd ->
+                    runCatching {
+                        sensorManager?.unregisterListener(sensorListener, sd)
+                        sensorManager?.registerListener(sensorListener, sd, SensorManager.SENSOR_DELAY_FASTEST)
+                    }
                 }
             }
             if (hasLocPerm) {
@@ -397,8 +405,7 @@ class WorkoutSensorTracker(context: Context) {
             return
         }
         isTracking = true
-        lastMagnitude = 9.8f
-        lastAccelStepTime = 0L
+        stepPeakDetector.reset()
         initialHardwareSteps = null
         previousLocation = null
         lastGyroSwingMs = 0L
@@ -411,11 +418,13 @@ class WorkoutSensorTracker(context: Context) {
         val hasLocPerm = hasLocationPermission()
         val hasGps = hasGpsProvider()
         val gpsEnabled = isGpsEnabled()
+        val hasAnyHardwareStep = stepCounterSensor != null || stepDetectorSensor != null
 
         _snapshot.value = WorkoutSensorSnapshot(
             hasAccelerometer = accelSensor != null,
             hasGyroscope = gyroSensor != null,
             hasStepCounter = stepCounterSensor != null,
+            hasStepDetector = stepDetectorSensor != null,
             hasGpsHardware = hasGps,
             hasMagnetometer = magneticSensor != null,
             hasLightSensor = lightSensor != null,
@@ -424,7 +433,7 @@ class WorkoutSensorTracker(context: Context) {
             accelStatus = if (accelSensor != null) SensorStatus.ACTIVE else SensorStatus.UNAVAILABLE,
             gyroStatus = if (gyroSensor != null) SensorStatus.ACTIVE else SensorStatus.UNAVAILABLE,
             stepCounterStatus = when {
-                stepCounterSensor == null -> SensorStatus.UNAVAILABLE
+                !hasAnyHardwareStep -> SensorStatus.UNAVAILABLE
                 !hasActivityPerm -> SensorStatus.PERMISSION_REQUIRED
                 else -> SensorStatus.ACTIVE
             },
@@ -450,9 +459,16 @@ class WorkoutSensorTracker(context: Context) {
                     sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI)
                 }
             }
-            if (stepCounterSensor != null && hasActivityPerm) {
-                runCatching {
-                    sm.registerListener(sensorListener, stepCounterSensor, SensorManager.SENSOR_DELAY_UI)
+            if (hasActivityPerm) {
+                stepCounterSensor?.let { sc ->
+                    runCatching {
+                        sm.registerListener(sensorListener, sc, SensorManager.SENSOR_DELAY_UI)
+                    }
+                }
+                stepDetectorSensor?.let { sd ->
+                    runCatching {
+                        sm.registerListener(sensorListener, sd, SensorManager.SENSOR_DELAY_FASTEST)
+                    }
                 }
             }
             magneticSensor?.let {
@@ -527,7 +543,7 @@ class WorkoutSensorTracker(context: Context) {
         _snapshot.value = buildInitialSnapshot()
     }
 
-    private fun handleAccelerometer(values: FloatArray) {
+    private fun handleAccelerometer(values: FloatArray, eventTimestampNs: Long) {
         val x = values.getOrElse(0) { 0f }
         val y = values.getOrElse(1) { 0f }
         val z = values.getOrElse(2) { 0f }
@@ -546,23 +562,62 @@ class WorkoutSensorTracker(context: Context) {
         }
 
         val magnitude = sqrt(x * x + y * y + z * z)
-        val delta = magnitude - lastMagnitude
-        lastMagnitude = magnitude
-
-        val now = System.currentTimeMillis()
-        val stepThreshold = if (currentMode == "RUN") 4.0f else 3.2f
-        val minStepGapMs = if (currentMode == "RUN") 260L else 420L
-
-        val detectedStep = delta > stepThreshold && now - lastAccelStepTime > minStepGapMs
-        if (detectedStep) {
-            lastAccelStepTime = now
+        val timestampMs = if (eventTimestampNs > 0L) {
+            eventTimestampNs / 1_000_000L
+        } else {
+            System.currentTimeMillis()
         }
+        val detectedStep = stepPeakDetector.onAccelerometerSample(
+            x = x,
+            y = y,
+            z = z,
+            timestampMs = timestampMs,
+            isRunningMode = currentMode == "RUN"
+        )
 
         _snapshot.update { current ->
+            val newAccelSteps = if (detectedStep) current.accelSteps + 1 else current.accelSteps
+            // Show instant accelerometer steps while hardware step sensors warm up,
+            // and keep sessionSteps strictly non-decreasing once hardware steps arrive.
+            val best = resolveBestSteps(
+                accelSteps = newAccelSteps,
+                detectorSteps = current.detectorSteps,
+                hardwareSteps = current.hardwareSteps,
+                previousSession = current.sessionSteps
+            )
             current.copy(
                 accelStatus = SensorStatus.ACTIVE,
                 accelMagnitude = magnitude,
-                accelSteps = if (detectedStep) current.accelSteps + 1 else current.accelSteps
+                accelSteps = newAccelSteps,
+                sessionSteps = best
+            )
+        }
+    }
+
+    private fun resolveBestSteps(
+        accelSteps: Int,
+        detectorSteps: Int,
+        hardwareSteps: Int,
+        previousSession: Int
+    ): Int {
+        val hwMax = maxOf(hardwareSteps, detectorSteps)
+        val candidate = if (hwMax > 0) hwMax else accelSteps
+        return maxOf(previousSession, candidate)
+    }
+
+    private fun handleStepDetector() {
+        _snapshot.update { current ->
+            val newDetector = current.detectorSteps + 1
+            val best = resolveBestSteps(
+                accelSteps = current.accelSteps,
+                detectorSteps = newDetector,
+                hardwareSteps = current.hardwareSteps,
+                previousSession = current.sessionSteps
+            )
+            current.copy(
+                stepCounterStatus = SensorStatus.ACTIVE,
+                detectorSteps = newDetector,
+                sessionSteps = best
             )
         }
     }
@@ -651,12 +706,19 @@ class WorkoutSensorTracker(context: Context) {
     private fun handleStepCounter(values: FloatArray) {
         val totalSinceBoot = values.getOrElse(0) { 0f }
         val baseline = initialHardwareSteps ?: totalSinceBoot.also { initialHardwareSteps = it }
-        val sessionSteps = (totalSinceBoot - baseline).toInt().coerceAtLeast(0)
+        val hwSteps = (totalSinceBoot - baseline).toInt().coerceAtLeast(0)
 
         _snapshot.update { current ->
+            val best = resolveBestSteps(
+                accelSteps = current.accelSteps,
+                detectorSteps = current.detectorSteps,
+                hardwareSteps = hwSteps,
+                previousSession = current.sessionSteps
+            )
             current.copy(
                 stepCounterStatus = SensorStatus.ACTIVE,
-                hardwareSteps = sessionSteps
+                hardwareSteps = hwSteps,
+                sessionSteps = best
             )
         }
     }
