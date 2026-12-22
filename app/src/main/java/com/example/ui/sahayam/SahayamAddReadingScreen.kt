@@ -3,6 +3,7 @@ package com.example.ui.sahayam
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,13 +53,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.BpLogEntity
 import com.example.data.SahayamFamilyMember
 import com.example.data.SugarLogEntity
@@ -69,6 +74,7 @@ import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
 import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
+import com.example.utils.locText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -170,15 +176,36 @@ fun SahayamAddReadingScreen(
                     shadowElevation = if (active) 3.dp else 0.dp,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = 58.dp)
                         .testTag(if (sugar) "add_tab_sugar" else "add_tab_bp")
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = EmPalette.White,
+                            border = BorderStroke(1.dp, if (active) EmPalette.White else EmPalette.Border),
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    id = if (sugar) R.drawable.img_sugar_icon_1797827055743
+                                    else R.drawable.img_bp_icon_1797827056471
+                                ),
+                                contentDescription = label,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = label,
                             fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
+                            fontSize = 16.5.sp,
                             color = if (active) EmPalette.White else EmPalette.Deep
                         )
                     }
@@ -197,6 +224,19 @@ fun SahayamAddReadingScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = EmPalette.Mint,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.size(64.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_sugar_icon_1797827055743),
+                            contentDescription = s.addTabSugar,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     EmeraldStatusPill(
                         label = when {
                             isSugarHigh -> s.addHighSugarWarn
@@ -300,6 +340,19 @@ fun SahayamAddReadingScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = EmPalette.CardCream,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.size(64.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_bp_icon_1797827056471),
+                            contentDescription = s.addTabBp,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     EmeraldStatusPill(
                         label = if (isBpHigh) s.addHighBpWarn else s.addNormalRange,
                         isWarning = isBpHigh
@@ -374,12 +427,12 @@ fun SahayamAddReadingScreen(
             onClick = {
                 if (isSugarTab) {
                     onSaveSugar(sugarValue, sugarMeal)
-                    val voiceTe = when {
-                        isSugarHigh -> "జాగ్రత్త! మీ షుగర్ $sugarValue గా ఎక్కువగా ఉంది. కుటుంబానికి చెప్పాలా?"
-                        isSugarLow -> "జాగ్రత్త! మీ షుగర్ $sugarValue గా తక్కువగా ఉంది. కుటుంబానికి చెప్పాలా?"
-                        else -> "మీ షుగర్ $sugarValue, నార్మల్‌గా ఉంది."
+                    val voiceMsg = when {
+                        isSugarHigh -> locText(lang, "Warning! Your sugar is high at $sugarValue. Alert family?", "జాగ్రత్త! మీ షుగర్ $sugarValue గా ఎక్కువగా ఉంది. కుటుంబానికి చెప్పాలా?", "सावधान! आपका शुगर $sugarValue अधिक है। परिवार को सूचित करें?", "எச்சரிக்கை! உங்கள் சர்க்கரை $sugarValue அதிகமாக உள்ளது. குடும்பத்திற்கு தெரிவிக்கவா?", "ಎಚ್ಚರಿಕೆ! ನಿಮ್ಮ ಶುಗರ್ $sugarValue ಹೆಚ್ಚಾಗಿದೆ. ಕುಟುಂಬಕ್ಕೆ ತಿಳಿಸಬೇಕೇ?")
+                        isSugarLow -> locText(lang, "Warning! Your sugar is low at $sugarValue. Alert family?", "జాగ్రత్త! మీ షుగర్ $sugarValue గా తక్కువగా ఉంది. కుటుంబానికి చెప్పాలా?", "सावधान! आपका शुगर $sugarValue कम है। परिवार को सूचित करें?", "எச்சரிக்கை! உங்கள் சர்க்கரை $sugarValue குறைவாக உள்ளது. குடும்பத்திற்கு தெரிவிக்கவா?", "ಎಚ್ಚರಿಕೆ! ನಿಮ್ಮ ಶುಗರ್ $sugarValue ಕಡಿಮೆಯಾಗಿದೆ. ಕುಟುಂಬಕ್ಕೆ ತಿಳಿಸಬೇಕೇ?")
+                        else -> locText(lang, "Your sugar is $sugarValue, normal.", "మీ షుగర్ $sugarValue, నార్మల్‌గా ఉంది.", "आपका शुगर $sugarValue है, सामान्य है।", "உங்கள் சர்க்கரை $sugarValue, சாதாரணமாக உள்ளது.", "ನಿಮ್ಮ ಶುಗರ್ $sugarValue, ಸಾಮಾನ್ಯವಾಗಿದೆ.")
                     }
-                    speak(voiceTe, "Your sugar is $sugarValue.", 1)
+                    speak(voiceMsg, "Your sugar is $sugarValue.", 1)
                     if (isSugarHigh || isSugarLow) {
                         warningPromptText = "${s.homeSugar}: $sugarValue mg/dL" to s.addAlertFamilyPrompt
                     } else {
@@ -387,12 +440,12 @@ fun SahayamAddReadingScreen(
                     }
                 } else {
                     onSaveBp(systolic, diastolic)
-                    val voiceTe = if (isBpHigh) {
-                        "జాగ్రత్త! మీ బీపీ $systolic బై $diastolic గా ఎక్కువగా ఉంది. కుటుంబానికి చెప్పాలా?"
+                    val voiceMsg = if (isBpHigh) {
+                        locText(lang, "Warning! Your BP is high at $systolic over $diastolic. Alert family?", "జాగ్రత్త! మీ బీపీ $systolic బై $diastolic గా ఎక్కువగా ఉంది. కుటుంబానికి చెప్పాలా?", "सावधान! आपका बीपी $systolic बाय $diastolic अधिक है। परिवार को सूचित करें?", "எச்சரிக்கை! உங்கள் ரத்த அழுத்தம் $systolic/$diastolic அதிகமாக உள்ளது.", "ಎಚ್ಚರಿಕೆ! ನಿಮ್ಮ ಬಿಪಿ $systolic ಬೈ $diastolic ಹೆಚ್ಚಾಗಿದೆ. ಕುಟುಂಬಕ್ಕೆ ತಿಳಿಸಬೇಕೇ?")
                     } else {
-                        "మీ బీపీ $systolic బై $diastolic, నార్మల్‌గా ఉంది."
+                        locText(lang, "Your BP is $systolic over $diastolic, normal.", "మీ బీపీ $systolic బై $diastolic, నార్మల్‌గా ఉంది.", "आपका बीपी $systolic बाय $diastolic सामान्य है।", "உங்கள் ரத்த அழுத்தம் $systolic/$diastolic சாதாரணமாக உள்ளது.", "ನಿಮ್ಮ ಬಿಪಿ $systolic ಬೈ $diastolic ಸಾಮಾನ್ಯವಾಗಿದೆ.")
                     }
-                    speak(voiceTe, "Your BP is $systolic over $diastolic.", 1)
+                    speak(voiceMsg, "Your BP is $systolic over $diastolic.", 1)
                     if (isBpHigh) {
                         warningPromptText = "${s.homeBp}: $systolic/$diastolic mmHg" to s.addAlertFamilyPrompt
                     } else {

@@ -73,6 +73,10 @@ import com.example.ui.sahayam.EmeraldBottomNav
 import com.example.ui.sahayam.SahayamTab
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
+import com.example.utils.AppLanguage
+import com.example.utils.LocalSahayamLang
+import com.example.utils.locText
+import com.example.utils.pickLangPair
 
 // Badge dot & tiny pill tints strictly for the small right-side indicator only
 private val BadgeLowBg = EmPalette.PillMint
@@ -97,6 +101,8 @@ fun FoodScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     var searchQuery by remember { mutableStateOf("") }
     var levelFilter by remember { mutableStateOf<FoodTrafficLight?>(null) }
 
@@ -107,12 +113,22 @@ fun FoodScreen(
     }
 
     val shareGuide: () -> Unit = {
-        val shareText = buildString {
-            appendLine("సహాయం - ఇది తినొచ్చా? (Indian Food Guide)")
-            appendLine("• తక్కువ కార్బ్స్ (Low): సాంబార్, పప్పు, పెరుగు, గుడ్డు, జామ, బెండకాయ")
-            appendLine("• మధ్యమం (Medium): బ్రౌన్ రైస్, చపాతీ, ఇడ్లీ, దోస, ఉప్మా")
-            appendLine("• ఎక్కువ (High): అన్నం, బిర్యానీ, అరటిపండు, మామిడి, స్వీట్")
-            append("ఇది సాధారణ సమాచారం మాత్రమే.")
+        val shareText = if (lang == AppLanguage.TE) {
+            buildString {
+                appendLine("సహాయం - ఇది తినొచ్చా?")
+                appendLine("• తక్కువ కార్బ్స్: సాంబార్, పప్పు, పెరుగు, గుడ్డు, జామ, బెండకాయ")
+                appendLine("• మధ్యమం: బ్రౌన్ రైస్, చపాతీ, ఇడ్లీ, దోస, ఉప్మా")
+                appendLine("• ఎక్కువ: అన్నం, బిర్యానీ, అరటిపండు, మామిడి, స్వీట్")
+                append("ఇది సాధారణ సమాచారం మాత్రమే.")
+            }
+        } else {
+            buildString {
+                appendLine("Sahayam - Can I Eat This? (Indian Food Guide)")
+                appendLine("• Low carbs: Sambar, Dal, Curd, Egg, Guava, Okra")
+                appendLine("• Medium carbs: Brown Rice, Chapati, Idli, Dosa, Upma")
+                appendLine("• High carbs: White Rice, Biryani, Banana, Mango, Sweets")
+                append("General information only.")
+            }
         }
         runCatching {
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -199,24 +215,31 @@ fun FoodScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        text = "ఇది తినొచ్చా?",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(lang, "Can I Eat This?", "ఇది తినొచ్చా?", "क्या मैं यह खा सकता हूँ?", "இதை சாப்பிடலாமா?", "ಇದನ್ನು ತಿನ್ನಬಹುದೇ?"),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 23.sp,
+                                        fontSize = 22.sp,
                                         color = EmPalette.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Icon(
-                                        imageVector = Icons.Rounded.RestaurantMenu,
-                                        contentDescription = null,
-                                        tint = EmPalette.Mint,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = EmPalette.White,
+                                        border = BorderStroke(1.dp, EmPalette.Mint),
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.img_nutrition_bowl_icon_1797933541062),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                        )
+                                    }
                                 }
                                 Text(
-                                    text = "Can I Eat This? (Indian Food Guide)",
-                                    fontFamily = JakartaFont,
+                                    text = locText(lang, "Indian Food Guide", "ఆహార మార్గదర్శి", "भारतीय आहार गाइड", "உணவு வழிகாட்டி", "ಆಹಾರ ಮಾರ್ಗದರ್ಶಿ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 13.sp,
                                     color = EmPalette.Mint,
@@ -276,23 +299,17 @@ fun FoodScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "ఇది సాధారణ సమాచారం మాత్రమే.",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(lang, "General information only.", "ఇది సాధారణ సమాచారం మాత్రమే.", "यह केवल सामान्य जानकारी है।", "இது பொதுத் தகவல் மட்டுமே.", "ಇದು ಸಾಮಾನ್ಯ ಮಾಹಿತಿ ಮಾತ್ರ."),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.5.sp,
+                                    fontSize = 15.sp,
                                     color = EmPalette.Deep
                                 )
                                 Text(
-                                    text = "మీ డాక్టర్ / డైటీషియన్ సలహా ముఖ్యం.",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(lang, "Always follow your doctor / dietitian advice.", "మీ డాక్టర్ / డైటీషియన్ సలహా ముఖ్యం.", "हमेशा अपने डॉक्टर की सलाह मानें।", "உங்கள் மருத்துவர் ஆலோசனையைப் பின்பற்றவும்.", "ಯಾವಾಗಲೂ ವೈದ್ಯರ ಸಲಹೆ ಪಾಲಿಸಿ."),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    color = EmPalette.Deep
-                                )
-                                Text(
-                                    text = "General information only. Always follow your doctor / dietitian advice.",
-                                    fontFamily = JakartaFont,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     color = EmPalette.Muted,
                                     maxLines = 2
                                 )
@@ -337,14 +354,14 @@ fun FoodScreen(
                         },
                         placeholder = {
                             Text(
-                                text = "భోజనం వెతకండి / Search food",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(lang, "Search food", "భోజనం వెతకండి", "भोजन खोजें", "உணவைத் தேடுங்கள்", "ಆಹಾರ ಹುಡುಕಿ"),
+                                fontFamily = fontFamily,
                                 fontSize = 15.sp,
                                 color = EmPalette.Muted
                             )
                         },
                         textStyle = TextStyle(
-                            fontFamily = NotoTeluguFont,
+                            fontFamily = fontFamily,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
                             color = EmPalette.Ink
@@ -394,8 +411,7 @@ fun FoodScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FoodFilterChip(
-                        labelTe = "అన్నీ",
-                        labelEn = "All",
+                        label = locText(lang, "All", "అన్నీ", "सभी", "அனைத்தும்", "ಎಲ್ಲಾ"),
                         selected = levelFilter == null,
                         dotColor = null,
                         showGridIcon = true,
@@ -403,8 +419,7 @@ fun FoodScreen(
                         testTag = "food_filter_all"
                     )
                     FoodFilterChip(
-                        labelTe = "తక్కువ",
-                        labelEn = "Low",
+                        label = locText(lang, "Low", "తక్కువ", "कम", "குறைவு", "ಕಡಿಮೆ"),
                         selected = levelFilter == FoodTrafficLight.LOW,
                         dotColor = BadgeLowDot,
                         showGridIcon = false,
@@ -412,8 +427,7 @@ fun FoodScreen(
                         testTag = "food_filter_low"
                     )
                     FoodFilterChip(
-                        labelTe = "మధ్యమం",
-                        labelEn = "Medium",
+                        label = locText(lang, "Medium", "మధ్యమం", "मध्यम", "நடுத்தரம்", "ಮಧ್ಯಮ"),
                         selected = levelFilter == FoodTrafficLight.MEDIUM,
                         dotColor = BadgeMedDot,
                         showGridIcon = false,
@@ -421,8 +435,7 @@ fun FoodScreen(
                         testTag = "food_filter_medium"
                     )
                     FoodFilterChip(
-                        labelTe = "ఎక్కువ",
-                        labelEn = "High",
+                        label = locText(lang, "High", "ఎక్కువ", "अधिक", "அதிகம்", "ಹೆಚ್ಚು"),
                         selected = levelFilter == FoodTrafficLight.HIGH,
                         dotColor = BadgeHighDot,
                         showGridIcon = false,
@@ -444,8 +457,8 @@ fun FoodScreen(
                             .padding(horizontal = 16.dp)
                     ) {
                         Text(
-                            text = "భోజనం కనుగొనబడలేదు / No matching food found",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(lang, "No matching food found", "భోజనం కనుగొనబడలేదు", "कोई भोजन नहीं मिला", "பொருந்தும் உணவு இல்லை", "ಯಾವುದೇ ಆಹಾರ ಕಂಡುಬಂದಿಲ್ಲ"),
+                            fontFamily = fontFamily,
                             fontSize = 17.sp,
                             color = EmPalette.Muted,
                             modifier = Modifier.padding(24.dp)
@@ -478,14 +491,15 @@ fun FoodScreen(
 
 @Composable
 private fun FoodFilterChip(
-    labelTe: String,
-    labelEn: String,
+    label: String,
     selected: Boolean,
     dotColor: Color?,
     showGridIcon: Boolean,
     onClick: () -> Unit,
     testTag: String
 ) {
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
@@ -517,8 +531,8 @@ private fun FoodFilterChip(
                 )
             }
             Text(
-                text = "$labelTe $labelEn",
-                fontFamily = NotoTeluguFont,
+                text = label,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp,
                 color = if (selected) EmPalette.White else EmPalette.Ink,
@@ -545,12 +559,21 @@ private fun FoodItemCard(
     food: FoodItem,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     val (badgeBg, badgeDot, badgeInk) = when (food.level) {
         FoodTrafficLight.LOW -> Triple(BadgeLowBg, BadgeLowDot, BadgeLowInk)
         FoodTrafficLight.MEDIUM -> Triple(BadgeMedBg, BadgeMedDot, BadgeMedInk)
         FoodTrafficLight.HIGH -> Triple(BadgeHighBg, BadgeHighDot, BadgeHighInk)
     }
     val photoRes = remember(food.nameEn) { foodPhotoRes(food) }
+    val servingText = remember(food.servingTe, lang) {
+        val parts = food.servingTe.split(" / ")
+        if (lang == AppLanguage.TE) parts.firstOrNull().orEmpty() else parts.lastOrNull().orEmpty()
+    }
+    val carbsText = remember(food.carbsGrams, lang) {
+        if (lang == AppLanguage.TE) food.carbsGrams else food.carbsGrams.replace("చక్కెర లేకుండా", "no sugar")
+    }
 
     // Pure White 20px rounded card — colored badge ONLY on the top-right corner
     Surface(
@@ -614,20 +637,20 @@ private fun FoodItemCard(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                         Text(
-                            text = food.nameTe,
-                            fontFamily = NotoTeluguFont,
+                            text = pickLangPair(lang, food.nameEn, food.nameTe),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            lineHeight = 24.sp,
+                            fontSize = 19.sp,
+                            lineHeight = 23.sp,
                             color = EmPalette.Deep
                         )
                         Text(
-                            text = "${food.nameEn} • ${food.servingTe}",
-                            fontFamily = JakartaFont,
+                            text = servingText,
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Medium,
                             fontSize = 12.sp,
                             color = EmPalette.Muted,
-                            maxLines = 2
+                            maxLines = 1
                         )
                     }
 
@@ -637,33 +660,26 @@ private fun FoodItemCard(
                         color = badgeBg,
                         border = BorderStroke(1.dp, badgeDot.copy(alpha = 0.35f))
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(badgeDot)
-                                )
-                                Text(
-                                    text = food.level.labelTe,
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = badgeInk
-                                )
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(badgeDot)
+                            )
                             Text(
-                                text = food.level.labelEn,
-                                fontFamily = JakartaFont,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 10.5.sp,
+                                text = when (food.level) {
+                                    FoodTrafficLight.LOW -> locText(lang, "Low", "తక్కువ", "कम", "குறைவு", "ಕಡಿಮೆ")
+                                    FoodTrafficLight.MEDIUM -> locText(lang, "Medium", "మధ్యమం", "मध्यम", "நடுத்தரம்", "ಮಧ್ಯಮ")
+                                    FoodTrafficLight.HIGH -> locText(lang, "High", "ఎక్కువ", "अधिक", "அதிகம்", "ಹೆಚ್ಚು")
+                                },
+                                fontFamily = fontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
                                 color = badgeInk
                             )
                         }
@@ -677,8 +693,8 @@ private fun FoodItemCard(
                     border = BorderStroke(1.dp, EmPalette.Border)
                 ) {
                     Text(
-                        text = "${food.servingTe}: ${food.carbsGrams}",
-                        fontFamily = NotoTeluguFont,
+                        text = "$servingText: $carbsText",
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.5.sp,
                         color = EmPalette.Ink,
@@ -686,7 +702,7 @@ private fun FoodItemCard(
                     )
                 }
 
-                // Light Mint tip box (Telugu + English)
+                // Light Mint tip box (strict single language)
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = EmPalette.Mint,
@@ -697,31 +713,27 @@ private fun FoodItemCard(
                         verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lightbulb,
-                            contentDescription = null,
-                            tint = EmPalette.Primary,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .size(15.dp)
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = food.tipTe,
-                                fontFamily = NotoTeluguFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                color = EmPalette.Deep
-                            )
-                            Text(
-                                text = food.tipEn,
-                                fontFamily = JakartaFont,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
-                                color = EmPalette.Muted
+                        Surface(
+                            shape = CircleShape,
+                            color = EmPalette.White,
+                            border = BorderStroke(1.dp, EmPalette.Border),
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_health_tip_bulb_icon_1797933565902),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
                             )
                         }
+                        Text(
+                            text = pickLangPair(lang, food.tipEn, food.tipTe),
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            color = EmPalette.Deep
+                        )
                     }
                 }
             }

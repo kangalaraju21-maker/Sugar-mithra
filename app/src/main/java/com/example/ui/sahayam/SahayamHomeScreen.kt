@@ -90,6 +90,7 @@ import com.example.utils.AppLanguage
 import com.example.utils.HealthSafetyUtils
 import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
+import com.example.utils.locText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -215,7 +216,11 @@ fun SahayamHomeScreen(
                     onClick = {
                         showReminderDialog = true
                         if (pendingMeds.isNotEmpty()) {
-                            speakActive("టాబ్లెట్ వేసుకునే టైమ్ అయింది.", "It is time to take your tablet.", 1)
+                            speakActive(
+                                locText(activeLang, "It is time to take your tablet.", "టాబ్లెట్ వేసుకునే టైమ్ అయింది.", "दवा लेने का समय हो गया है।", "மாத்திரை எடுத்துக்கொள்ளும் நேரம் ஆகிவிட்டது.", "ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುವ ಸಮಯವಾಗಿದೆ."),
+                                "It is time to take your tablet.",
+                                1
+                            )
                         }
                     },
                     shape = CircleShape,
@@ -226,12 +231,17 @@ fun SahayamHomeScreen(
                         .size(48.dp)
                         .testTag("home_bell_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Notifications,
+                    Surface(
+                        shape = CircleShape,
+                        color = EmPalette.White,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_bell_reminder_icon_1797933568881),
                             contentDescription = "Reminders",
-                            tint = EmPalette.Deep,
-                            modifier = Modifier.size(24.dp)
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
                         )
                     }
                 }
@@ -307,7 +317,14 @@ fun SahayamHomeScreen(
                     }
                     Surface(
                         onClick = {
-                            val msg = "నమస్కారం ${user.name}. మీ షుగర్ $sugarValue, బీపీ $sysVal బై $diaVal గా ఉంది."
+                            val msg = locText(
+                                activeLang,
+                                en = "Hello ${user.name}. Your sugar is $sugarValue and BP is $sysVal over $diaVal.",
+                                te = "నమస్కారం ${user.name}. మీ షుగర్ $sugarValue, బీపీ $sysVal బై $diaVal గా ఉంది.",
+                                hi = "नमस्ते ${user.name}. आपका शुगर $sugarValue और बीपी $sysVal बाय $diaVal है।",
+                                ta = "வணக்கம் ${user.name}. உங்கள் சர்க்கரை அளவு $sugarValue, ரத்த அழுத்தம் $sysVal/${diaVal}.",
+                                kn = "ನಮಸ್ಕಾರ ${user.name}. ನಿಮ್ಮ ಶುಗರ್ $sugarValue, ಬಿಪಿ $sysVal ಬೈ $diaVal ಇದೆ."
+                            )
                             speakActive(msg, "Hello ${user.name}. Your sugar is $sugarValue and BP is $sysVal over $diaVal.", 1)
                         },
                         shape = CircleShape,
@@ -492,15 +509,15 @@ fun SahayamHomeScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 QuickActionTile(
                     icon = Icons.Rounded.AddCircleOutline,
-                    imageRes = R.drawable.img_health_shield_1797913273586,
-                    title = "➕ ${s.homeAddReading}",
+                    imageRes = R.drawable.img_sugar_icon_1797827055743,
+                    title = s.homeAddReading,
                     onClick = { onSelectTab(SahayamTab.ADD) },
                     modifier = Modifier.weight(1f).testTag("home_action_add")
                 )
                 QuickActionTile(
                     icon = Icons.Rounded.Medication,
-                    imageRes = R.drawable.tablet_logo_png_1797915129421,
-                    title = "💊 ${s.homeMedicine}",
+                    imageRes = R.drawable.img_meds_icon_1797827056334,
+                    title = s.homeMedicine,
                     onClick = { onSelectTab(SahayamTab.MEDICINE) },
                     modifier = Modifier.weight(1f).testTag("home_action_medicine")
                 )
@@ -509,14 +526,14 @@ fun SahayamHomeScreen(
                 QuickActionTile(
                     icon = Icons.Rounded.Assessment,
                     imageRes = R.drawable.img_graph_icon_1797827056585,
-                    title = "📊 ${s.homeReports}",
+                    title = s.homeReports,
                     onClick = { onSelectTab(SahayamTab.REPORTS) },
                     modifier = Modifier.weight(1f).testTag("home_action_reports")
                 )
                 QuickActionTile(
                     icon = Icons.Rounded.MedicalServices,
-                    imageRes = R.drawable.img_hospital_building_1797913271419,
-                    title = "👨‍⚕️ ${s.homeDoctor}",
+                    imageRes = R.drawable.img_doctor_consult_icon_1797933518463,
+                    title = s.homeDoctor,
                     onClick = { onOpenOverlay(SahayamOverlay.DOCTOR) },
                     modifier = Modifier.weight(1f).testTag("home_action_doctor")
                 )
@@ -531,13 +548,32 @@ fun SahayamHomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = s.homeWaterTracker,
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        color = EmPalette.Deep
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = EmPalette.Mint,
+                            border = BorderStroke(1.dp, EmPalette.Border),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_water_glass_icon_1797933567323),
+                                contentDescription = s.homeWaterTracker,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Text(
+                            text = s.homeWaterTracker,
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = EmPalette.Deep
+                        )
+                    }
                     EmeraldStatusPill(label = "$waterGlasses / $waterGoal ${s.homeGlasses}")
                 }
                 LinearProgressIndicator(
@@ -569,7 +605,14 @@ fun SahayamHomeScreen(
                             val updated = WaterReminderStore.setTodayGlasses(context, waterGlasses + 1)
                             waterGlasses = updated
                             speakActive(
-                                "మంచిది! ఈరోజు $updated గ్లాసుల నీళ్లు త్రాగారు.",
+                                locText(
+                                    activeLang,
+                                    en = "Great! You drank $updated glasses of water today.",
+                                    te = "మంచిది! ఈరోజు $updated గ్లాసుల నీళ్లు త్రాగారు.",
+                                    hi = "बढ़िया! आज आपने $updated गिलास पानी पिया।",
+                                    ta = "நன்று! இன்று $updated டம்ளர் தண்ணீர் குடித்தீர்கள்.",
+                                    kn = "ಉತ್ತಮ! ಇಂದು ನೀವು $updated ಗ್ಲಾಸ್ ನೀರು ಕುಡಿದಿದ್ದೀರಿ."
+                                ),
                                 "Great! You drank $updated glasses of water today.",
                                 1
                             )
@@ -594,10 +637,18 @@ fun SahayamHomeScreen(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(shape = CircleShape, color = EmPalette.IconYellow, modifier = Modifier.size(40.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Lightbulb, null, tint = EmPalette.Deep, modifier = Modifier.size(22.dp))
-                    }
+                Surface(
+                    shape = CircleShape,
+                    color = EmPalette.IconYellow,
+                    border = BorderStroke(1.dp, EmPalette.Border),
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_health_tip_bulb_icon_1797933565902),
+                        contentDescription = s.homeHealthTipTitle,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                    )
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -635,23 +686,23 @@ fun SahayamHomeScreen(
         )
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                CareRow(Icons.AutoMirrored.Rounded.DirectionsWalk, s.homeToolWalking) { onOpenOverlay(SahayamOverlay.WALKING) }
+                CareRow(Icons.AutoMirrored.Rounded.DirectionsWalk, s.homeToolWalking, imageRes = R.drawable.img_walking_shoes_icon_1797933515972) { onOpenOverlay(SahayamOverlay.WALKING) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                CareRow(Icons.Rounded.Restaurant, s.homeToolFood, imageRes = R.drawable.img_food_idli_1797908381998) { onOpenOverlay(SahayamOverlay.FOOD) }
+                CareRow(Icons.Rounded.Restaurant, s.homeToolFood, imageRes = R.drawable.img_nutrition_bowl_icon_1797933541062) { onOpenOverlay(SahayamOverlay.FOOD) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                CareRow(Icons.Rounded.Science, s.homeToolTests) { onOpenOverlay(SahayamOverlay.TESTS) }
+                CareRow(Icons.Rounded.Science, s.homeToolTests, imageRes = R.drawable.img_diagnostic_lab_1797932969099) { onOpenOverlay(SahayamOverlay.TESTS) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                CareRow(Icons.Rounded.Sick, s.homeToolSymptoms) { onOpenOverlay(SahayamOverlay.SYMPTOMS) }
+                CareRow(Icons.Rounded.Sick, s.homeToolSymptoms, imageRes = R.drawable.img_symptom_check_icon_1797933518201) { onOpenOverlay(SahayamOverlay.SYMPTOMS) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.MedicalServices, s.homeToolFirstAid, imageRes = R.drawable.img_firstaid_mother_1797913272212) { onOpenOverlay(SahayamOverlay.FIRST_AID) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.LocalHospital, s.homeToolClinics, imageRes = R.drawable.img_hospital_building_1797913271419) { onOpenOverlay(SahayamOverlay.CLINICS) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                CareRow(Icons.Rounded.Groups, s.homeToolFamily) { onOpenOverlay(SahayamOverlay.FAMILY) }
+                CareRow(Icons.Rounded.Groups, s.homeToolFamily, imageRes = R.drawable.img_family_group_icon_1797933515877) { onOpenOverlay(SahayamOverlay.FAMILY) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                CareRow(Icons.Rounded.CardGiftcard, s.homeToolReferral) { onOpenOverlay(SahayamOverlay.REFERRAL) }
+                CareRow(Icons.Rounded.CardGiftcard, s.homeToolReferral, imageRes = R.drawable.img_referral_gift_icon_1797933518467) { onOpenOverlay(SahayamOverlay.REFERRAL) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                CareRow(Icons.Rounded.WorkspacePremium, s.homeToolUpgrade) { onOpenOverlay(SahayamOverlay.FAMILY_PLUS) }
+                CareRow(Icons.Rounded.WorkspacePremium, s.homeToolUpgrade, imageRes = R.drawable.img_premium_crown_icon_1797933539328) { onOpenOverlay(SahayamOverlay.FAMILY_PLUS) }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
                 CareRow(Icons.Rounded.Badge, s.homeToolEmergencyCard, imageRes = R.drawable.img_health_shield_1797913273586) { onOpenOverlay(SahayamOverlay.EMERGENCY_CARD) }
             }
@@ -671,8 +722,19 @@ fun SahayamHomeScreen(
                 .height(60.dp)
                 .testTag("home_sos_button")
         ) {
-            Icon(Icons.Rounded.Call, null, tint = EmPalette.White, modifier = Modifier.size(22.dp))
-            Spacer(modifier = Modifier.width(8.dp))
+            Surface(
+                shape = CircleShape,
+                color = EmPalette.White,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_emergency_ambulance_1797932589315),
+                    contentDescription = "Emergency",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = "${s.homeEmergencyCall} $emergencyNumber",
                 fontFamily = NotoTeluguFont,

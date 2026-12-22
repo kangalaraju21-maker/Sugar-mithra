@@ -95,6 +95,7 @@ import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
 import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
+import com.example.utils.locText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -628,7 +629,14 @@ fun SahayamLoginScreen(
                                     Surface(
                                         onClick = {
                                             speakActive(
-                                                "దయచేసి మీ మొబైల్ నంబర్ ఎంటర్ చేసి ఓటీపీ పంపండి బటన్ నొక్కండి.",
+                                                locText(
+                                                    activeLang,
+                                                    en = "Please enter your mobile number and tap Send OTP.",
+                                                    te = "దయచేసి మీ మొబైల్ నంబర్ ఎంటర్ చేసి ఓటీపీ పంపండి బటన్ నొక్కండి.",
+                                                    hi = "कृपया अपना मोबाइल नंबर दर्ज करें और OTP भेजें दबाएं।",
+                                                    ta = "உங்கள் மொபைல் எண்ணை உள்ளிட்டு OTP அனுப்பு என்பதைத் தட்டவும்.",
+                                                    kn = "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ OTP ಕಳುಹಿಸಿ ಒತ್ತಿ."
+                                                ),
                                                 "Please enter your mobile number and tap Send OTP.",
                                                 1
                                             )

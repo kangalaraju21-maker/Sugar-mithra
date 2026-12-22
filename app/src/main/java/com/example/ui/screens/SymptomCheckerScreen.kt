@@ -74,6 +74,8 @@ import com.example.ui.sahayam.SahayamTab
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
+import com.example.utils.locText
+import com.example.utils.pickLangPair
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -99,6 +101,7 @@ fun SymptomCheckerScreen(
     var currentIndex by remember { mutableIntStateOf(0) }
     var finishedResult by remember { mutableStateOf<SymptomResultLevel?>(null) }
     val speak = rememberLocalizedSpeaker(language)
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
 
     fun resetCheck() {
         answers.clear()
@@ -197,18 +200,35 @@ fun SymptomCheckerScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "నాకు బాగోలేదు",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "I Feel Sick", "నాకు బాగోలేదు", "मेरी तबीयत ठीक नहीं", "எனக்கு உடல்நிலை சரியில்லை", "ನನಗೆ ಹುಷಾರಿಲ್ಲ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 24.sp,
+                                fontSize = 23.sp,
                                 color = EmPalette.White
                             )
                             Text(
-                                text = "I Feel Sick — Offline Checker",
-                                fontFamily = JakartaFont,
+                                text = locText(language, "Offline Symptom Checker", "ఆఫ్‌లైన్ లక్షణాల చెకర్", "ऑफ़लाइन लक्षण जांच", "ஆஃப்லைன் அறிகுறி பரிசோதனை", "ಆಫ್‌ಲೈನ್ ರೋಗಲಕ್ಷಣ ತಪಾಸಣೆ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 13.5.sp,
                                 color = EmPalette.Mint
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(10.dp))
+
+                        Surface(
+                            shape = CircleShape,
+                            color = EmPalette.White,
+                            border = BorderStroke(1.5.dp, EmPalette.Mint),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_symptom_check_icon_1797933518201),
+                                contentDescription = locText(language, "Symptom Checker", "లక్షణాల చెకర్", "लक्षण जांच", "அறிகுறி பரிசோதனை", "ರೋಗಲಕ್ಷಣ ತಪಾಸಣೆ"),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
                             )
                         }
                     }
@@ -240,8 +260,8 @@ fun SymptomCheckerScreen(
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = "100% Offline • వ్యాధి నిర్ధారణ కాదు / No AI or Diagnosis",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "100% Offline • No AI or Diagnosis", "100% ఆఫ్‌లైన్ • వ్యాధి నిర్ధారణ కాదు", "100% ऑफ़लाइन • रोग निदान नहीं", "100% ஆஃப்லைன் • நோயறிதல் அல்ல", "100% ಆಫ್‌ಲೈನ್ • ರೋಗನಿರ್ಣಯ ಅಲ್ಲ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
                                 color = EmPalette.Deep
@@ -269,30 +289,25 @@ fun SymptomCheckerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "ప్రశ్న ${currentIndex + 1} / ${questions.size}",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    color = EmPalette.Primary
-                                )
-                                Text(
-                                    text = "• Question ${currentIndex + 1} of ${questions.size}",
-                                    fontFamily = JakartaFont,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.5.sp,
-                                    color = EmPalette.Muted
-                                )
-                            }
                             Text(
-                                text = "${currentIndex + 1} of ${questions.size}",
+                                text = locText(
+                                    language,
+                                    en = "Question ${currentIndex + 1} / ${questions.size}",
+                                    te = "ప్రశ్న ${currentIndex + 1} / ${questions.size}",
+                                    hi = "प्रश्न ${currentIndex + 1} / ${questions.size}",
+                                    ta = "கேள்வி ${currentIndex + 1} / ${questions.size}",
+                                    kn = "ಪ್ರಶ್ನೆ ${currentIndex + 1} / ${questions.size}"
+                                ),
+                                fontFamily = fontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                color = EmPalette.Primary
+                            )
+                            Text(
+                                text = "${((currentIndex + 1) * 100) / questions.size}%",
                                 fontFamily = JakartaFont,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 color = EmPalette.Muted
                             )
                         }
@@ -335,7 +350,7 @@ fun SymptomCheckerScreen(
                                 modifier = Modifier.size(94.dp)
                             ) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.img_health_shield_1797913273586),
+                                    painter = painterResource(id = R.drawable.img_symptom_check_icon_1797933518201),
                                     contentDescription = q.en,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize().clip(CircleShape)
@@ -344,25 +359,13 @@ fun SymptomCheckerScreen(
 
                             Spacer(modifier = Modifier.height(2.dp))
 
-                            // Telugu BIG on top
                             Text(
-                                text = q.te,
-                                fontFamily = NotoTeluguFont,
+                                text = pickLangPair(language, q.en, q.te),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 27.sp,
-                                lineHeight = 35.sp,
+                                fontSize = 25.sp,
+                                lineHeight = 33.sp,
                                 color = EmPalette.Ink,
-                                textAlign = TextAlign.Center
-                            )
-
-                            // English smaller underneath
-                            Text(
-                                text = q.en,
-                                fontFamily = JakartaFont,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 17.sp,
-                                lineHeight = 23.sp,
-                                color = EmPalette.Muted,
                                 textAlign = TextAlign.Center
                             )
 
@@ -370,7 +373,7 @@ fun SymptomCheckerScreen(
 
                             // Cream Voice Pill Button (NO blue!)
                             Surface(
-                                onClick = { speak(q.te, q.en, 1) },
+                                onClick = { speak(pickLangPair(language, q.en, q.te), q.en, 1) },
                                 shape = RoundedCornerShape(999.dp),
                                 color = EmPalette.CardCream,
                                 border = BorderStroke(1.2.dp, EmPalette.Border),
@@ -390,8 +393,8 @@ fun SymptomCheckerScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
-                                        text = "వినండి / Voice",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(language, "Listen", "వినండి", "सुनें", "கேளுங்கள்", "ಕೇಳಿ"),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = EmPalette.Deep
@@ -441,17 +444,10 @@ fun SymptomCheckerScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "అవును",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, "Yes", "అవును", "हाँ", "ஆம்", "ಹೌದು"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 23.sp,
-                                    color = EmPalette.AlertRed
-                                )
-                                Text(
-                                    text = "Yes",
-                                    fontFamily = JakartaFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
                                     color = EmPalette.AlertRed
                                 )
                             }
@@ -489,18 +485,11 @@ fun SymptomCheckerScreen(
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "కాదు",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, "No", "కాదు", "नहीं", "இல்லை", "ಇಲ್ಲ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 23.sp,
                                     color = EmPalette.White
-                                )
-                                Text(
-                                    text = "No",
-                                    fontFamily = JakartaFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = EmPalette.Mint
                                 )
                             }
                         }
@@ -526,8 +515,8 @@ fun SymptomCheckerScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "ముందు ప్రశ్న / Previous Question",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Previous Question", "ముందు ప్రశ్న", "पिछला प्रश्न", "முந்தைய கேள்வி", "ಹಿಂದಿನ ಪ್ರಶ್ನೆ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.5.sp,
                                 color = EmPalette.Deep
@@ -564,24 +553,16 @@ fun SymptomCheckerScreen(
                             )
                             Text(
                                 text = result.localizedTitle(language),
-                                fontFamily = NotoTeluguFont,
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 23.sp,
+                                fontSize = 22.sp,
                                 lineHeight = 30.sp,
                                 color = badgeColor,
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = result.secondaryTitle(language),
-                                fontFamily = JakartaFont,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 15.sp,
-                                color = EmPalette.Ink,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "ఫలితం సేవ్ అయింది / Result saved offline",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Result saved offline", "ఫలితం సేవ్ అయింది", "परिणाम सेव हो गया", "முடிவு சேமிக்கப்பட்டது", "ಫಲಿತಾಂಶ ಉಳಿಸಲಾಗಿದೆ"),
+                                fontFamily = fontFamily,
                                 fontSize = 13.sp,
                                 color = EmPalette.Muted
                             )
@@ -600,11 +581,16 @@ fun SymptomCheckerScreen(
                             .heightIn(min = 56.dp)
                             .testTag("symptom_find_hospital_button")
                     ) {
-                        Icon(Icons.Rounded.LocalHospital, contentDescription = null, tint = EmPalette.White)
+                        Image(
+                            painter = painterResource(id = R.drawable.img_hospital_building_1797913271419),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(28.dp).clip(CircleShape)
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "దగ్గరి ఆసుపత్రి చూపించు / Nearest Hospital",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "Nearest Hospital", "దగ్గరి ఆసుపత్రి చూపించు", "नज़दीकी अस्पताल देखें", "அருகிலுள்ள மருத்துவமனை", "ಹತ್ತಿರದ ಆಸ್ಪತ್ರೆ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = EmPalette.White
@@ -626,8 +612,8 @@ fun SymptomCheckerScreen(
                         Icon(Icons.Rounded.Refresh, contentDescription = null, tint = EmPalette.Primary)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "మళ్లీ చెక్ చేయండి / Check Again",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "Check Again", "మళ్లీ చెక్ చేయండి", "फिर से जांचें", "மீண்டும் சரிபார்க்கவும்", "ಮತ್ತೆ ಪರೀಕ್ಷಿಸಿ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.5.sp,
                             color = EmPalette.Deep
@@ -658,32 +644,31 @@ fun SymptomCheckerScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(EmPalette.White),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                shape = CircleShape,
+                                color = EmPalette.White,
+                                border = BorderStroke(1.dp, EmPalette.AlertRed.copy(alpha = 0.35f)),
+                                modifier = Modifier.size(46.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Call,
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_emergency_ambulance_1797932589315),
                                     contentDescription = "Emergency",
-                                    tint = EmPalette.AlertRed,
-                                    modifier = Modifier.size(22.dp)
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
                                 )
                             }
                             Column {
                                 Text(
-                                    text = "అత్యవసర సహాయం కావాలా?",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, "Need emergency help?", "అత్యవసర సహాయం కావాలా?", "आपातकालीन मदद चाहिए?", "அவசர உதவி தேவையா?", "ತುರ್ತು ಸಹಾಯ ಬೇಕೇ?"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.5.sp,
                                     color = EmPalette.AlertRed
                                 )
                                 Text(
-                                    text = "Need emergency help? Call $emergencyNumber",
-                                    fontFamily = JakartaFont,
-                                    fontSize = 11.5.sp,
+                                    text = locText(language, "Call $emergencyNumber", "$emergencyNumber కి కాల్ చేయండి", "$emergencyNumber पर कॉल करें", "$emergencyNumber அழைக்கவும்", "$emergencyNumber ಗೆ ಕರೆ ಮಾಡಿ"),
+                                    fontFamily = fontFamily,
+                                    fontSize = 12.sp,
                                     color = EmPalette.AlertRed.copy(alpha = 0.85f)
                                 )
                             }
@@ -733,8 +718,8 @@ fun SymptomCheckerScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "గత చెక్‌లు / Recent Checks",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "Recent Checks", "గత చెక్‌లు", "हाल की जांचें", "சமீபத்திய சோதனைகள்", "ಇತ್ತೀಚಿನ ತಪಾಸಣೆಗಳು"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = EmPalette.Deep
@@ -751,8 +736,8 @@ fun SymptomCheckerScreen(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text(
-                                        text = lvl.titleTe,
-                                        fontFamily = NotoTeluguFont,
+                                        text = lvl.localizedTitle(language),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = if (isRed) EmPalette.AlertRed else EmPalette.Deep
@@ -783,20 +768,21 @@ fun SymptomCheckerScreen(
                         color = EmPalette.White,
                         border = BorderStroke(1.dp, EmPalette.Border)
                     ) {
-                        Column(
+                        Box(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Not a substitute for doctor advice",
-                                fontFamily = JakartaFont,
+                                text = locText(
+                                    language,
+                                    en = "Not a substitute for doctor advice",
+                                    te = "ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు",
+                                    hi = "यह डॉक्टर की सलाह का विकल्प नहीं है",
+                                    ta = "இது மருத்துவர் ஆலோசனைக்கு மாற்று அல்ல",
+                                    kn = "ಇದು ವೈದ್ಯರ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ"
+                                ),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
-                                color = EmPalette.Muted
-                            )
-                            Text(
-                                text = "ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు",
-                                fontFamily = NotoTeluguFont,
                                 fontSize = 11.5.sp,
                                 color = EmPalette.Muted
                             )

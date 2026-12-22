@@ -3,8 +3,10 @@ package com.example.ui.screens
 import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,13 +65,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.R
 import com.example.data.TestReminderEntity
 import com.example.data.TestType
 import com.example.ui.sahayam.BilingualLabel
@@ -78,8 +83,12 @@ import com.example.ui.sahayam.EmeraldBottomNav
 import com.example.ui.sahayam.SahayamTab
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
+import com.example.utils.AppLanguage
 import com.example.utils.DateCalcUtils
+import com.example.utils.LocalSahayamLang
 import com.example.utils.NetworkUtils
+import com.example.utils.locText
+import com.example.utils.pickLangPair
 import java.util.Calendar
 
 private val SoftHeaderWave = EmPalette.Primary
@@ -95,6 +104,8 @@ fun TestsScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     val orderedReminders = remember(reminders) {
         val byCode = reminders.associateBy { it.testType }
         TestType.entries.map { type ->
@@ -110,7 +121,7 @@ fun TestsScreen(
         if (!opened) {
             Toast.makeText(
                 context,
-                "ఇంటర్నెట్ ఆన్ చేసి మళ్లీ ప్రయత్నించండి / Connect to internet to open Maps",
+                locText(lang, "Connect to internet to open Maps", "ఇంటర్నెట్ ఆన్ చేసి మళ్లీ ప్రయత్నించండి", "मैप्स खोलने के लिए इंटरनेट चालू करें", "வரைபடத்தைத் திறக்க இணையத்தை இயக்கவும்", "ನಕ್ಷೆಗಳನ್ನು ತೆರೆಯಲು ಇಂಟರ್ನೆಟ್ ಆನ್ ಮಾಡಿ"),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -188,15 +199,15 @@ fun TestsScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "టెస్టులు",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(lang, "Lab Tests", "టెస్టులు", "लैब टेस्ट", "பரிசோதனைகள்", "ಲ್ಯಾಬ್ ಪರೀಕ್ಷೆಗಳು"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 24.sp,
                                     color = EmPalette.White
                                 )
                                 Text(
-                                    text = "Lab Test Reminders",
-                                    fontFamily = JakartaFont,
+                                    text = locText(lang, "Reminders", "రిమైండర్లు", "रिमाइंडर", "நினைவூட்டல்கள்", "ಜ್ಞಾಪನೆಗಳು"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 13.5.sp,
                                     color = EmPalette.Mint
@@ -207,7 +218,7 @@ fun TestsScreen(
                                 onClick = {
                                     Toast.makeText(
                                         context,
-                                        "టెస్ట్ తేదీకి 7 రోజుల ముందే రిమైండర్ వస్తుంది",
+                                        locText(lang, "Reminder arrives 7 days before due date", "టెస్ట్ తేదీకి 7 రోజుల ముందే రిమైండర్ వస్తుంది", "टेस्ट तारीख से 7 दिन पहले रिमाइंडर मिलेगा", "தேதிக்கு 7 நாட்களுக்கு முன் நினைவூட்டல் வரும்", "ಪರೀಕ್ಷೆ ದಿನಾಂಕಕ್ಕೆ 7 ದಿನಗಳ ಮುಂಚೆ ಜ್ಞಾಪನೆ ಬರುತ್ತದೆ"),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 },
@@ -216,14 +227,12 @@ fun TestsScreen(
                                 border = BorderStroke(1.dp, EmPalette.Mint.copy(alpha = 0.3f)),
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.NotificationsActive,
-                                        contentDescription = "Reminder info",
-                                        tint = EmPalette.White,
-                                        modifier = Modifier.size(23.dp)
-                                    )
-                                }
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_bell_reminder_icon_1797933568881),
+                                    contentDescription = "Reminder info",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
                             }
                         }
                     }
@@ -254,25 +263,24 @@ fun TestsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(EmPalette.IconYellow),
-                                    contentAlignment = Alignment.Center
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = EmPalette.Mint,
+                                    border = BorderStroke(1.dp, EmPalette.Border),
+                                    modifier = Modifier.size(44.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.LocationOn,
+                                    Image(
+                                        painter = painterResource(id = R.drawable.img_diagnostic_lab_1797932969099),
                                         contentDescription = null,
-                                        tint = EmPalette.Primary,
-                                        modifier = Modifier.size(21.dp)
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
                                     )
                                 }
                                 Text(
-                                    text = "దగ్గరలో ల్యాబ్స్ చూడండి / Nearby Labs",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(lang, "Nearby Labs", "దగ్గరలో ల్యాబ్స్ చూడండి", "नज़दीकी लैब्स देखें", "அருகிலுள்ள ஆய்வகங்கள்", "ಹತ್ತಿರದ ಲ್ಯಾಬ್‌ಗಳು"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    fontSize = 15.5.sp,
                                     color = EmPalette.Deep,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -318,11 +326,12 @@ fun TestsScreen(
     }
 }
 
-private fun testIconFor(type: TestType): ImageVector = when (type) {
-    TestType.HBA1C -> Icons.Rounded.Science
-    TestType.CHOLESTEROL -> Icons.Rounded.WaterDrop
-    TestType.KIDNEY -> Icons.Rounded.HealthAndSafety
-    TestType.EYE -> Icons.Rounded.Visibility
+@DrawableRes
+private fun testImageFor(type: TestType): Int = when (type) {
+    TestType.HBA1C -> R.drawable.img_diagnostic_lab_1797932969099
+    TestType.CHOLESTEROL -> R.drawable.img_emergency_blood_1797932585205
+    TestType.KIDNEY -> R.drawable.img_health_shield_1797913273586
+    TestType.EYE -> R.drawable.img_symptom_check_icon_1797933518201
 }
 
 @Composable
@@ -332,7 +341,10 @@ private fun TestReminderCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     val testType = TestType.fromCode(reminder.testType)
+    val testTitle = pickLangPair(lang, testType.titleEn, testType.titleTe)
 
     var lastDateMillis by remember(reminder.lastTestDateMillis) {
         mutableStateOf(reminder.lastTestDateMillis)
@@ -398,40 +410,28 @@ private fun TestReminderCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(EmPalette.IconYellow),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = EmPalette.Mint,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.size(52.dp)
                     ) {
-                        Icon(
-                            imageVector = testIconFor(testType),
+                        Image(
+                            painter = painterResource(id = testImageFor(testType)),
                             contentDescription = testType.titleEn,
-                            tint = EmPalette.Deep,
-                            modifier = Modifier.size(24.dp)
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
-                    Column {
-                        Text(
-                            text = testType.titleTe,
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 19.sp,
-                            color = EmPalette.Deep,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = testType.titleEn,
-                            fontFamily = JakartaFont,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
-                            color = EmPalette.Muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = testTitle,
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.5.sp,
+                        color = EmPalette.Deep,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 // Small Normal / Interval pill badge
@@ -452,8 +452,12 @@ private fun TestReminderCard(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = if (lastValue.isNotBlank()) "Normal" else "${testType.intervalMonths}m",
-                            fontFamily = JakartaFont,
+                            text = if (lastValue.isNotBlank()) {
+                                locText(lang, "Saved", "సేవ్ అయింది", "सेव", "சேமிக்கப்பட்டது", "ಉಳಿಸಲಾಗಿದೆ")
+                            } else {
+                                "${testType.intervalMonths}m"
+                            },
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                             color = EmPalette.Deep
@@ -490,29 +494,23 @@ private fun TestReminderCard(
                         )
                         Column {
                             Text(
-                                text = "గత టెస్ట్ తేదీ",
-                                fontFamily = NotoTeluguFont,
-                                fontSize = 10.5.sp,
+                                text = locText(lang, "Last Test Date", "గత టెస్ట్ తేదీ", "पिछली जांच तिथि", "கடந்த பரிசோதனை தேதி", "ಕಳೆದ ಪರೀಕ್ಷೆ ದಿನಾಂಕ"),
+                                fontFamily = fontFamily,
+                                fontSize = 11.sp,
                                 color = EmPalette.Muted
                             )
                             Text(
                                 text = if (lastDateMillis != null) {
                                     DateCalcUtils.formatDateOnly(lastDateMillis)
                                 } else {
-                                    "సెట్ చేయలేదు"
+                                    locText(lang, "Tap to set", "సెట్ చేయండి", "सेट करें", "அமைக்க தட்டவும்", "ಸೆಟ್ ಮಾಡಿ")
                                 },
-                                fontFamily = NotoTeluguFont,
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = EmPalette.Deep,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (lastDateMillis != null) "Last Test Date" else "Not set • Tap",
-                                fontFamily = JakartaFont,
-                                fontSize = 10.sp,
-                                color = EmPalette.Muted
                             )
                         }
                     }
@@ -547,29 +545,23 @@ private fun TestReminderCard(
                         }
                         Column {
                             Text(
-                                text = "తదుపరి టెస్ట్ తేదీ",
-                                fontFamily = NotoTeluguFont,
-                                fontSize = 10.5.sp,
+                                text = locText(lang, "Next Test Date", "తదుపరి టెస్ట్ తేదీ", "अगली जांच तिथि", "அடுத்த பரிசோதனை தேதி", "ಮುಂದಿನ ಪರೀಕ್ಷೆ ದಿನಾಂಕ"),
+                                fontFamily = fontFamily,
+                                fontSize = 11.sp,
                                 color = EmPalette.Muted
                             )
                             Text(
                                 text = if (nextDateMillis != null) {
                                     DateCalcUtils.formatDateOnly(nextDateMillis)
                                 } else {
-                                    "సెట్ చేయలేదు"
+                                    locText(lang, "Not set", "సెట్ చేయలేదు", "सेट नहीं", "அமைக்கப்படவில்லை", "ಸೆಟ್ ಮಾಡಿಲ್ಲ")
                                 },
-                                fontFamily = NotoTeluguFont,
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = EmPalette.Deep,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (nextDateMillis != null) "Next Test Date" else "Not set",
-                                fontFamily = JakartaFont,
-                                fontSize = 10.sp,
-                                color = EmPalette.Muted
                             )
                         }
                     }
@@ -600,9 +592,9 @@ private fun TestReminderCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "చివరి విలువ / Value",
-                                fontFamily = NotoTeluguFont,
-                                fontSize = 10.5.sp,
+                                text = locText(lang, "Last Value", "చివరి విలువ", "पिछला मान", "கடந்த மதிப்பு", "ಕಳೆದ ಮೌಲ್ಯ"),
+                                fontFamily = fontFamily,
+                                fontSize = 11.sp,
                                 color = EmPalette.Muted
                             )
                             Icon(
@@ -645,29 +637,17 @@ private fun TestReminderCard(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        val dueLabelTe = when {
-                            daysRemaining == null -> "తేదీ ఎంచుకోండి"
-                            daysRemaining <= 0L -> "ఈరోజే డ్యూ!"
-                            else -> "$daysRemaining రోజుల్లో డ్యూ"
-                        }
-                        val dueLabelEn = when {
-                            daysRemaining == null -> "Select last date"
-                            daysRemaining <= 0L -> "Due now"
-                            else -> "Due in $daysRemaining days"
+                        val dueLabel = when {
+                            daysRemaining == null -> locText(lang, "Select last date", "తేదీ ఎంచుకోండి", "पिछली तिथि चुनें", "கடந்த தேதியைத் தேர்க", "ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ")
+                            daysRemaining <= 0L -> locText(lang, "Due now!", "ఈరోజే డ్యూ!", "आज देय!", "இன்றே நேரம்!", "ಇಂದೇ ಬಾಕಿ!")
+                            else -> locText(lang, "Due in $daysRemaining days", "$daysRemaining రోజుల్లో డ్యూ", "$daysRemaining दिनों में", "$daysRemaining நாட்களில்", "$daysRemaining ದಿನಗಳಲ್ಲಿ")
                         }
                         Text(
-                            text = dueLabelTe,
-                            fontFamily = NotoTeluguFont,
+                            text = dueLabel,
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             color = EmPalette.Deep,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = dueLabelEn,
-                            fontFamily = JakartaFont,
-                            fontSize = 10.sp,
-                            color = EmPalette.Muted,
                             maxLines = 1
                         )
                         Box(
@@ -710,15 +690,19 @@ private fun TestReminderCard(
                     )
                     Column {
                         Text(
-                            text = "రిమైండర్ / Reminder",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(lang, "Reminder", "రిమైండర్", "रिमाइंडर", "நினைவூட்டல்", "ಜ್ಞಾಪನೆ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.5.sp,
                             color = EmPalette.Ink
                         )
                         Text(
-                            text = if (enabled) "ఆన్ - 7 రోజుల ముందు అలర్ట్ / ON - 7 days before" else "ఆఫ్ - ఆన్ చేయండి / OFF - Turn ON",
-                            fontFamily = NotoTeluguFont,
+                            text = if (enabled) {
+                                locText(lang, "ON • 7 days before alert", "ఆన్ • 7 రోజుల ముందు అలర్ట్", "चालू • 7 दिन पहले अलर्ट", "இயக்கத்தில் • 7 நாள் முன்", "ಆನ್ • 7 ದಿನಗಳ ಮುಂಚೆ")
+                            } else {
+                                locText(lang, "OFF • Tap to turn ON", "ఆఫ్ • ఆన్ చేయండి", "बंद • चालू करें", "அணைக்கப்பட்டுள்ளது", "ಆಫ್ • ಆನ್ ಮಾಡಿ")
+                            },
+                            fontFamily = fontFamily,
                             fontSize = 11.5.sp,
                             color = if (enabled) EmPalette.Primary else EmPalette.Muted
                         )
@@ -751,7 +735,7 @@ private fun TestReminderCard(
                     )
                     Toast.makeText(
                         context,
-                        "${testType.titleTe} సేవ్ అయింది / Saved",
+                        "$testTitle • " + locText(lang, "Saved", "సేవ్ అయింది", "सेव हो गया", "சேமிக்கப்பட்டது", "ಉಳಿಸಲಾಗಿದೆ"),
                         Toast.LENGTH_SHORT
                     ).show()
                 },
@@ -773,8 +757,8 @@ private fun TestReminderCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "సేవ్ చేయండి / Save",
-                    fontFamily = NotoTeluguFont,
+                    text = locText(lang, "Save", "సేవ్ చేయండి", "सेव करें", "சேமி", "ಉಳಿಸಿ"),
+                    fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = EmPalette.White
@@ -796,11 +780,12 @@ private fun TestReminderCard(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    BilingualLabel(
-                        te = testType.titleTe,
-                        en = "Enter last value (${testType.unitHint})",
-                        teSize = 19.sp,
-                        enSize = 12.5.sp
+                    Text(
+                        text = "$testTitle (${testType.unitHint})",
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = EmPalette.Deep
                     )
                     OutlinedTextField(
                         value = draft,
@@ -808,8 +793,8 @@ private fun TestReminderCard(
                         singleLine = true,
                         label = {
                             Text(
-                                text = "విలువ / Value (${testType.unitHint})",
-                                fontFamily = NotoTeluguFont
+                                text = locText(lang, "Value (${testType.unitHint})", "విలువ (${testType.unitHint})", "मान (${testType.unitHint})", "மதிப்பு (${testType.unitHint})", "ಮೌಲ್ಯ (${testType.unitHint})"),
+                                fontFamily = fontFamily
                             )
                         },
                         shape = RoundedCornerShape(14.dp),
@@ -832,7 +817,7 @@ private fun TestReminderCard(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text("Cancel", color = EmPalette.Deep, fontWeight = FontWeight.Bold)
+                            Text(locText(lang, "Cancel", "రద్దు", "रद्द करें", "ரத்து", "ರದ್ದು"), color = EmPalette.Deep, fontWeight = FontWeight.Bold, fontFamily = fontFamily)
                         }
                         Button(
                             onClick = {
@@ -845,7 +830,7 @@ private fun TestReminderCard(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text("OK", color = EmPalette.White, fontWeight = FontWeight.Bold)
+                            Text(locText(lang, "OK", "సరే", "ठीक है", "சரி", "ಸರಿ"), color = EmPalette.White, fontWeight = FontWeight.Bold, fontFamily = fontFamily)
                         }
                     }
                 }

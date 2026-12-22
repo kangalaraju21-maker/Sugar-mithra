@@ -1,7 +1,9 @@
 package com.example.ui.sahayam
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -43,7 +46,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,11 +56,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
 import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
+import com.example.utils.loc
 
 // Exact Sahayam Warm Cream & Deep Green Palette (Orange reserved for Main Buttons & Active Nav)
 object EmPalette {
@@ -352,8 +359,14 @@ fun EmeraldTrendChart(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "ఇంకా రీడింగ్స్ లేవు / No readings yet",
-                    fontFamily = NotoTeluguFont,
+                    text = loc(
+                        en = "No readings yet",
+                        te = "ఇంకా రీడింగ్స్ లేవు",
+                        hi = "अभी कोई रीडिंग नहीं है",
+                        ta = "இன்னும் அளவீடுகள் இல்லை",
+                        kn = "ಇನ್ನೂ ಯಾವುದೇ ರೀಡಿಂಗ್‌ಗಳಿಲ್ಲ"
+                    ),
+                    fontFamily = if (LocalSahayamLang.current == AppLanguage.EN) JakartaFont else NotoTeluguFont,
                     fontSize = 14.sp,
                     color = EmPalette.Muted
                 )
@@ -531,6 +544,7 @@ fun EmeraldBottomNav(
             ) {
                 BottomNavItem(
                     icon = Icons.Rounded.Home,
+                    imageRes = R.drawable.img_home_nav_icon_1797933564020,
                     label = s.navHome,
                     selected = activeTab == SahayamTab.HOME,
                     testTag = "nav_home",
@@ -539,6 +553,7 @@ fun EmeraldBottomNav(
                 )
                 BottomNavItem(
                     icon = Icons.Rounded.Medication,
+                    imageRes = R.drawable.img_meds_icon_1797827056334,
                     label = s.navMeds,
                     selected = activeTab == SahayamTab.MEDICINE,
                     testTag = "nav_medicine",
@@ -551,6 +566,7 @@ fun EmeraldBottomNav(
 
                 BottomNavItem(
                     icon = Icons.Rounded.Assessment,
+                    imageRes = R.drawable.img_graph_icon_1797827056585,
                     label = s.navReports,
                     selected = activeTab == SahayamTab.REPORTS,
                     testTag = "nav_reports",
@@ -559,6 +575,7 @@ fun EmeraldBottomNav(
                 )
                 BottomNavItem(
                     icon = Icons.Rounded.Person,
+                    imageRes = R.drawable.img_elder_avatar_1797827054360,
                     label = s.navProfile,
                     selected = activeTab == SahayamTab.PROFILE,
                     testTag = "nav_profile",
@@ -617,7 +634,8 @@ private fun BottomNavItem(
     selected: Boolean,
     testTag: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    @DrawableRes imageRes: Int? = null
 ) {
     val tint = if (selected) EmPalette.Orange else EmPalette.Muted
     Column(
@@ -627,23 +645,47 @@ private fun BottomNavItem(
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
+            .padding(vertical = 3.dp)
             .testTag(testTag)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(if (selected) EmPalette.CardCream else Color.Transparent)
-                .padding(horizontal = 12.dp, vertical = 3.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(23.dp)
-            )
+        if (imageRes != null) {
+            Surface(
+                shape = CircleShape,
+                color = if (selected) EmPalette.CardCream else EmPalette.MintBg,
+                border = BorderStroke(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) EmPalette.Orange else EmPalette.Border
+                ),
+                shadowElevation = if (selected) 3.dp else 0.dp,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = imageRes),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .alpha(if (selected) 1f else 0.85f)
+                )
+            }
+        } else {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (selected) EmPalette.CardCream else Color.Transparent)
+                    .padding(horizontal = 12.dp, vertical = 3.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = tint,
+                    modifier = Modifier.size(23.dp)
+                )
+            }
         }
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             fontFamily = NotoTeluguFont,

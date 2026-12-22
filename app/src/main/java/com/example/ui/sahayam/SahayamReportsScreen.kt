@@ -3,6 +3,7 @@ package com.example.ui.sahayam
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,11 +39,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.BpLogEntity
 import com.example.data.EmergencyCardEntity
 import com.example.data.MedicineEntity
@@ -128,13 +132,32 @@ fun SahayamReportsScreen(
             .testTag("sahayam_reports_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = s.reportsTitle,
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 25.sp,
-            color = EmPalette.Deep
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
+                shadowElevation = 2.dp,
+                modifier = Modifier.size(46.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_graph_icon_1797827056585),
+                    contentDescription = s.reportsTitle,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Text(
+                text = s.reportsTitle,
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 25.sp,
+                color = EmPalette.Deep
+            )
+        }
 
         // 7 Days / 30 Days Toggle
         Row(
@@ -171,15 +194,25 @@ fun SahayamReportsScreen(
         // Average Sugar & Average BP Cards
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EmeraldMintInfoCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(s.reportsAvgSugar, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = EmPalette.Deep)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = CircleShape, color = EmPalette.White, border = BorderStroke(1.dp, EmPalette.Border), modifier = Modifier.size(34.dp)) {
+                            Image(painterResource(R.drawable.img_sugar_icon_1797827055743), s.reportsAvgSugar, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+                        }
+                        Text(s.reportsAvgSugar, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = EmPalette.Deep)
+                    }
                     Text("$avgSugar", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, color = EmPalette.Ink)
                     EmeraldStatusPill(label = if (avgSugar >= 180) s.high else s.normal, isWarning = avgSugar >= 180)
                 }
             }
             EmeraldPeachInfoCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(s.reportsAvgBp, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = EmPalette.Deep)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = CircleShape, color = EmPalette.White, border = BorderStroke(1.dp, EmPalette.Border), modifier = Modifier.size(34.dp)) {
+                            Image(painterResource(R.drawable.img_bp_icon_1797827056471), s.reportsAvgBp, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+                        }
+                        Text(s.reportsAvgBp, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = EmPalette.Deep)
+                    }
                     Text("$avgSys/$avgDia", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = EmPalette.Ink)
                     EmeraldStatusPill(label = if (avgSys >= 145) s.elevated else s.normal, isWarning = avgSys >= 160)
                 }
@@ -189,15 +222,25 @@ fun SahayamReportsScreen(
         // Walking & Weight Summary Row
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EmeraldCreamInfoCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(s.reportsWalkTotal, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = EmPalette.Deep)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = CircleShape, color = EmPalette.White, border = BorderStroke(1.dp, EmPalette.Border), modifier = Modifier.size(32.dp)) {
+                            Image(painterResource(R.drawable.img_walking_shoes_icon_1797933515972), s.reportsWalkTotal, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+                        }
+                        Text(s.reportsWalkTotal, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = EmPalette.Deep)
+                    }
                     Text("$totalWalkMins min", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = EmPalette.Ink)
                     Text("$totalWalkSteps steps", fontFamily = JakartaFont, fontSize = 12.sp, color = EmPalette.Muted)
                 }
             }
             EmeraldMintInfoCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(s.reportsLatestWeight, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = EmPalette.Deep)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = CircleShape, color = EmPalette.White, border = BorderStroke(1.dp, EmPalette.Border), modifier = Modifier.size(32.dp)) {
+                            Image(painterResource(R.drawable.img_weight_scale_icon_1797933539572), s.reportsLatestWeight, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+                        }
+                        Text(s.reportsLatestWeight, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = EmPalette.Deep)
+                    }
                     Text(if (latestWeightKg != null) "$latestWeightKg kg" else "-- kg", fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = EmPalette.Ink)
                     Text("${weightLogs.size} ${s.reportsLogsSaved}", fontFamily = fontFamily, fontSize = 12.sp, color = EmPalette.Muted)
                 }

@@ -68,6 +68,7 @@ import com.example.utils.AppLanguage
 import com.example.utils.HealthSafetyUtils
 import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
+import com.example.utils.locText
 import java.util.Locale
 
 private val TABLET_CATALOG = listOf(
@@ -209,7 +210,14 @@ fun SahayamMedicineScreen(
                 Surface(
                     onClick = {
                         speak(
-                            "టాబ్లెట్ వేసుకునే టైమ్ అయింది. ఈరోజు ${medicines.size} మందులలో $takenCount వేసుకున్నారు.",
+                            locText(
+                                lang,
+                                en = "It is time to take your tablet. $takenCount of ${medicines.size} completed.",
+                                te = "టాబ్లెట్ వేసుకునే టైమ్ అయింది. ఈరోజు ${medicines.size} మందులలో $takenCount వేసుకున్నారు.",
+                                hi = "दवा लेने का समय हो गया है। आज ${medicines.size} में से $takenCount ली हैं।",
+                                ta = "மாத்திரை எடுத்துக்கொள்ளும் நேரம். இன்று ${medicines.size} இல் $takenCount எடுத்தீர்கள்.",
+                                kn = "ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುವ ಸಮಯ. ಇಂದು ${medicines.size} ರಲ್ಲಿ $takenCount ತೆಗೆದುಕೊಂಡಿದ್ದೀರಿ."
+                            ),
                             "It is time to take your tablet. $takenCount of ${medicines.size} completed.",
                             1
                         )
@@ -360,7 +368,20 @@ fun SahayamMedicineScreen(
                                     }
                                 }
                             }
-                            IconButton(onClick = { speak("${med.name} టాబ్లెట్ వేసుకునే టైమ్ అయింది.", "Time to take ${med.name}.", 1) }) {
+                            IconButton(onClick = {
+                                speak(
+                                    locText(
+                                        lang,
+                                        en = "Time to take ${med.name}.",
+                                        te = "${med.name} టాబ్లెట్ వేసుకునే టైమ్ అయింది.",
+                                        hi = "${med.name} दवा लेने का समय हो गया है।",
+                                        ta = "${med.name} மாத்திரை எடுக்கும் நேரம்.",
+                                        kn = "${med.name} ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುವ ಸಮಯ."
+                                    ),
+                                    "Time to take ${med.name}.",
+                                    1
+                                )
+                            }) {
                                 Icon(Icons.AutoMirrored.Rounded.VolumeUp, med.name, tint = EmPalette.Primary)
                             }
                         }

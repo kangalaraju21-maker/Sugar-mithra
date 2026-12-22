@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -38,11 +39,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.LocalHospital
-import androidx.compose.material.icons.rounded.LocalPharmacy
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Tune
@@ -106,6 +104,8 @@ import com.example.utils.HealthSafetyUtils
 import com.example.utils.LocationUtils
 import com.example.utils.NetworkUtils
 import com.example.utils.ResolvedClinic
+import com.example.utils.locText
+import com.example.utils.pickLangPair
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -145,6 +145,7 @@ fun NearestClinicsScreen(
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
 
     var villageQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(ClinicFilterMode.ALL) }
@@ -177,7 +178,7 @@ fun NearestClinicsScreen(
     fun fetchLocationNow(fillFormAlso: Boolean = false) {
         scope.launch {
             isLocating = true
-            locationStatusMsg = "లొకేషన్ గుర్తిస్తున్నాము... / Detecting..."
+            locationStatusMsg = locText(language, en = "Detecting location...", te = "లొకేషన్ గుర్తిస్తున్నాము...", hi = "स्थान खोज रहे हैं...", ta = "இடத்தை கண்டறிகிறது...", kn = "ಸ್ಥಳ ಪತ್ತೆಹಚ್ಚುತ್ತಿದೆ...")
             val loc = LocationUtils.detectCurrentLocation(context)
             isLocating = false
             if (loc != null) {
@@ -205,13 +206,17 @@ fun NearestClinicsScreen(
                 isFetchingLivePlaces = false
                 if (liveResult.places.isNotEmpty()) {
                     liveNearbyPlaces = liveResult.places
-                    val sourceNote = if (liveResult.fromCache) "Offline saved" else "${liveResult.radiusKm}km live"
-                    locationStatusMsg = "$label • $sourceNote (${liveResult.places.size} places)"
+                    val sourceNote = if (liveResult.fromCache) {
+                        locText(language, en = "Offline saved", te = "ఆఫ్‌లైన్ సేవ్", hi = "ऑफ़लाइन सहेजा", ta = "ஆஃப்லைன் சேமிப்பு", kn = "ಆಫ್‌ಲೈನ್ ಉಳಿಸಲಾಗಿದೆ")
+                    } else {
+                        locText(language, en = "${liveResult.radiusKm}km live", te = "${liveResult.radiusKm}km లైవ్", hi = "${liveResult.radiusKm}km लाइव", ta = "${liveResult.radiusKm}km நேரலை", kn = "${liveResult.radiusKm}km ಲೈವ್")
+                    }
+                    locationStatusMsg = "$label • $sourceNote (${liveResult.places.size})"
                 } else {
-                    locationStatusMsg = "గుర్తించిన ప్రాంతం: $label"
+                    locationStatusMsg = locText(language, en = "Detected area: $label", te = "గుర్తించిన ప్రాంతం: $label", hi = "पहचाना गया क्षेत्र: $label", ta = "கண்டறியப்பட்ட பகுதி: $label", kn = "ಪತ್ತೆಯಾದ ಪ್ರದೇಶ: $label")
                 }
             } else {
-                locationStatusMsg = "GPS ఆఫ్‌లో ఉంది / Select area chip below"
+                locationStatusMsg = locText(language, en = "GPS is off. Select an area chip below", te = "GPS ఆఫ్‌లో ఉంది. క్రింది ప్రాంతం ఎంచుకోండి", hi = "GPS बंद है। नीचे क्षेत्र चुनें", ta = "GPS முடக்கம். கீழே பகுதியைத் தேர்வுசெய்க", kn = "GPS ಆಫ್ ಆಗಿದೆ. ಕೆಳಗೆ ಪ್ರದೇಶ ಆಯ್ಕೆಮಾಡಿ")
             }
         }
     }
@@ -222,7 +227,7 @@ fun NearestClinicsScreen(
         if (granted) {
             fetchLocationNow(fillFormAlso = showAddForm)
         } else {
-            locationStatusMsg = "లొకేషన్ అనుమతి లేదు / Search by area name"
+            locationStatusMsg = locText(language, en = "Location permission denied. Search by area name", te = "లొకేషన్ అనుమతి లేదు. ఊరు పేరుతో వెతకండి", hi = "स्थान अनुमति नहीं। क्षेत्र नाम से खोजें", ta = "இட அனுமதி இல்லை. ஊர் பெயரால் தேடவும்", kn = "ಸ್ಥಳ ಅನುಮತಿ ಇಲ್ಲ. ಪ್ರದೇಶದ ಹೆಸರಿನಿಂದ ಹುಡುಕಿ")
         }
     }
 
@@ -252,7 +257,7 @@ fun NearestClinicsScreen(
         OfflineDirectoryStorage.loadOfflineDirectory(context)
     }
 
-    val resolvedClinics = remember(customClinics, cloudClinics, offlineDefaults, liveNearbyPlaces, villageQuery, filterMode, detectedLocation) {
+    val allAreaClinics = remember(customClinics, cloudClinics, offlineDefaults, liveNearbyPlaces, villageQuery, detectedLocation) {
         val customMapped = customClinics.map {
             val type = ClinicType.fromCode(it.type)
             ClinicItem(
@@ -281,8 +286,27 @@ fun NearestClinicsScreen(
             userLng = detectedLocation?.longitude,
             detectedAreaName = detectedLocation?.areaName.orEmpty(),
             searchQuery = villageQuery,
-            filterMode = filterMode
+            filterMode = ClinicFilterMode.ALL
         )
+    }
+
+    val hospitalCount = remember(allAreaClinics) {
+        allAreaClinics.count { !it.item.isLab && it.item.type != ClinicType.PHARMACY }
+    }
+    val pharmacyCount = remember(allAreaClinics) {
+        allAreaClinics.count { !it.item.isLab && it.item.type == ClinicType.PHARMACY }
+    }
+    val labCount = remember(allAreaClinics) {
+        allAreaClinics.count { it.item.isLab }
+    }
+
+    val resolvedClinics = remember(allAreaClinics, filterMode) {
+        when (filterMode) {
+            ClinicFilterMode.ALL -> allAreaClinics
+            ClinicFilterMode.HOSPITALS -> allAreaClinics.filter { !it.item.isLab && it.item.type != ClinicType.PHARMACY }
+            ClinicFilterMode.PHARMACIES -> allAreaClinics.filter { !it.item.isLab && it.item.type == ClinicType.PHARMACY }
+            ClinicFilterMode.LABS -> allAreaClinics.filter { it.item.isLab }
+        }
     }
 
     val mapAreaHint = detectedLocation?.areaName.orEmpty().ifBlank { villageQuery.trim() }
@@ -297,7 +321,7 @@ fun NearestClinicsScreen(
         if (!launched) {
             Toast.makeText(
                 context,
-                "ఇంటర్నెట్ ఆన్ చేసి మళ్లీ ప్రయత్నించండి / Connect to internet",
+                locText(language, en = "Turn on internet and try again", te = "ఇంటర్నెట్ ఆన్ చేసి మళ్లీ ప్రయత్నించండి", hi = "इंटरनेट चालू करके फिर प्रयास करें", ta = "இணையத்தை இயக்கி மீண்டும் முயற்சிக்கவும்", kn = "ಇಂಟರ್ನೆಟ್ ಆನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -375,8 +399,8 @@ fun NearestClinicsScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "ఆసుపత్రులు & మెడికల్ స్టోర్స్",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, en = "Hospitals & Medical Stores", te = "ఆసుపత్రులు & మెడికల్ స్టోర్స్", hi = "अस्पताल और मेडिकल स्टोर", ta = "மருத்துவமனைகள் & மருந்தகங்கள்", kn = "ಆಸ್ಪತ್ರೆಗಳು & ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ಸ್"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 19.sp,
                                     color = EmPalette.White,
@@ -384,8 +408,8 @@ fun NearestClinicsScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Nearby Hospitals & Medical Stores",
-                                    fontFamily = JakartaFont,
+                                    text = locText(language, en = "Find care nearby", te = "దగ్గరలో ఉన్న వైద్య సేవలు", hi = "पास की स्वास्थ्य सेवाएँ खोजें", ta = "அருகிலுள்ள மருத்துவ சேவைகள்", kn = "ಸಮೀಪದ ವೈದ್ಯಕೀಯ ಸೇವೆಗಳು"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 12.5.sp,
                                     color = EmPalette.Mint,
@@ -452,15 +476,15 @@ fun NearestClinicsScreen(
                                 },
                                 placeholder = {
                                     Text(
-                                        text = "పేరు / ఊరు వెతకండి / Search",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(language, en = "Search name or area", te = "పేరు లేదా ఊరు వెతకండి", hi = "नाम या क्षेत्र खोजें", ta = "பெயர் அல்லது ஊர் தேடவும்", kn = "ಹೆಸರು ಅಥವಾ ಪ್ರದೇಶ ಹುಡುಕಿ"),
+                                        fontFamily = fontFamily,
                                         fontSize = 14.5.sp,
                                         color = EmPalette.Muted
                                     )
                                 },
                                 singleLine = true,
                                 textStyle = TextStyle(
-                                    fontFamily = NotoTeluguFont,
+                                    fontFamily = fontFamily,
                                     fontSize = 15.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = EmPalette.Ink
@@ -534,15 +558,15 @@ fun NearestClinicsScreen(
                             }
                             Column {
                                 Text(
-                                    text = "మీ ప్రస్తుత లొకేషన్",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, en = "Your Current Location", te = "మీ ప్రస్తుత లొకేషన్", hi = "आपका वर्तमान स्थान", ta = "உங்கள் தற்போதைய இடம்", kn = "ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಸ್ಥಳ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     color = EmPalette.Deep
                                 )
                                 Text(
-                                    text = locationStatusMsg ?: "Detect location to find nearest places",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locationStatusMsg ?: locText(language, en = "Detect location to find nearest places", te = "దగ్గరలో ఉన్న ప్రదేశాలు కనుగొనడానికి గుర్తించండి", hi = "पास के स्थान खोजने के लिए पता लगाएँ", ta = "அருகிலுள்ள இடங்களைக் காண கண்டறியவும்", kn = "ಸಮೀಪದ ಸ್ಥಳಗಳನ್ನು ಹುಡುಕಲು ಪತ್ತೆಹಚ್ಚಿ"),
+                                    fontFamily = fontFamily,
                                     fontSize = 11.5.sp,
                                     color = EmPalette.Muted,
                                     maxLines = 2,
@@ -576,8 +600,8 @@ fun NearestClinicsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "గుర్తించు",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, en = "Detect", te = "గుర్తించు", hi = "खोजें", ta = "கண்டறி", kn = "ಪತ್ತೆಹಚ್ಚಿ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.5.sp,
                                     color = EmPalette.White
@@ -588,55 +612,89 @@ fun NearestClinicsScreen(
                 }
             }
 
-            // 3. Filter Chips: Anni | Asupatrulu | Stores | Labs (Selected = Deep Green, NO blue/purple!)
+            // 3. Category Cards: Hospitals | Medical Stores | Diagnostics with real studio image icons
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ClinicFilterMode.entries.forEach { mode ->
-                        val selected = filterMode == mode
-                        val icon = when (mode) {
-                            ClinicFilterMode.ALL -> Icons.Rounded.GridView
-                            ClinicFilterMode.HOSPITALS -> Icons.Rounded.LocalHospital
-                            ClinicFilterMode.PHARMACIES -> Icons.Rounded.LocalPharmacy
-                            ClinicFilterMode.LABS -> Icons.Rounded.Science
-                        }
-                        Surface(
-                            onClick = { filterMode = mode },
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (selected) EmPalette.Deep else EmPalette.White,
-                            border = BorderStroke(1.dp, if (selected) EmPalette.Deep else EmPalette.Border),
-                            shadowElevation = if (selected) 2.dp else 1.dp,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("clinic_filter_${mode.name.lowercase()}")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (selected) EmPalette.White else EmPalette.Primary,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Text(
-                                    text = "${mode.labelTe} ${mode.labelEn}",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = if (selected) EmPalette.White else EmPalette.Ink,
-                                    maxLines = 1
-                                )
+                    ClinicCategoryCard(
+                        title = locText(
+                            language,
+                            en = "Hospitals",
+                            te = "ఆసుపత్రులు",
+                            hi = "अस्पताल",
+                            ta = "மருத்துவமனை",
+                            kn = "ಆಸ್ಪತ್ರೆ"
+                        ),
+                        imageRes = R.drawable.img_hospital_building_1797913271419,
+                        count = hospitalCount,
+                        selected = filterMode == ClinicFilterMode.HOSPITALS,
+                        unselectedColor = EmPalette.Mint,
+                        fontFamily = fontFamily,
+                        onClick = {
+                            filterMode = if (filterMode == ClinicFilterMode.HOSPITALS) {
+                                ClinicFilterMode.ALL
+                            } else {
+                                ClinicFilterMode.HOSPITALS
                             }
-                        }
-                    }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("clinic_filter_hospitals")
+                    )
+                    ClinicCategoryCard(
+                        title = locText(
+                            language,
+                            en = "Medical Stores",
+                            te = "మెడికల్ స్టోర్స్",
+                            hi = "मेडिकल स्टोर",
+                            ta = "மருந்தகம்",
+                            kn = "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್"
+                        ),
+                        imageRes = R.drawable.img_medical_store_1797913271804,
+                        count = pharmacyCount,
+                        selected = filterMode == ClinicFilterMode.PHARMACIES,
+                        unselectedColor = EmPalette.CardCream,
+                        fontFamily = fontFamily,
+                        onClick = {
+                            filterMode = if (filterMode == ClinicFilterMode.PHARMACIES) {
+                                ClinicFilterMode.ALL
+                            } else {
+                                ClinicFilterMode.PHARMACIES
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("clinic_filter_pharmacies")
+                    )
+                    ClinicCategoryCard(
+                        title = locText(
+                            language,
+                            en = "Diagnostics",
+                            te = "డయాగ్నోస్టిక్స్",
+                            hi = "डायग्नोस्टिक्स",
+                            ta = "ஆய்வகம்",
+                            kn = "ಡಯಾಗ್ನೋಸ್ಟಿಕ್ಸ್"
+                        ),
+                        imageRes = R.drawable.img_diagnostic_lab_1797932969099,
+                        count = labCount,
+                        selected = filterMode == ClinicFilterMode.LABS,
+                        unselectedColor = EmPalette.CardPeach,
+                        fontFamily = fontFamily,
+                        onClick = {
+                            filterMode = if (filterMode == ClinicFilterMode.LABS) {
+                                ClinicFilterMode.ALL
+                            } else {
+                                ClinicFilterMode.LABS
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("clinic_filter_labs")
+                    )
                 }
             }
 
@@ -652,8 +710,8 @@ fun NearestClinicsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "ప్రాంతం / Area",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, en = "Area", te = "ప్రాంతం", hi = "क्षेत्र", ta = "பகுதி", kn = "ಪ್ರದೇಶ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.5.sp,
                             color = EmPalette.Muted
@@ -687,8 +745,12 @@ fun NearestClinicsScreen(
                                         )
                                     }
                                     Text(
-                                        text = chip.displayLabel,
-                                        fontFamily = NotoTeluguFont,
+                                        text = if (chip.labelTe.isBlank()) {
+                                            locText(language, en = "All", te = "అన్నీ", hi = "सभी", ta = "அனைத்தும்", kn = "ಎಲ್ಲಾ")
+                                        } else {
+                                            pickLangPair(language, en = chip.labelEn, te = chip.labelTe)
+                                        },
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.5.sp,
                                         color = if (selected) EmPalette.White else EmPalette.Ink
@@ -701,12 +763,45 @@ fun NearestClinicsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.End
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val allSelected = filterMode == ClinicFilterMode.ALL
+                        Surface(
+                            onClick = { filterMode = ClinicFilterMode.ALL },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (allSelected) EmPalette.Deep else EmPalette.White,
+                            border = BorderStroke(1.dp, if (allSelected) EmPalette.Deep else EmPalette.Border),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("clinic_filter_all")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.GridView,
+                                    contentDescription = null,
+                                    tint = if (allSelected) EmPalette.White else EmPalette.Primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "${locText(language, en = "All", te = "అన్నీ", hi = "सभी", ta = "அனைத்தும்", kn = "ಎಲ್ಲಾ")} (${allAreaClinics.size})",
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    color = if (allSelected) EmPalette.White else EmPalette.Ink,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
                         Text(
-                            text = "${resolvedClinics.size} ఫలితాలు ${resolvedClinics.size} Results",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, en = "${resolvedClinics.size} results", te = "${resolvedClinics.size} ఫలితాలు", hi = "${resolvedClinics.size} परिणाम", ta = "${resolvedClinics.size} முடிவுகள்", kn = "${resolvedClinics.size} ಫಲಿತಾಂಶಗಳು"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.5.sp,
                             color = EmPalette.Primary
@@ -732,15 +827,15 @@ fun NearestClinicsScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "ఈ ప్రాంతంలో ఇంకా నమోదు కాలేదు",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, en = "No places found in this area yet", te = "ఈ ప్రాంతంలో ఇంకా నమోదు కాలేదు", hi = "इस क्षेत्र में अभी कोई स्थान नहीं मिला", ta = "இந்த பகுதியில் இன்னும் பதிவு இல்லை", kn = "ಈ ಪ್ರದೇಶದಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಸ್ಥಳ ಇಲ್ಲ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 color = EmPalette.Deep
                             )
                             Text(
-                                text = "క్రింది బటన్ నొక్కి కొత్త ఆసుపత్రి లేదా మెడికల్ స్టోర్ నమోదు చేయండి.",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, en = "Tap the button below to add a hospital or medical store.", te = "క్రింది బటన్ నొక్కి కొత్త ఆసుపత్రి లేదా మెడికల్ స్టోర్ నమోదు చేయండి.", hi = "अस्पताल या मेडिकल स्टोर जोड़ने के लिए नीचे बटन दबाएँ।", ta = "புதிய மருத்துவமனை அல்லது மருந்தகம் சேர்க்க கீழே தட்டவும்.", kn = "ಹೊಸ ಆಸ್ಪತ್ರೆ ಅಥವಾ ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ಸೇರಿಸಲು ಕೆಳಗೆ ಒತ್ತಿರಿ."),
+                                fontFamily = fontFamily,
                                 fontSize = 13.sp,
                                 color = EmPalette.Muted,
                                 textAlign = TextAlign.Center
@@ -755,6 +850,7 @@ fun NearestClinicsScreen(
                 ) { resolved ->
                     EmeraldClinicCard(
                         resolved = resolved,
+                        language = language,
                         onCall = {
                             val target = resolved.item.phone.ifBlank { "108" }
                             HealthSafetyUtils.dialPhone(context, target)
@@ -814,8 +910,8 @@ fun NearestClinicsScreen(
                             .testTag("clinic_confirm_disclaimer")
                     ) {
                         Text(
-                            text = "వెళ్లే ముందు ఫోన్ చేసి confirm చేసుకోండి / Call and confirm before going",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, en = "Call and confirm before visiting", te = "వెళ్లే ముందు ఫోన్ చేసి నిర్ధారించుకోండి", hi = "जाने से पहले कॉल करके पुष्टि करें", ta = "செல்வதற்கு முன் அழைத்து உறுதிசெய்யவும்", kn = "ಹೋಗುವ ಮೊದಲು ಕರೆ ಮಾಡಿ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.5.sp,
                             color = EmPalette.Deep,
@@ -838,8 +934,8 @@ fun NearestClinicsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "మ్యాప్‌లో చుట్టుపక్కల చూడండి / Open in Google Maps",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, en = "Open in Google Maps", te = "మ్యాప్‌లో చుట్టుపక్కల చూడండి", hi = "Google Maps में खोजें", ta = "Google Maps இல் காண்க", kn = "Google Maps ನಲ್ಲಿ ತೆರೆಯಿರಿ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp,
                                 color = EmPalette.Deep
@@ -848,13 +944,28 @@ fun NearestClinicsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                MapMiniChip("ఆసుపత్రులు", "Hospitals", Modifier.weight(1f).testTag("map_nearby_hospitals_button")) {
+                                MapMiniChip(
+                                    label = locText(language, en = "Hospitals", te = "ఆసుపత్రులు", hi = "अस्पताल", ta = "மருத்துவமனை", kn = "ಆಸ್ಪತ್ರೆ"),
+                                    imageRes = R.drawable.img_hospital_building_1797913271419,
+                                    fontFamily = fontFamily,
+                                    modifier = Modifier.weight(1f).testTag("map_nearby_hospitals_button")
+                                ) {
                                     launchNearbyMap("hospitals")
                                 }
-                                MapMiniChip("స్టోర్లు", "Stores", Modifier.weight(1f).testTag("map_nearby_stores_button")) {
+                                MapMiniChip(
+                                    label = locText(language, en = "Medical Stores", te = "మెడికల్ స్టోర్స్", hi = "मेडिकल स्टोर", ta = "மருந்தகம்", kn = "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್"),
+                                    imageRes = R.drawable.img_medical_store_1797913271804,
+                                    fontFamily = fontFamily,
+                                    modifier = Modifier.weight(1f).testTag("map_nearby_stores_button")
+                                ) {
                                     launchNearbyMap("medical store pharmacy")
                                 }
-                                MapMiniChip("ల్యాబ్స్", "Labs", Modifier.weight(1f).testTag("map_nearby_labs_button")) {
+                                MapMiniChip(
+                                    label = locText(language, en = "Diagnostics", te = "డయాగ్నోస్టిక్స్", hi = "डायग्नोस्टिक्स", ta = "ஆய்வகம்", kn = "ಡಯಾಗ್ನೋಸ್ಟಿಕ್ಸ್"),
+                                    imageRes = R.drawable.img_diagnostic_lab_1797932969099,
+                                    fontFamily = fontFamily,
+                                    modifier = Modifier.weight(1f).testTag("map_nearby_labs_button")
+                                ) {
                                     launchNearbyMap("diagnostic lab blood test")
                                 }
                             }
@@ -878,8 +989,12 @@ fun NearestClinicsScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (showAddForm) "ఫారమ్ మూసివేయి / Close Form" else "కొత్త ఆసుపత్రి / స్టోర్ నమోదు చేయండి",
-                            fontFamily = NotoTeluguFont,
+                            text = if (showAddForm) {
+                                locText(language, en = "Close Form", te = "ఫారమ్ మూసివేయి", hi = "फ़ॉर्म बंद करें", ta = "படிவத்தை மூடு", kn = "ಫಾರ್ಮ್ ಮುಚ್ಚಿ")
+                            } else {
+                                locText(language, en = "Add Hospital / Medical Store", te = "కొత్త ఆసుపత్రి / స్టోర్ నమోదు చేయండి", hi = "अस्पताल / मेडिकल स्टोर जोड़ें", ta = "மருத்துவமனை / மருந்தகம் சேர்", kn = "ಆಸ್ಪತ್ರೆ / ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ಸೇರಿಸಿ")
+                            },
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             color = EmPalette.Deep
@@ -888,6 +1003,7 @@ fun NearestClinicsScreen(
 
                     if (showAddForm) {
                         ClinicRegistrationFormCard(
+                            language = language,
                             nameInput = nameInput,
                             onNameChange = { nameInput = it; formError = null },
                             villageInput = villageInput,
@@ -915,7 +1031,7 @@ fun NearestClinicsScreen(
                                 val v = villageInput.trim()
                                 val p = phoneInput.trim()
                                 if (n.length < 2 || v.length < 2 || (p.isNotEmpty() && p.length < 6)) {
-                                    formError = "పేరు (2+), ఊరు (2+) తప్పనిసరి / Enter valid name & city"
+                                    formError = locText(language, en = "Enter a valid name (2+) and city (2+)", te = "పేరు (2+), ఊరు (2+) తప్పనిసరి", hi = "मान्य नाम (2+) और शहर (2+) दर्ज करें", ta = "சரியான பெயர் (2+) மற்றும் ஊர் (2+) உள்ளிடவும்", kn = "ಮಾನ್ಯ ಹೆಸರು (2+) ಮತ್ತು ನಗರ (2+) ನಮೂದಿಸಿ")
                                     return@ClinicRegistrationFormCard
                                 }
                                 val d = distanceInput.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 1.0
@@ -958,8 +1074,8 @@ fun NearestClinicsScreen(
                     // Cloud sync card moved softly to bottom
                     if (currentUserUid == null) {
                         CloudSignInCard(
-                            titleTe = "లైవ్ ఆసుపత్రి క్లౌడ్ (ఐచ్ఛికం)",
-                            subtitleTe = "ఆఫ్‌లైన్ జాబితా ఎల్లప్పుడూ పనిచేస్తుంది. లైవ్ అప్‌డేట్ల కోసం Google సైన్ ఇన్ చేయండి."
+                            titleTe = locText(language, en = "Live Hospital Cloud (Optional)", te = "లైవ్ ఆసుపత్రి క్లౌడ్ (ఐచ్ఛికం)", hi = "लाइव अस्पताल क्लाउड (वैकल्पिक)", ta = "நேரலை மருத்துவமனை கிளவுட் (விருப்பம்)", kn = "ಲೈವ್ ಆಸ್ಪತ್ರೆ ಕ್ಲೌಡ್ (ಐಚ್ಛಿಕ)"),
+                            subtitleTe = locText(language, en = "Offline list always works. Sign in with Google for live updates.", te = "ఆఫ్‌లైన్ జాబితా ఎల్లప్పుడూ పనిచేస్తుంది. లైవ్ అప్‌డేట్ల కోసం Google సైన్ ఇన్ చేయండి.", hi = "ऑफ़लाइन सूची हमेशा काम करती है। लाइव अपडेट के लिए Google साइन इन करें।", ta = "ஆஃப்லைன் பட்டியல் எப்போதும் இயங்கும். நேரலை தகவலுக்கு Google உள்நுழையவும்.", kn = "ಆಫ್‌ಲೈನ್ ಪಟ್ಟಿ ಯಾವಾಗಲೂ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ. ಲೈವ್ ಅಪ್‌ಡೇಟ್‌ಗಳಿಗೆ Google ಸೈನ್ ಇನ್ ಮಾಡಿ.")
                         )
                     } else {
                         CloudConnectedBadge(
@@ -974,8 +1090,8 @@ fun NearestClinicsScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "ఆఫ్‌లైన్ జాబితా చూపిస్తున్నాము.",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, en = "Showing offline directory.", te = "ఆఫ్‌లైన్ జాబితా చూపిస్తున్నాము.", hi = "ऑफ़लाइन सूची दिखाई जा रही है।", ta = "ஆஃப்லைன் பட்டியல் காட்டப்படுகிறது.", kn = "ಆಫ್‌ಲೈನ್ ಪಟ್ಟಿಯನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ."),
+                                    fontFamily = fontFamily,
                                     fontSize = 12.5.sp,
                                     color = EmPalette.Deep,
                                     modifier = Modifier.padding(10.dp)
@@ -1013,8 +1129,8 @@ fun NearestClinicsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "ఇంటర్నెట్ లేదు లేదా మ్యాప్స్ యాప్ లేదు. చిరునామా:",
-                        fontFamily = NotoTeluguFont,
+                        text = locText(language, en = "No internet or Maps app available. Address:", te = "ఇంటర్నెట్ లేదు లేదా మ్యాప్స్ యాప్ లేదు. చిరునామా:", hi = "इंटरनेट या मैप्स ऐप उपलब्ध नहीं है। पता:", ta = "இணையம் அல்லது Maps செயலி இல்லை. முகவரி:", kn = "ಇಂಟರ್ನೆಟ್ ಅಥವಾ ಮ್ಯಾಪ್ಸ್ ಆ್ಯಪ್ ಲಭ್ಯವಿಲ್ಲ. ವಿಳಾಸ:"),
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = EmPalette.Ink
@@ -1039,12 +1155,12 @@ fun NearestClinicsScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange)
                 ) {
-                    Text("కాల్ / Call", fontFamily = NotoTeluguFont, color = EmPalette.White)
+                    Text(locText(language, en = "Call", te = "కాల్", hi = "कॉल", ta = "அழைப்பு", kn = "ಕರೆ"), fontFamily = fontFamily, color = EmPalette.White)
                 }
             },
             dismissButton = {
                 OutlinedButton(onClick = { offlineAddressClinic = null }) {
-                    Text("సరే / OK", fontFamily = NotoTeluguFont, color = EmPalette.Muted)
+                    Text(locText(language, en = "OK", te = "సరే", hi = "ठीक है", ta = "சரி", kn = "ಸರಿ"), fontFamily = fontFamily, color = EmPalette.Muted)
                 }
             }
         )
@@ -1056,8 +1172,8 @@ fun NearestClinicsScreen(
             containerColor = EmPalette.White,
             title = {
                 Text(
-                    text = "ఫోన్ నంబర్ జోడించండి / Add Phone",
-                    fontFamily = NotoTeluguFont,
+                    text = locText(language, en = "Add Phone Number", te = "ఫోన్ నంబర్ జోడించండి", hi = "फोन नंबर जोड़ें", ta = "தொலைபேசி எண் சேர்", kn = "ಫೋನ್ ಸಂಖ್ಯೆ ಸೇರಿಸಿ"),
+                    fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                     color = EmPalette.Deep
@@ -1067,7 +1183,7 @@ fun NearestClinicsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "${clinic.name} (${clinic.village})",
-                        fontFamily = NotoTeluguFont,
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = EmPalette.Primary
@@ -1078,7 +1194,7 @@ fun NearestClinicsScreen(
                             phoneEditInput = it
                             phoneEditError = null
                         },
-                        label = { Text("ఫోన్ / WhatsApp నంబర్", fontFamily = NotoTeluguFont) },
+                        label = { Text(locText(language, en = "Phone / WhatsApp Number", te = "ఫోన్ / WhatsApp నంబర్", hi = "फोन / WhatsApp नंबर", ta = "தொலைபேசி / WhatsApp எண்", kn = "ಫೋನ್ / WhatsApp ಸಂಖ್ಯೆ"), fontFamily = fontFamily) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = EmPalette.Primary,
@@ -1091,7 +1207,7 @@ fun NearestClinicsScreen(
                     if (!phoneEditError.isNullOrBlank()) {
                         Text(
                             text = phoneEditError.orEmpty(),
-                            fontFamily = NotoTeluguFont,
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
                             color = EmPalette.AlertRed
@@ -1104,7 +1220,7 @@ fun NearestClinicsScreen(
                     onClick = {
                         val cleaned = phoneEditInput.trim()
                         if (cleaned.filter { it.isDigit() }.length < 6) {
-                            phoneEditError = "సరైన ఫోన్ నంబర్ ఇవ్వండి (6+ అంకెలు)"
+                            phoneEditError = locText(language, en = "Enter a valid phone number (6+ digits)", te = "సరైన ఫోన్ నంబర్ ఇవ్వండి (6+ అంకెలు)", hi = "मान्य फोन नंबर दर्ज करें (6+ अंक)", ta = "சரியான தொலைபேசி எண்ணை உள்ளிடவும் (6+ இலக்கம்)", kn = "ಮಾನ್ಯ ಫೋನ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ (6+ ಅಂಕೆಗಳು)")
                             return@Button
                         }
                         OfflineDirectoryStorage.updateEntryPhone(context, clinic, cleaned)
@@ -1117,19 +1233,23 @@ fun NearestClinicsScreen(
                                 clinic.supportsTeleOrder || clinic.type == ClinicType.PHARMACY
                             )
                         } else {
-                            Toast.makeText(context, "ఫోన్ నంబర్ సేవ్ అయింది!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                locText(language, en = "Phone number saved!", te = "ఫోన్ నంబర్ సేవ్ అయింది!", hi = "फोन नंबर सहेजा गया!", ta = "எண் சேமிக்கப்பட்டது!", kn = "ಫೋನ್ ಸಂಖ್ಯೆ ಉಳಿಸಲಾಗಿದೆ!"),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                         phoneEditClinic = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange),
                     modifier = Modifier.testTag("clinic_add_phone_save_button")
                 ) {
-                    Text("సేవ్ / Save", fontFamily = NotoTeluguFont, color = EmPalette.White)
+                    Text(locText(language, en = "Save", te = "సేవ్", hi = "सहेजें", ta = "சேமி", kn = "ಉಳಿಸಿ"), fontFamily = fontFamily, color = EmPalette.White)
                 }
             },
             dismissButton = {
                 OutlinedButton(onClick = { phoneEditClinic = null }) {
-                    Text("రద్దు / Cancel", fontFamily = NotoTeluguFont, color = EmPalette.Muted)
+                    Text(locText(language, en = "Cancel", te = "రద్దు", hi = "रद्द करें", ta = "ரத்து", kn = "ರದ್ದು"), fontFamily = fontFamily, color = EmPalette.Muted)
                 }
             }
         )
@@ -1137,26 +1257,129 @@ fun NearestClinicsScreen(
 }
 
 @Composable
+private fun ClinicCategoryCard(
+    title: String,
+    @DrawableRes imageRes: Int,
+    count: Int,
+    selected: Boolean,
+    unselectedColor: Color,
+    fontFamily: androidx.compose.ui.text.font.FontFamily,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) EmPalette.Deep else unselectedColor,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) EmPalette.Deep else EmPalette.Border),
+        shadowElevation = if (selected) 6.dp else 2.dp,
+        modifier = modifier.heightIn(min = 128.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = if (selected) EmPalette.Orange else EmPalette.White,
+                border = if (selected) null else BorderStroke(1.dp, EmPalette.Border),
+                modifier = Modifier.align(Alignment.TopEnd)
+            ) {
+                Text(
+                    text = count.toString(),
+                    fontFamily = JakartaFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.5.sp,
+                    color = if (selected) EmPalette.White else EmPalette.Deep,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.Center)
+                    .padding(top = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = EmPalette.White,
+                    border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) EmPalette.White else EmPalette.Border),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.size(62.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = imageRes),
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Text(
+                    text = title,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.sp,
+                    color = if (selected) EmPalette.White else EmPalette.Ink,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun MapMiniChip(
-    labelTe: String,
-    labelEn: String,
+    label: String,
+    @DrawableRes imageRes: Int,
+    fontFamily: androidx.compose.ui.text.font.FontFamily,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = EmPalette.CardCream,
         border = BorderStroke(1.dp, EmPalette.Border),
-        modifier = modifier.heightIn(min = 50.dp)
+        modifier = modifier.heightIn(min = 86.dp)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(labelTe, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = EmPalette.Deep)
-            Text(labelEn, fontFamily = JakartaFont, fontSize = 10.sp, color = EmPalette.Muted)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
+                modifier = Modifier.size(40.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = imageRes),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Text(
+                text = label,
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                color = EmPalette.Deep,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -1164,6 +1387,7 @@ private fun MapMiniChip(
 @Composable
 private fun EmeraldClinicCard(
     resolved: ResolvedClinic,
+    language: AppLanguage,
     onCall: () -> Unit,
     onMap: () -> Unit,
     onTeleOrderWhatsApp: () -> Unit,
@@ -1173,6 +1397,7 @@ private fun EmeraldClinicCard(
     modifier: Modifier = Modifier
 ) {
     val clinic = resolved.item
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
     val isPharmacy = clinic.type == ClinicType.PHARMACY
     val isLab = clinic.isLab
     val hasPhone = clinic.phone.isNotBlank()
@@ -1197,7 +1422,7 @@ private fun EmeraldClinicCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                // Left: Real 3D illustrated hospital / medical store photo badge
+                // Left: Real 3D illustrated hospital / medical store / diagnostic lab photo badge
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = EmPalette.Mint,
@@ -1206,10 +1431,17 @@ private fun EmeraldClinicCard(
                 ) {
                     Image(
                         painter = painterResource(
-                            id = if (isPharmacy) R.drawable.img_medical_store_1797913271804
-                            else R.drawable.img_hospital_building_1797913271419
+                            id = when {
+                                isLab -> R.drawable.img_diagnostic_lab_1797932969099
+                                isPharmacy -> R.drawable.img_medical_store_1797913271804
+                                else -> R.drawable.img_hospital_building_1797913271419
+                            }
                         ),
-                        contentDescription = clinic.type.labelEn,
+                        contentDescription = when {
+                            isLab -> locText(language, en = "Diagnostic Lab", te = "డయాగ్నోస్టిక్ ల్యాబ్", hi = "डायग्नोस्टिक लैब", ta = "பரிசோதனை ஆய்வகம்", kn = "ಡಯಾಗ್ನೋಸ್ಟಿಕ್ ಲ್ಯಾಬ್")
+                            isPharmacy -> locText(language, en = "Medical Store", te = "మెడికల్ స్టోర్", hi = "मेडिकल स्टोर", ta = "மருந்தகம்", kn = "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್")
+                            else -> pickLangPair(language, en = clinic.type.labelEn, te = clinic.type.labelTe)
+                        },
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -1232,11 +1464,11 @@ private fun EmeraldClinicCard(
                     )
                     Text(
                         text = when {
-                            isLab -> "Diagnostic Lab • ${clinic.village}"
-                            isPharmacy -> "Medical Store • ${clinic.village}"
-                            else -> "${clinic.type.labelEn} • ${clinic.village}"
+                            isLab -> "${locText(language, en = "Diagnostic Lab", te = "డయాగ్నోస్టిక్ ల్యాబ్", hi = "डायग्नोस्टिक लैब", ta = "பரிசோதனை ஆய்வகம்", kn = "ಡಯಾಗ್ನೋಸ್ಟಿಕ್ ಲ್ಯಾಬ್")} • ${clinic.village}"
+                            isPharmacy -> "${locText(language, en = "Medical Store", te = "మెడికల్ స్టోర్", hi = "मेडिकल स्टोर", ta = "மருந்தகம்", kn = "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್")} • ${clinic.village}"
+                            else -> "${pickLangPair(language, en = clinic.type.labelEn, te = clinic.type.labelTe)} • ${clinic.village}"
                         },
-                        fontFamily = JakartaFont,
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
                         color = EmPalette.Muted,
@@ -1286,11 +1518,11 @@ private fun EmeraldClinicCard(
                                     text = if (clinic.openTimeText.isNotBlank()) {
                                         clinic.openTimeText
                                     } else if (clinic.open24Hours) {
-                                        "Open Now • 24h"
+                                        locText(language, en = "Open Now • 24h", te = "తెరిచి ఉంది • 24గం", hi = "अभी खुला • 24घं", ta = "திறந்துள்ளது • 24மணி", kn = "ತೆರೆದಿದೆ • 24ಗಂ")
                                     } else {
-                                        "Day Only"
+                                        locText(language, en = "Day Only", te = "పగటిపూట మాత్రమే", hi = "केवल दिन में", ta = "பகல் மட்டும்", kn = "ಹಗಲು ಮಾತ್ರ")
                                     },
-                                    fontFamily = JakartaFont,
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.5.sp,
                                     color = if (isOpen) EmPalette.Deep else EmPalette.Muted,
@@ -1324,8 +1556,12 @@ private fun EmeraldClinicCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (hasPhone) "కాల్ చేయండి Call" else "Call 108",
-                        fontFamily = NotoTeluguFont,
+                        text = if (hasPhone) {
+                            locText(language, en = "Call", te = "కాల్ చేయండి", hi = "कॉल करें", ta = "அழைக்கவும்", kn = "ಕರೆ ಮಾಡಿ")
+                        } else {
+                            locText(language, en = "Call 108", te = "108 కాల్", hi = "108 कॉल", ta = "108 அழைப்பு", kn = "108 ಕರೆ")
+                        },
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = EmPalette.White,
@@ -1351,8 +1587,8 @@ private fun EmeraldClinicCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "దిశ Direction",
-                        fontFamily = NotoTeluguFont,
+                        text = locText(language, en = "Directions", te = "దిశలు", hi = "दिशा", ta = "திசை", kn = "ದಿಕ್ಕು"),
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = EmPalette.Deep,
@@ -1412,8 +1648,8 @@ private fun EmeraldClinicCard(
                             ) {
                                 Icon(Icons.Rounded.Add, null, tint = EmPalette.Primary, modifier = Modifier.size(15.dp))
                                 Text(
-                                    text = "నంబర్ యాడ్ / Add Phone",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, en = "Add Phone", te = "నంబర్ జోడించు", hi = "नंबर जोड़ें", ta = "எண் சேர்", kn = "ಸಂಖ್ಯೆ ಸೇರಿಸಿ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.sp,
                                     color = EmPalette.Deep
@@ -1445,6 +1681,7 @@ private fun EmeraldClinicCard(
 
 @Composable
 private fun ClinicRegistrationFormCard(
+    language: AppLanguage,
     nameInput: String,
     onNameChange: (String) -> Unit,
     villageInput: String,
@@ -1466,6 +1703,7 @@ private fun ClinicRegistrationFormCard(
     formError: String?,
     onSave: () -> Unit
 ) {
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = EmPalette.White,
@@ -1477,8 +1715,8 @@ private fun ClinicRegistrationFormCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "కొత్త ఆసుపత్రి / మెడికల్ స్టోర్ నమోదు",
-                fontFamily = NotoTeluguFont,
+                text = locText(language, en = "Add Hospital / Medical Store", te = "కొత్త ఆసుపత్రి / మెడికల్ స్టోర్ నమోదు", hi = "नया अस्पताल / मेडिकल स्टोर जोड़ें", ta = "புதிய மருத்துவமனை / மருந்தகம் சேர்", kn = "ಹೊಸ ಆಸ್ಪತ್ರೆ / ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ಸೇರಿಸಿ"),
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 color = EmPalette.Deep
@@ -1487,12 +1725,12 @@ private fun ClinicRegistrationFormCard(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(ClinicType.PHARMACY, ClinicType.PRIVATE).forEach { t ->
-                        TypeChoiceChip(t, selectedType == t, { onTypeChange(t) }, Modifier.weight(1f))
+                        TypeChoiceChip(t, language, selectedType == t, { onTypeChange(t) }, Modifier.weight(1f))
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(ClinicType.PHC, ClinicType.GOVT).forEach { t ->
-                        TypeChoiceChip(t, selectedType == t, { onTypeChange(t) }, Modifier.weight(1f))
+                        TypeChoiceChip(t, language, selectedType == t, { onTypeChange(t) }, Modifier.weight(1f))
                     }
                 }
             }
@@ -1500,7 +1738,16 @@ private fun ClinicRegistrationFormCard(
             OutlinedTextField(
                 value = nameInput,
                 onValueChange = onNameChange,
-                label = { Text(if (selectedType == ClinicType.PHARMACY) "మెడికల్ స్టోర్ పేరు" else "ఆసుపత్రి పేరు", fontFamily = NotoTeluguFont) },
+                label = {
+                    Text(
+                        if (selectedType == ClinicType.PHARMACY) {
+                            locText(language, en = "Medical Store Name", te = "మెడికల్ స్టోర్ పేరు", hi = "मेडिकल स्टोर का नाम", ta = "மருந்தக பெயர்", kn = "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ಹೆಸರು")
+                        } else {
+                            locText(language, en = "Hospital Name", te = "ఆసుపత్రి పేరు", hi = "अस्पताल का नाम", ta = "மருத்துவமனை பெயர்", kn = "ಆಸ್ಪತ್ರೆಯ ಹೆಸರು")
+                        },
+                        fontFamily = fontFamily
+                    )
+                },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
                 modifier = Modifier.fillMaxWidth().testTag("custom_clinic_name_input")
@@ -1508,7 +1755,7 @@ private fun ClinicRegistrationFormCard(
             OutlinedTextField(
                 value = villageInput,
                 onValueChange = onVillageChange,
-                label = { Text("గ్రామం / పట్టణం / City", fontFamily = NotoTeluguFont) },
+                label = { Text(locText(language, en = "Village / City", te = "గ్రామం / పట్టణం", hi = "गाँव / शहर", ta = "கிராமம் / நகரம்", kn = "ಗ್ರಾಮ / ನಗರ"), fontFamily = fontFamily) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
                 modifier = Modifier.fillMaxWidth().testTag("custom_clinic_village_input")
@@ -1516,7 +1763,7 @@ private fun ClinicRegistrationFormCard(
             OutlinedTextField(
                 value = phoneInput,
                 onValueChange = onPhoneChange,
-                label = { Text("ఫోన్ / WhatsApp నంబర్", fontFamily = NotoTeluguFont) },
+                label = { Text(locText(language, en = "Phone / WhatsApp Number", te = "ఫోన్ / WhatsApp నంబర్", hi = "फोन / WhatsApp नंबर", ta = "தொலைபேசி / WhatsApp எண்", kn = "ಫೋನ್ / WhatsApp ಸಂಖ್ಯೆ"), fontFamily = fontFamily) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
                 modifier = Modifier.fillMaxWidth().testTag("custom_clinic_phone_input")
@@ -1524,14 +1771,14 @@ private fun ClinicRegistrationFormCard(
             OutlinedTextField(
                 value = addressInput,
                 onValueChange = onAddressChange,
-                label = { Text("చిరునామా / Address (Optional)", fontFamily = NotoTeluguFont) },
+                label = { Text(locText(language, en = "Address (Optional)", te = "చిరునామా (ఐచ్ఛికం)", hi = "पता (वैकल्पिक)", ta = "முகவரி (விருப்பம்)", kn = "ವಿಳಾಸ (ಐಚ್ಛಿಕ)"), fontFamily = fontFamily) },
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = distanceInput,
                 onValueChange = onDistanceChange,
-                label = { Text("దూరం (km) / Distance", fontFamily = NotoTeluguFont) },
+                label = { Text(locText(language, en = "Distance (km)", te = "దూరం (km)", hi = "दूरी (km)", ta = "தூரம் (km)", kn = "ದೂರ (km)"), fontFamily = fontFamily) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = EmPalette.Primary, unfocusedBorderColor = EmPalette.Border),
                 modifier = Modifier.fillMaxWidth()
@@ -1546,8 +1793,12 @@ private fun ClinicRegistrationFormCard(
                 Icon(Icons.Rounded.MyLocation, null, tint = EmPalette.Primary, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (hasGpsPin) "GPS లొకేషన్ జతచేయబడింది" else "ప్రస్తుత GPS లొకేషన్ జతచేయండి",
-                    fontFamily = NotoTeluguFont,
+                    text = if (hasGpsPin) {
+                        locText(language, en = "GPS location attached", te = "GPS లొకేషన్ జతచేయబడింది", hi = "GPS स्थान जुड़ गया", ta = "GPS இடம் இணைக்கப்பட்டது", kn = "GPS ಸ್ಥಳ ಜೋಡಿಸಲಾಗಿದೆ")
+                    } else {
+                        locText(language, en = "Attach current GPS location", te = "ప్రస్తుత GPS లొకేషన్ జతచేయండి", hi = "वर्तमान GPS स्थान जोड़ें", ta = "தற்போதைய GPS இடத்தை இணை", kn = "ಪ್ರಸ್ತುತ GPS ಸ್ಥಳ ಜೋಡಿಸಿ")
+                    },
+                    fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = EmPalette.Deep
@@ -1555,7 +1806,7 @@ private fun ClinicRegistrationFormCard(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("24 గంటలు తెరిచి ఉంటుందా?", fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = EmPalette.Ink)
+                Text(locText(language, en = "Open 24 Hours?", te = "24 గంటలు తెరిచి ఉంటుందా?", hi = "24 घंटे खुला?", ta = "24 மணி நேரம் திறந்திருக்குமா?", kn = "24 ಗಂಟೆ ತೆರೆದಿರುತ್ತದೆಯೇ?"), fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = EmPalette.Ink)
                 Switch(
                     checked = open24hInput,
                     onCheckedChange = onOpen24hChange,
@@ -1570,7 +1821,7 @@ private fun ClinicRegistrationFormCard(
 
             if (selectedType == ClinicType.PHARMACY) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("టెలి-ఆర్డర్ / హోమ్ డెలివరీ", fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = EmPalette.Deep)
+                    Text(locText(language, en = "Tele-order / Home Delivery", te = "టెలి-ఆర్డర్ / హోమ్ డెలివరీ", hi = "टेली-ऑर्डर / होम डिलीवरी", ta = "டெலி-ஆர்டர் / வீட்டு விநியோகம்", kn = "ಟೆಲಿ-ಆರ್ಡರ್ / ಹೋಮ್ ಡೆಲಿವರಿ"), fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = EmPalette.Deep)
                     Switch(
                         checked = teleOrderInput,
                         onCheckedChange = onTeleOrderChange,
@@ -1585,7 +1836,7 @@ private fun ClinicRegistrationFormCard(
             }
 
             if (!formError.isNullOrBlank()) {
-                Text(formError, fontFamily = NotoTeluguFont, color = EmPalette.AlertRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(formError, fontFamily = fontFamily, color = EmPalette.AlertRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
 
             Button(
@@ -1595,8 +1846,12 @@ private fun ClinicRegistrationFormCard(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("custom_clinic_save_button")
             ) {
                 Text(
-                    text = if (selectedType == ClinicType.PHARMACY) "మెడికల్ స్టోర్ నమోదు / Save" else "సేవ్ చేయండి / Save",
-                    fontFamily = NotoTeluguFont,
+                    text = if (selectedType == ClinicType.PHARMACY) {
+                        locText(language, en = "Save Medical Store", te = "మెడికల్ స్టోర్ నమోదు చేయండి", hi = "मेडिकल स्टोर सहेजें", ta = "மருந்தகத்தை சேமி", kn = "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ಉಳಿಸಿ")
+                    } else {
+                        locText(language, en = "Save", te = "సేవ్ చేయండి", hi = "सहेजें", ta = "சேமி", kn = "ಉಳಿಸಿ")
+                    },
+                    fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.5.sp,
                     color = EmPalette.White
@@ -1609,10 +1864,12 @@ private fun ClinicRegistrationFormCard(
 @Composable
 private fun TypeChoiceChip(
     type: ClinicType,
+    language: AppLanguage,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
@@ -1622,8 +1879,13 @@ private fun TypeChoiceChip(
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
             Text(
-                text = type.labelTe,
-                fontFamily = NotoTeluguFont,
+                text = when (type) {
+                    ClinicType.PHC -> "PHC"
+                    ClinicType.GOVT -> locText(language, en = "Govt Hospital", te = type.labelTe, hi = "सरकारी अस्पताल", ta = "அரசு மருத்துவமனை", kn = "ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆ")
+                    ClinicType.PRIVATE -> locText(language, en = "Private", te = type.labelTe, hi = "निजी", ta = "தனியார்", kn = "ಖಾಸಗಿ")
+                    ClinicType.PHARMACY -> locText(language, en = "Medical Store", te = type.labelTe, hi = "मेडिकल स्टोर", ta = "மருந்தகம்", kn = "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್")
+                },
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 color = if (selected) EmPalette.White else EmPalette.Ink,

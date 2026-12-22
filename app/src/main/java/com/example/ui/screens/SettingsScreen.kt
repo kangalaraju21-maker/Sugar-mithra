@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -50,12 +52,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.SahayamTopBar
@@ -86,6 +92,7 @@ import com.example.ui.theme.TealTint
 import com.example.utils.AppLanguage
 import com.example.utils.AppStrings
 import com.example.utils.CountryMode
+import com.example.utils.locText
 import kotlinx.coroutines.launch
 
 @Composable
@@ -119,10 +126,11 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val strings = AppStrings.of(language)
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
     var showNewUserDialog by remember { mutableStateOf(false) }
     val openProfilePhotoPicker = rememberProfilePhotoPicker(
         onPhotoSaved = onUpdateProfilePhoto,
-        onFailed = { onNotify("ఫోటో సేవ్ కాలేదు / Could not save photo") }
+        onFailed = { onNotify(locText(language, "Could not save photo", "ఫోటో సేవ్ కాలేదు", "फ़ोटो सेव नहीं हो सकी", "புகைப்படம் சேமிக்க முடியவில்லை", "ಫೋಟೋ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ")) }
     )
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -134,9 +142,9 @@ fun SettingsScreen(
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(json.toByteArray(Charsets.UTF_8))
                 }
-                onNotify("బ్యాకప్ భద్రపరచబడింది / Backup exported")
+                onNotify(locText(language, "Backup exported", "బ్యాకప్ భద్రపరచబడింది", "बैकअप सहेजा गया", "காப்புப்பிரதி சேமிக்கப்பட்டது", "ಬ್ಯಾಕಪ್ ಉಳಿಸಲಾಗಿದೆ"))
             } catch (_: Throwable) {
-                onNotify("బ్యాకప్ విఫలమైంది / Export failed")
+                onNotify(locText(language, "Export failed", "బ్యాకప్ విఫలమైంది", "बैकअप विफल रहा", "காப்புப்பிரதி தோல்வி", "ಬ್ಯಾಕಪ್ ವಿಫಲವಾಗಿದೆ"))
             }
         }
     }
@@ -151,7 +159,7 @@ fun SettingsScreen(
                     onRestoreBackupJson(text)
                 }
             } catch (_: Throwable) {
-                onNotify("రిస్టోర్ విఫలమైంది / Restore failed")
+                onNotify(locText(language, "Restore failed", "రిస్టోర్ విఫలమైంది", "पुनर्स्थापना विफल", "மீட்டமைப்பு தோல்வி", "ಮರುಸ್ಥಾಪನೆ ವಿಫಲ"))
             }
         }
     }
@@ -212,15 +220,15 @@ fun SettingsScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "ప్రొఫైల్ ఫోటో / Profile Photo",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, "Profile Photo", "ప్రొఫైల్ ఫోటో", "प्रोफ़ाइल फ़ोटो", "சுயவிவரப் படம்", "ಪ್ರೊಫೈಲ್ ಫೋಟೋ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 17.sp,
                                     color = InkPrimary
                                 )
                                 Text(
-                                    text = if (userName.isNotBlank()) userName else "మీ ఫోటోను ఇక్కడ అప్‌లోడ్ చేసుకోండి (100% ఆఫ్‌లైన్)",
-                                    fontFamily = NotoTeluguFont,
+                                    text = if (userName.isNotBlank()) userName else locText(language, "Upload your photo offline", "మీ ఫోటోను ఇక్కడ అప్‌లోడ్ చేసుకోండి", "अपनी फ़ोटो ऑफ़लाइन अपलोड करें", "உங்கள் படத்தைப் பதிவேற்றவும்", "ನಿಮ್ಮ ಫೋಟೋವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ"),
+                                    fontFamily = fontFamily,
                                     fontSize = 13.5.sp,
                                     color = InkSecondary
                                 )
@@ -248,11 +256,11 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (profilePhotoPath.isNullOrBlank()) {
-                                        "ఫోటో ఎంచుకోండి / Upload"
+                                        locText(language, "Upload Photo", "ఫోటో ఎంచుకోండి", "फ़ोटो अपलोड करें", "படம் பதிவேற்று", "ಫೋಟೋ ಅಪ್‌ಲೋಡ್")
                                     } else {
-                                        "ఫోటో మార్చు / Change"
+                                        locText(language, "Change Photo", "ఫోటో మార్చు", "फ़ोटो बदलें", "படம் மாற்று", "ಫೋಟೋ ಬದಲಾಯಿಸಿ")
                                     },
-                                    fontFamily = NotoTeluguFont,
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     color = Color.White
@@ -293,7 +301,7 @@ fun SettingsScreen(
                             onClick = {
                                 scope.launch {
                                     signOutGoogle(context)
-                                    onNotify("క్లౌడ్ నుండి సైన్ అవుట్ అయింది / Signed out")
+                                    onNotify(locText(language, "Signed out from cloud", "క్లౌడ్ నుండి సైన్ అవుట్ అయింది", "क्लाउड से साइन आउट हो गए", "கிளவுடில் இருந்து வெளியேறினீர்கள்", "ಕ್ಲೌಡ್‌ನಿಂದ ಸೈನ್ ಔಟ್ ಆಗಿದೆ"))
                                     onSignedOut()
                                 }
                             },
@@ -312,8 +320,8 @@ fun SettingsScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "క్లౌడ్ సైన్ అవుట్ / Sign Out",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Cloud Sign Out", "క్లౌడ్ సైన్ అవుట్", "क्लाउड साइन आउट", "கிளவுட் வெளியேறு", "ಕ್ಲೌಡ್ ಸೈನ್ ಔಟ್"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.5.sp,
                                 color = SugarRed
@@ -323,7 +331,7 @@ fun SettingsScreen(
                 } else {
                     CloudSignInCard(
                         onSignedIn = {
-                            onNotify("లైవ్ క్లౌడ్ కనెక్ట్ అయింది! / Cloud connected")
+                            onNotify(locText(language, "Cloud connected!", "లైవ్ క్లౌడ్ కనెక్ట్ అయింది!", "क्लाउड जुड़ गया!", "கிளவுட் இணைக்கப்பட்டது!", "ಕ್ಲೌಡ್ ಸಂಪರ್ಕಗೊಂಡಿದೆ!"))
                         }
                     )
                 }
@@ -345,23 +353,30 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.WorkspacePremium,
-                            contentDescription = "Family Plus",
-                            tint = TealGradientDark,
-                            modifier = Modifier.size(34.dp)
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, PrimaryTeal),
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_premium_crown_icon_1797933539328),
+                                contentDescription = "Family Plus",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Sahayam Family Plus (ప్రివ్యూ)",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Sahayam Family Plus", "సహాయం ఫ్యామిలీ ప్లస్", "सहायम फैमिली प्लस", "சஹாயம் ஃபேமிலி பிளஸ்", "ಸಹಾಯಂ ಫ್ಯಾಮಿಲಿ ಪ್ಲಸ್"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.5.sp,
                                 color = TealGradientDark
                             )
                             Text(
-                                text = "మల్టిపుల్ పేరెంట్స్ Live Sync, PDF రిపోర్ట్ & అలర్ట్లు • ${countryMode.labelPrimary}",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Multiple parents Live Sync, PDF Reports & Alerts", "మల్టిపుల్ పేరెంట్స్ Live Sync, PDF రిపోర్ట్ & అలర్ట్లు", "लाइव सिंक, PDF रिपोर्ट और अलर्ट", "நேரடி ஒத்திசைவு, PDF அறிக்கை", "ಲೈವ್ ಸಿಂಕ್, PDF ವರದಿಗಳು") + " • ${countryMode.labelSecondary}",
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 12.5.sp,
                                 color = InkSecondary
@@ -384,8 +399,8 @@ fun SettingsScreen(
                             Icon(Icons.Rounded.Public, contentDescription = null, tint = BpBlue)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "దేశం మోడ్ / Country Mode",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Country Mode", "దేశం మోడ్", "देश मोड", "நாடு முறை", "ದೇಶದ ಮೋಡ್"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 19.sp,
                                 color = InkPrimary
@@ -445,8 +460,15 @@ fun SettingsScreen(
                         }
 
                         Text(
-                            text = "ఎమర్జెన్సీ & WhatsApp (+${countryMode.dialCode}) ఆటోమేటిక్‌గా పనిచేస్తాయి. వేరే దేశపు నంబర్ అయితే + కోడ్‌తో ఇవ్వండి.",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(
+                                language,
+                                en = "Emergency & WhatsApp (+${countryMode.dialCode}) adjust automatically.",
+                                te = "ఎమర్జెన్సీ & WhatsApp (+${countryMode.dialCode}) ఆటోమేటిక్‌గా పనిచేస్తాయి.",
+                                hi = "इमरजेंसी और WhatsApp (+${countryMode.dialCode}) अपने आप बदलते हैं।",
+                                ta = "அவசரம் & WhatsApp (+${countryMode.dialCode}) தானாக அமைக்கப்படும்.",
+                                kn = "ತುರ್ತು ಮತ್ತು WhatsApp (+${countryMode.dialCode}) ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಹೊಂದಾಣಿಕೆಯಾಗುತ್ತದೆ."
+                            ),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Medium,
                             fontSize = 12.5.sp,
                             color = InkSecondary
@@ -459,8 +481,8 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "బరువు / Weight:",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Weight:", "బరువు:", "वज़न:", "எடை:", "ತೂಕ:"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 color = InkPrimary
@@ -509,8 +531,8 @@ fun SettingsScreen(
                             Icon(Icons.Rounded.Language, contentDescription = null, tint = GraphOrange)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "భాష / Language",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Language", "భాష", "भाषा", "மொழி", "ಭಾಷೆ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 19.sp,
                                 color = InkPrimary
@@ -560,8 +582,8 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "డేటా బ్యాకప్ / Backup & Restore (JSON)",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "Backup & Restore (JSON)", "డేటా బ్యాకప్ & రిస్టోర్ (JSON)", "डेटा बैकअप और पुनर्स्थापना", "காப்புப்பிரதி மற்றும் மீட்டமைப்பு", "ಡೇಟಾ ಬ್ಯಾಕಪ್ ಮತ್ತು ಮರುಸ್ಥಾಪನೆ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = InkPrimary
@@ -610,11 +632,18 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GraphOrange)
                     ) {
-                        Icon(Icons.Rounded.LockReset, contentDescription = null, modifier = Modifier.size(26.dp))
+                        Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(34.dp)) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_lock_pin_icon_1797933539198),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                            )
+                        }
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "పిన్ మార్చండి / Change 4-Digit PIN",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "Change 4-Digit PIN", "పిన్ మార్చండి", "4-अंकों का पिन बदलें", "பின்னை மாற்றவும்", "ಪಿನ್ ಬದಲಾಯಿಸಿ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = Color.White
@@ -630,11 +659,18 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = CardTeal)
                     ) {
-                        Icon(Icons.Rounded.PrivacyTip, contentDescription = null, modifier = Modifier.size(26.dp))
+                        Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(34.dp)) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_health_shield_1797913273586),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                            )
+                        }
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "HIPAA / DPDP గోప్యత & Data",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "Privacy & Data Protection", "గోప్యత & డేటా భద్రత", "गोपनीयता और डेटा सुरक्षा", "தனியுரிமை & தரவு பாதுகாப்பு", "ಗೌಪ್ಯತೆ ಮತ್ತು ಡೇಟಾ ಸುರಕ್ಷತೆ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = Color.White
@@ -653,8 +689,8 @@ fun SettingsScreen(
                         Icon(Icons.Rounded.SwitchAccount, contentDescription = null, tint = BpBlueDark)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "రోగి / ASHA మోడ్ మార్చండి (Switch Role)",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "Switch Role (Patient / ASHA)", "రోగి / ASHA మోడ్ మార్చండి", "मोड बदलें", "பயன்முறை மாற்று", "ಮೋಡ್ ಬದಲಾಯಿಸಿ"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = BpBlueDark
@@ -673,8 +709,8 @@ fun SettingsScreen(
                         Icon(Icons.Rounded.PersonAdd, contentDescription = null, tint = PrimaryTeal)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "కొత్త యూజర్ సైన్-అప్ / New User Sign Up",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "New User Sign Up", "కొత్త యూజర్ సైన్-అప్", "नया उपयोगकर्ता साइन अप", "புதிய பயனர் பதிவு", "ಹೊಸ ಬಳಕೆದಾರರ ಸೈನ್ ಅಪ್"),
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = PrimaryTeal
@@ -695,15 +731,22 @@ fun SettingsScreen(
             onDismissRequest = { showNewUserDialog = false },
             title = {
                 Text(
-                    text = "కొత్త యూజర్ సైన్-అప్?",
-                    fontFamily = NotoTeluguFont,
+                    text = locText(language, "New User Sign Up?", "కొత్త యూజర్ సైన్-అప్?", "नया साइन अप?", "புதிய பயனர் பதிவா?", "ಹೊಸ ಬಳಕೆದಾರರ ಸೈನ್ ಅಪ್?"),
+                    fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "భాష, దేశం, ప్రొఫైల్ ఫోటో, పేరు మరియు కొత్త 4-అంకెల పిన్‌తో కొత్త సైన్-అప్ ప్రారంభించాలా? (మీ పాత ఆరోగ్య రికార్డులు తొలగించబడవు.)",
-                    fontFamily = NotoTeluguFont,
+                    text = locText(
+                        language,
+                        en = "Start fresh signup with language, country, photo, name and PIN? Your saved health records stay safe.",
+                        te = "భాష, దేశం, ప్రొఫైల్ ఫోటో, పేరు మరియు కొత్త పిన్‌తో కొత్త సైన్-అప్ ప్రారంభించాలా? మీ పాత ఆరోగ్య రికార్డులు తొలగించబడవు.",
+                        hi = "क्या भाषा, देश, फ़ोटो, नाम और नए पिन के साथ नया साइन अप शुरू करें? आपके पुराने रिकॉर्ड सुरक्षित रहेंगे।",
+                        ta = "மொழி, நாடு, படம், பெயர் மற்றும் புதிய பின்னுடன் தொடங்கவா? பழைய பதிவுகள் பாதுகாப்பாக இருக்கும்.",
+                        kn = "ಭಾಷೆ, ದೇಶ, ಫೋಟೋ, ಹೆಸರು ಮತ್ತು ಹೊಸ ಪಿನ್‌ನೊಂದಿಗೆ ಪ್ರಾರಂಭಿಸಬೇಕೇ? ನಿಮ್ಮ ಹಳೆಯ ದಾಖಲೆಗಳು ಸುರಕ್ಷಿತವಾಗಿರುತ್ತವೆ."
+                    ),
+                    fontFamily = fontFamily,
                     fontSize = 15.sp
                 )
             },
@@ -716,8 +759,8 @@ fun SettingsScreen(
                     modifier = Modifier.testTag("settings_confirm_new_user_signup_button")
                 ) {
                     Text(
-                        text = "ప్రారంభించు / Start",
-                        fontFamily = NotoTeluguFont,
+                        text = locText(language, "Start", "ప్రారంభించు", "शुरू करें", "தொடங்கு", "ಪ್ರಾರಂಭಿಸಿ"),
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
                         color = PrimaryTeal
                     )
@@ -726,8 +769,8 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showNewUserDialog = false }) {
                     Text(
-                        text = "రద్దు / Cancel",
-                        fontFamily = NotoTeluguFont,
+                        text = locText(language, "Cancel", "రద్దు", "रद्द करें", "ரத்து", "ರದ್ದು"),
+                        fontFamily = fontFamily,
                         color = InkSecondary
                     )
                 }

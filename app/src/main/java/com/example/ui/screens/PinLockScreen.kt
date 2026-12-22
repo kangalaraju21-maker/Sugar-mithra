@@ -486,13 +486,20 @@ fun PinLockScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = PrimaryTeal,
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = TealTint,
+                                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_lock_pin_icon_1797933539198),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = headingTe,
                                 fontFamily = NotoTeluguFont,

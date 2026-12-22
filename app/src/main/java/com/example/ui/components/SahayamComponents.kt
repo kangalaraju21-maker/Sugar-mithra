@@ -70,13 +70,20 @@ import com.example.ui.theme.SurfaceWhite
 import com.example.utils.AppLanguage
 import com.example.utils.AppStrings
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.LocalSahayamLang
+import com.example.utils.loc
+import com.example.utils.pickLangPair
 
 @Composable
 fun DisclaimerFooter(
     modifier: Modifier = Modifier,
-    language: AppLanguage = AppLanguage.EN
+    language: AppLanguage = LocalSahayamLang.current
 ) {
-    val strings = AppStrings.of(language)
+    val activeLang = LocalSahayamLang.current
+    val effectiveLang = if (language != AppLanguage.EN) language else activeLang
+    val strings = AppStrings.of(effectiveLang)
+    val fontFamily = if (effectiveLang == AppLanguage.EN || effectiveLang == AppLanguage.ES) JakartaFont else NotoTeluguFont
+    val text = if (effectiveLang == AppLanguage.EN || effectiveLang == AppLanguage.ES) strings.disclaimerSecondary else strings.disclaimerPrimary
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -85,27 +92,18 @@ fun DisclaimerFooter(
         border = BorderStroke(1.5.dp, DisclaimerBorder),
         shape = RoundedCornerShape(14.dp)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "⚠️ ${strings.disclaimerPrimary}",
-                fontFamily = NotoTeluguFont,
+                text = "⚠️ $text",
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                lineHeight = 22.sp,
-                color = DisclaimerInk,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = strings.disclaimerSecondary,
-                fontFamily = JakartaFont,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
+                fontSize = 14.5.sp,
+                lineHeight = 20.sp,
                 color = DisclaimerInk,
                 textAlign = TextAlign.Center
             )
@@ -224,7 +222,9 @@ fun SahayamTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Locked design system: Teal gradient curved bottom header + white circle back button on every screen
+    val lang = LocalSahayamLang.current
+    val title = pickLangPair(lang, en = titleEn, te = titleTe)
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -263,24 +263,15 @@ fun SahayamTopBar(
 
             Spacer(modifier = Modifier.width(14.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = titleTe,
-                    fontFamily = NotoTeluguFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 26.sp,
-                    lineHeight = 32.sp,
-                    color = Color.White
-                )
-                Text(
-                    text = titleEn,
-                    fontFamily = JakartaFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp,
-                    lineHeight = 19.sp,
-                    color = Color.White.copy(alpha = 0.9f)
-                )
-            }
+            Text(
+                text = title,
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
+                color = Color.White,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

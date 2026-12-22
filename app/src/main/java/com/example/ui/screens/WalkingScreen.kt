@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,9 +74,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -86,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.R
 import com.example.data.WalkLogEntity
 import com.example.sensors.WorkoutSensorTracker
 import com.example.ui.sahayam.BilingualLabel
@@ -98,6 +102,8 @@ import com.example.utils.AppLanguage
 import com.example.utils.AppStrings
 import com.example.utils.CountryMode
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.locText
+import com.example.utils.pickLangPair
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -130,6 +136,7 @@ fun WalkingScreen(
 
     val context = LocalContext.current
     val strings = AppStrings.of(language)
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
     val todayKey = HealthSafetyUtils.todayDateKey()
     val todayMinutes = remember(walkLogs, todayKey) {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -239,14 +246,14 @@ fun WalkingScreen(
         cal.add(Calendar.DAY_OF_YEAR, -offsetFromMon)
 
         val dayLabels = listOf(
-            "సోమ" to "Mon",
-            "మంగళ" to "Tue",
-            "బుధ" to "Wed",
-            "గురు" to "Thu",
-            "శుక్ర" to "Fri",
-            "శని" to "Sat",
-            "ఆది" to "Sun"
-        )
+            locText(language, "Mon", "సోమ", "सोम", "திங்", "ಸೋಮ"),
+            locText(language, "Tue", "మంగళ", "मंगल", "செவ்", "ಮಂಗಳ"),
+            locText(language, "Wed", "బుధ", "बुध", "புத", "ಬುಧ"),
+            locText(language, "Thu", "గురు", "गुरु", "வியா", "ಗುರು"),
+            locText(language, "Fri", "శుక్ర", "शुक्र", "வெள்", "ಶುಕ್ರ"),
+            locText(language, "Sat", "శని", "शनि", "சனி", "ಶನಿ"),
+            locText(language, "Sun", "ఆది", "रवि", "ஞா", "ಭಾನು")
+        ).map { it to it }
         dayLabels.mapIndexed { idx, (te, en) ->
             val key = sdf.format(cal.time)
             val isToday = key == todayStr
@@ -335,20 +342,20 @@ fun WalkingScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "నడక మరియు పరుగు",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, "Walking & Running", "నడక మరియు పరుగు", "चलना और दौड़ना", "நடை மற்றும் ஓட்டம்", "ನಡಿಗೆ ಮತ್ತು ಓಟ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 23.sp,
-                                    lineHeight = 28.sp,
+                                    fontSize = 22.sp,
+                                    lineHeight = 27.sp,
                                     color = EmPalette.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Walking & Running",
-                                    fontFamily = JakartaFont,
+                                    text = locText(language, "Daily Activity Tracker", "రోజువారీ వ్యాయామం", "दैनिक गतिविधि ट्रैकर", "தினசரி உடற்பயிற்சி", "ದೈನಂದಿನ ಚಟುವಟಿಕೆ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.5.sp,
                                     color = EmPalette.Mint
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
@@ -369,8 +376,8 @@ fun WalkingScreen(
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
-                                            text = "30 నిమిషాల లక్ష్యం  |  30 min Goal",
-                                            fontFamily = NotoTeluguFont,
+                                            text = locText(language, "30 min Goal", "30 నిమిషాల లక్ష్యం", "30 मिनट का लक्ष्य", "30 நிமிட இலக்கு", "30 ನಿಮಿಷ ಗುರಿ"),
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 12.sp,
                                             color = EmPalette.White
@@ -379,15 +386,19 @@ fun WalkingScreen(
                                 }
                             }
 
-                            IconButton(
+                            Surface(
                                 onClick = { showTipDialog = true },
+                                shape = CircleShape,
+                                color = EmPalette.White,
+                                border = BorderStroke(1.5.dp, EmPalette.Mint),
+                                shadowElevation = 2.dp,
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Info,
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_walking_shoes_icon_1797933515972),
                                     contentDescription = "Walking Goal Info",
-                                    tint = EmPalette.Mint,
-                                    modifier = Modifier.size(26.dp)
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
                                 )
                             }
                         }
@@ -455,8 +466,8 @@ fun WalkingScreen(
                                         )
                                     }
                                     Text(
-                                        text = "నిమిషాలు / min",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(language, "min", "నిమిషాలు", "मिनट", "நிமிடம்", "ನಿಮಿಷ"),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.5.sp,
                                         color = EmPalette.Muted
@@ -478,8 +489,8 @@ fun WalkingScreen(
                                                 modifier = Modifier.size(11.dp)
                                             )
                                             Text(
-                                                text = "$progressPercent% పూర్తయింది",
-                                                fontFamily = NotoTeluguFont,
+                                                text = "$progressPercent% " + locText(language, "done", "పూర్తయింది", "पूर्ण", "முடிந்தது", "ಪೂರ್ಣ"),
+                                                fontFamily = fontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 9.5.sp,
                                                 color = EmPalette.Deep
@@ -505,8 +516,8 @@ fun WalkingScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "సమయం | Timer",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(language, "Timer", "సమయం", "टाइमर", "நேரம்", "ಸಮಯ"),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 12.5.sp,
                                         color = EmPalette.Muted
@@ -529,13 +540,13 @@ fun WalkingScreen(
                                 ) {
                                     Text(
                                         text = if (remainingMinutes == 0) {
-                                            "లక్ష్యం పూర్తయింది | Done!"
+                                            locText(language, "Goal Done!", "లక్ష్యం పూర్తయింది!", "लक्ष्य पूरा!", "இலக்கு முடிந்தது!", "ಗುರಿ ಪೂರ್ಣ!")
                                         } else {
-                                            "ఇంకా $remainingMinutes నిమి | $remainingMinutes min left"
+                                            locText(language, "$remainingMinutes min left", "ఇంకా $remainingMinutes నిమి", "$remainingMinutes मिनट शेष", "$remainingMinutes நிமி மீதம்", "$remainingMinutes ನಿಮಿ ಬಾಕಿ")
                                         },
-                                        fontFamily = NotoTeluguFont,
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.sp,
                                         color = EmPalette.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -565,8 +576,8 @@ fun WalkingScreen(
                                     }
                                     Column {
                                         Text(
-                                            text = "అడుగులు | Steps",
-                                            fontFamily = NotoTeluguFont,
+                                            text = locText(language, "Steps", "అడుగులు", "कदम", "அடிகள்", "ಹೆಜ್ಜೆಗಳು"),
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 11.5.sp,
                                             color = EmPalette.Muted
@@ -600,7 +611,7 @@ fun WalkingScreen(
                         icon = Icons.Rounded.LocationOn,
                         value = String.format(Locale.US, "%.2f", distanceKm),
                         unit = "km",
-                        label = "దూరం | Distance",
+                        label = locText(language, "Distance", "దూరం", "दूरी", "தூரம்", "ದೂರ"),
                         bgColor = EmPalette.Mint,
                         modifier = Modifier.weight(1f)
                     )
@@ -608,7 +619,7 @@ fun WalkingScreen(
                         icon = Icons.Rounded.Speed,
                         value = String.format(Locale.US, "%.1f", sensorSnapshot.gpsSpeedKmh),
                         unit = "km/h",
-                        label = "వేగం | Speed",
+                        label = locText(language, "Speed", "వేగం", "गति", "வேகம்", "ವೇಗ"),
                         bgColor = EmPalette.CardCream,
                         modifier = Modifier.weight(1f)
                     )
@@ -616,7 +627,7 @@ fun WalkingScreen(
                         icon = Icons.Rounded.LocalFireDepartment,
                         value = "$calories",
                         unit = "kcal",
-                        label = "క్యాలరీలు | Cal",
+                        label = locText(language, "Calories", "క్యాలరీలు", "कैलोरी", "கலோரிகள்", "ಕ್ಯಾಲೋರಿ"),
                         bgColor = EmPalette.CardPeach,
                         modifier = Modifier.weight(1f)
                     )
@@ -642,8 +653,12 @@ fun WalkingScreen(
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
                             Text(
-                                text = if (isRun) "పరుగు నడుస్తోంది... | Running live" else "నడక నడుస్తోంది... | Walking live",
-                                fontFamily = NotoTeluguFont,
+                                text = if (isRun) {
+                                    locText(language, "Running live...", "పరుగు నడుస్తోంది...", "दौड़ जारी है...", "ஓட்டம் நடக்கிறது...", "ಓಟ ನಡೆಯುತ್ತಿದೆ...")
+                                } else {
+                                    locText(language, "Walking live...", "నడక నడుస్తోంది...", "चलना जारी है...", "நடை நடக்கிறது...", "ನಡಿಗೆ ನಡೆಯುತ್ತಿದೆ...")
+                                },
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = EmPalette.Deep,
@@ -721,24 +736,16 @@ fun WalkingScreen(
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "నడక ప్రారంభించండి",
-                                            fontFamily = NotoTeluguFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.5.sp,
-                                            lineHeight = 16.sp,
-                                            color = EmPalette.White,
-                                            maxLines = 2
-                                        )
-                                        Text(
-                                            text = "Start Walk",
-                                            fontFamily = JakartaFont,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 11.5.sp,
-                                            color = EmPalette.White.copy(alpha = 0.9f)
-                                        )
-                                    }
+                                    Text(
+                                        text = locText(language, "Start Walk", "నడక ప్రారంభించండి", "चलना शुरू करें", "நடையைத் தொடங்கு", "ನಡಿಗೆ ಪ್ರಾರಂಭಿಸಿ"),
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        lineHeight = 18.sp,
+                                        color = EmPalette.White,
+                                        maxLines = 2,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
 
@@ -773,24 +780,16 @@ fun WalkingScreen(
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "పరుగు ప్రారంభించండి",
-                                            fontFamily = NotoTeluguFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.5.sp,
-                                            lineHeight = 16.sp,
-                                            color = EmPalette.Deep,
-                                            maxLines = 2
-                                        )
-                                        Text(
-                                            text = "Start Run",
-                                            fontFamily = JakartaFont,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 11.5.sp,
-                                            color = EmPalette.Muted
-                                        )
-                                    }
+                                    Text(
+                                        text = locText(language, "Start Run", "పరుగు ప్రారంభించండి", "दौड़ना शुरू करें", "ஓட்டத்தைத் தொடங்கு", "ಓಟ ಪ್ರಾರಂಭಿಸಿ"),
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        lineHeight = 18.sp,
+                                        color = EmPalette.Deep,
+                                        maxLines = 2,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                         contentDescription = null,
@@ -857,8 +856,8 @@ fun WalkingScreen(
                                 color = EmPalette.Mint
                             ) {
                                 Text(
-                                    text = "7 రోజులు | 7 Days",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, "7 Days", "7 రోజులు", "7 दिन", "7 நாட்கள்", "7 ದಿನಗಳು"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.5.sp,
                                     color = EmPalette.Deep,
@@ -927,17 +926,9 @@ fun WalkingScreen(
 
                                     Text(
                                         text = day.teLabel,
-                                        fontFamily = NotoTeluguFont,
+                                        fontFamily = fontFamily,
                                         fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 10.sp,
-                                        color = if (day.isToday) EmPalette.Deep else EmPalette.Muted,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = day.enLabel,
-                                        fontFamily = JakartaFont,
-                                        fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 10.5.sp,
                                         color = if (day.isToday) EmPalette.Deep else EmPalette.Muted,
                                         maxLines = 1
                                     )
@@ -984,25 +975,26 @@ fun WalkingScreen(
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "ఈరోజు ఆరోగ్య చిట్కా  |  Today's Health Tip",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Today's Health Tip", "ఈరోజు ఆరోగ్య చిట్కా", "आज का स्वास्थ्य सुझाव", "இன்றைய ஆரோக்கிய குறிப்பு", "ಇಂದಿನ ಆರೋಗ್ಯ ಸಲಹೆ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.5.sp,
                                 color = EmPalette.Primary
                             )
                             Text(
-                                text = "భోజనం తర్వాత 10 నిమిషాల నడక చాలా మంచిది.",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(
+                                    language,
+                                    en = "A 10-minute walk after meals is helpful.",
+                                    te = "భోజనం తర్వాత 10 నిమిషాల నడక చాలా మంచిది.",
+                                    hi = "भोजन के बाद 10 मिनट की सैर लाभदायक है।",
+                                    ta = "உணவுக்குப் பின் 10 நிமிட நடை நல்லது.",
+                                    kn = "ಊಟದ ನಂತರ 10 ನಿಮಿಷ ನಡಿಗೆ ಉತ್ತಮ."
+                                ),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.5.sp,
+                                fontSize = 14.sp,
                                 lineHeight = 19.sp,
                                 color = EmPalette.Deep
-                            )
-                            Text(
-                                text = "A 10-minute walk after meals is helpful.",
-                                fontFamily = JakartaFont,
-                                fontSize = 11.5.sp,
-                                color = EmPalette.Muted
                             )
                         }
                         Box(
@@ -1081,8 +1073,8 @@ fun WalkingScreen(
                                     .testTag("walk_manual_minutes_input"),
                                 placeholder = {
                                     Text(
-                                        text = "నిమిషాలు (ఉదా. 20) / min",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(language, "Minutes (e.g. 20)", "నిమిషాలు (ఉదా. 20)", "मिनट (जैसे 20)", "நிமிடங்கள் (எ.கா. 20)", "ನಿಮಿಷಗಳು (ಉದಾ. 20)"),
+                                        fontFamily = fontFamily,
                                         fontSize = 13.5.sp,
                                         color = EmPalette.Muted
                                     )
@@ -1100,8 +1092,8 @@ fun WalkingScreen(
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
-                                            text = "నిమి.",
-                                            fontFamily = NotoTeluguFont,
+                                            text = locText(language, "min", "నిమి.", "मिनट", "நிமி.", "ನಿಮಿ."),
+                                            fontFamily = fontFamily,
                                             fontSize = 12.sp,
                                             color = EmPalette.Muted
                                         )
@@ -1201,9 +1193,11 @@ fun WalkingScreen(
                                     )
                                 }
                                 Column {
+                                    val minWord = locText(language, "min", "నిమిషాలు", "मिनट", "நிமிடங்கள்", "ನಿಮಿಷಗಳು")
+                                    val stepsWord = locText(language, "steps", "అడుగులు", "कदम", "அடிகள்", "ಹೆಜ್ಜೆಗಳು")
                                     Text(
-                                        text = "${log.minutes} నిమిషాలు / min" + if (log.steps > 0) " • ${log.steps} steps" else "",
-                                        fontFamily = NotoTeluguFont,
+                                        text = "${log.minutes} $minWord" + if (log.steps > 0) " • ${log.steps} $stepsWord" else "",
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = EmPalette.Ink
@@ -1253,8 +1247,15 @@ fun WalkingScreen(
             },
             text = {
                 Text(
-                    text = strings.walkingTip + "\n\nభోజనం తర్వాత 10 నిమిషాల నెమ్మదిగా నడక షుగర్ మరియు బిపి నియంత్రణలో ఉంచుతుంది.",
-                    fontFamily = NotoTeluguFont,
+                    text = locText(
+                        language,
+                        en = "A gentle 10-minute walk after meals helps keep blood sugar and blood pressure steady.",
+                        te = "భోజనం తర్వాత 10 నిమిషాల నెమ్మదిగా నడక షుగర్ మరియు బీపీ నియంత్రణలో ఉంచుతుంది.",
+                        hi = "भोजन के बाद 10 मिनट की हल्की सैर शुगर और बीपी को संतुलित रखती है।",
+                        ta = "உணவுக்குப் பின் 10 நிமிட மெதுவான நடை சர்க்கரை மற்றும் ரத்த அழுத்தத்தைக் கட்டுப்படுத்தும்.",
+                        kn = "ಊಟದ ನಂತರ 10 ನಿಮಿಷಗಳ ನಿಧಾನ ನಡಿಗೆ ಶುಗರ್ ಮತ್ತು ಬಿಪಿ ನಿಯಂತ್ರಣದಲ್ಲಿಡುತ್ತದೆ."
+                    ),
+                    fontFamily = fontFamily,
                     fontSize = 14.5.sp,
                     lineHeight = 22.sp,
                     color = EmPalette.Ink
@@ -1263,8 +1264,8 @@ fun WalkingScreen(
             confirmButton = {
                 TextButton(onClick = { showTipDialog = false }) {
                     Text(
-                        text = "సరే / OK",
-                        fontFamily = NotoTeluguFont,
+                        text = locText(language, "OK", "సరే", "ठीक है", "சரி", "ಸರಿ"),
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
                         color = EmPalette.Primary
                     )

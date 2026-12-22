@@ -5,6 +5,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -44,12 +46,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.BpLogEntity
 import com.example.data.DemoDoctor
 import com.example.data.EmergencyCardEntity
@@ -78,6 +84,8 @@ import com.example.ui.theme.WarmPaperBg
 import com.example.utils.AppLanguage
 import com.example.utils.AppStrings
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.locText
+import com.example.utils.pickLangPair
 import java.net.URLEncoder
 
 @Composable
@@ -95,12 +103,20 @@ fun TelemedicineScreen(
 
     val context = LocalContext.current
     val strings = AppStrings.of(language)
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
     val doctors = Phase3DemoData.demoDoctors
 
     var selectedDoctor by remember { mutableStateOf<DemoDoctor>(doctors.first()) }
-    val dateOptions = listOf("ఈరోజు / Today", "రేపు / Tomorrow", "ఎల్లుండి / +2 Days")
+    val dateOptions = remember(language) {
+        listOf(
+            locText(language, "Today", "ఈరోజు", "आज", "இன்று", "ಇಂದು"),
+            locText(language, "Tomorrow", "రేపు", "कल", "நாளை", "ನಾಳೆ"),
+            locText(language, "+2 Days", "ఎల్లుండి", "परसों", "+2 நாட்கள்", "ನಾಡಿದ್ದು")
+        )
+    }
     val slotOptions = listOf("09:30 AM", "11:00 AM", "04:00 PM", "06:00 PM")
-    var selectedDate by remember { mutableStateOf(dateOptions.first()) }
+    var selectedDateIndex by remember { mutableStateOf(0) }
+    val selectedDate = dateOptions.getOrElse(selectedDateIndex) { dateOptions.first() }
     var selectedSlot by remember { mutableStateOf(slotOptions.first()) }
     var justBookedBanner by remember { mutableStateOf<String?>(null) }
 
@@ -143,8 +159,8 @@ fun TelemedicineScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "⚠️ ఇది demo booking మాత్రమే / Demo booking only.",
-                        fontFamily = NotoTeluguFont,
+                        text = "⚠️ " + locText(language, "Demo booking only.", "ఇది demo booking మాత్రమే.", "यह केवल डेमो बुकिंग है।", "இது மாதிரி முன்பதிவு மட்டுமே.", "ಇದು ಡೆಮೊ ಬುಕಿಂಗ್ ಮಾತ್ರ."),
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         color = CautionAmber,
@@ -171,14 +187,14 @@ fun TelemedicineScreen(
                                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MedGreenDark, modifier = Modifier.size(26.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "బుకింగ్ ఖరారైంది / Reminder Saved",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(language, "Booking Reminder Saved", "బుకింగ్ ఖరారైంది", "बुकिंग रिमाइंडर सेव", "முன்பதிவு சேமிக்கப்பட்டது", "ಬುಕಿಂಗ್ ಉಳಿಸಲಾಗಿದೆ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 18.sp,
                                     color = MedGreenDark
                                 )
                             }
-                            Text(text = banner, fontFamily = JakartaFont, fontSize = 14.sp, color = InkPrimary)
+                            Text(text = banner, fontFamily = fontFamily, fontSize = 14.sp, color = InkPrimary)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
                                     onClick = { sendReportSummary() },
@@ -192,8 +208,8 @@ fun TelemedicineScreen(
                                     Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "రిపోర్ట్ పంపండి",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(language, "Send Report", "రిపోర్ట్ పంపండి", "रिपोर्ट भेजें", "அறிக்கை அனுப்பு", "ವರದಿ ಕಳುಹಿಸಿ"),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = Color.White
@@ -216,8 +232,8 @@ fun TelemedicineScreen(
 
             item {
                 Text(
-                    text = "డాక్టర్ ని ఎంచుకోండి / Select Doctor",
-                    fontFamily = NotoTeluguFont,
+                    text = locText(language, "Select Doctor", "డాక్టర్ ని ఎంచుకోండి", "डॉक्टर चुनें", "மருத்துவரைத் தேர்க", "ವೈದ್ಯರನ್ನು ಆಯ್ಕೆಮಾಡಿ"),
+                    fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
                     color = InkPrimary
@@ -237,23 +253,30 @@ fun TelemedicineScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocalHospital,
-                                contentDescription = null,
-                                tint = BpBlueDark,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                border = BorderStroke(1.5.dp, if (isSelected) BpBlue else BorderStone),
+                                modifier = Modifier.size(54.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_doctor_consult_icon_1797933518463),
+                                    contentDescription = doc.nameEn,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = doc.nameTe,
-                                    fontFamily = NotoTeluguFont,
+                                    text = pickLangPair(language, doc.nameEn, doc.nameTe),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 19.sp,
                                     color = InkPrimary
                                 )
                                 Text(
-                                    text = "${doc.nameEn} • ${doc.specialityEn}",
+                                    text = doc.specialityEn,
                                     fontFamily = JakartaFont,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp,
@@ -262,8 +285,8 @@ fun TelemedicineScreen(
                             }
                         }
                         Text(
-                            text = "భాషలు: ${doc.languages}",
-                            fontFamily = NotoTeluguFont,
+                            text = locText(language, "Languages: ", "భాషలు: ", "भाषाएं: ", "மொழிகள்: ", "ಭಾಷೆಗಳು: ") + doc.languages,
+                            fontFamily = fontFamily,
                             fontSize = 14.sp,
                             color = InkPrimary
                         )
@@ -272,15 +295,15 @@ fun TelemedicineScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "ఫీజు / Fee: ${doc.feeLabel}",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Fee: ", "ఫీజు: ", "शुल्क: ", "கட்டணம்: ", "ಶುಲ್ಕ: ") + doc.feeLabel,
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = MedGreenDark
                             )
                             Text(
-                                text = "Next: ${doc.nextAvailable}",
-                                fontFamily = JakartaFont,
+                                text = locText(language, "Next: ", "తదుపరి: ", "अगला: ", "அடுத்து: ", "ಮುಂದಿನ: ") + doc.nextAvailable,
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
                                 color = BpBlueDark
@@ -305,8 +328,8 @@ fun TelemedicineScreen(
                             Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = BpBlue)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "తేదీ & సమయం / Date & Time",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Date & Time", "తేదీ & సమయం", "तिथि और समय", "தேதி மற்றும் நேரம்", "ದಿನಾಂಕ ಮತ್ತು ಸಮಯ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp,
                                 color = InkPrimary
@@ -316,10 +339,10 @@ fun TelemedicineScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            dateOptions.forEach { d ->
-                                val active = selectedDate == d
+                            dateOptions.forEachIndexed { idx, d ->
+                                val active = selectedDateIndex == idx
                                 Surface(
-                                    onClick = { selectedDate = d },
+                                    onClick = { selectedDateIndex = idx },
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 52.dp),
@@ -330,9 +353,9 @@ fun TelemedicineScreen(
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
                                         Text(
                                             text = d,
-                                            fontFamily = NotoTeluguFont,
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
+                                            fontSize = 13.5.sp,
                                             color = if (active) Color.White else InkPrimary
                                         )
                                     }
@@ -370,13 +393,14 @@ fun TelemedicineScreen(
 
                         Button(
                             onClick = {
+                                val docLabel = pickLangPair(language, selectedDoctor.nameEn, selectedDoctor.nameTe)
                                 onBookDoctor(
-                                    "${selectedDoctor.nameTe} / ${selectedDoctor.nameEn}",
+                                    docLabel,
                                     selectedDoctor.specialityEn,
                                     selectedDate,
                                     selectedSlot
                                 )
-                                justBookedBanner = "${selectedDoctor.nameEn} • $selectedDate • $selectedSlot"
+                                justBookedBanner = "$docLabel • $selectedDate • $selectedSlot"
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -386,8 +410,8 @@ fun TelemedicineScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = BpBlue)
                         ) {
                             Text(
-                                text = "బుక్ చేయండి / Book Appointment",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Book Appointment", "బుక్ చేయండి", "अपॉइंटमेंट बुक करें", "முன்பதிவு செய்க", "ಬುಕ್ ಮಾಡಿ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 19.sp,
                                 color = Color.White
@@ -404,8 +428,8 @@ fun TelemedicineScreen(
                             Icon(Icons.Rounded.Send, contentDescription = null, tint = BpBlueDark, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "రిపోర్ట్ పంపండి / Send Report Before Call",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(language, "Send Report Before Call", "కాల్ ముందు రిపోర్ట్ పంపండి", "कॉल से पहले रिपोर्ट भेजें", "அழைப்புக்கு முன் அறிக்கை அனுப்பு", "ಕರೆಗೆ ಮುಂಚೆ ವರದಿ ಕಳುಹಿಸಿ"),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 color = BpBlueDark
@@ -418,8 +442,8 @@ fun TelemedicineScreen(
             if (bookings.isNotEmpty()) {
                 item {
                     Text(
-                        text = "నా అపాయింట్‌మెంట్లు / Saved Bookings",
-                        fontFamily = NotoTeluguFont,
+                        text = locText(language, "Saved Bookings", "నా అపాయింట్‌మెంట్లు", "मेरी बुकिंग", "சேமித்த முன்பதிவுகள்", "ಉಳಿಸಿದ ಬುಕಿಂಗ್‌ಗಳು"),
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 19.sp,
                         color = InkPrimary

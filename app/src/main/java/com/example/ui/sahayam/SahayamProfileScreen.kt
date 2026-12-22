@@ -3,7 +3,9 @@ package com.example.ui.sahayam
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,9 +63,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,6 +76,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.R
 import com.example.data.MpinVerifyResult
 import com.example.data.OtpVerifyResult
 import com.example.data.SahayamFamilyMember
@@ -189,9 +195,30 @@ fun SahayamProfileScreen(
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MetricBox(s.profileBlood, user.bloodGroup, Modifier.weight(1f), bgColor = EmPalette.AlertTint, valueColor = EmPalette.AlertRed)
-                    MetricBox(s.profileWeight, "${user.weightKg} kg", Modifier.weight(1f), bgColor = EmPalette.Mint, valueColor = EmPalette.Ink)
-                    MetricBox(s.profileHeight, "${user.heightCm} cm", Modifier.weight(1f), bgColor = EmPalette.CardPeach, valueColor = EmPalette.Ink)
+                    MetricBox(
+                        label = s.profileBlood,
+                        value = user.bloodGroup,
+                        modifier = Modifier.weight(1f),
+                        bgColor = EmPalette.AlertTint,
+                        valueColor = EmPalette.AlertRed,
+                        imageRes = R.drawable.img_emergency_blood_1797932585205
+                    )
+                    MetricBox(
+                        label = s.profileWeight,
+                        value = "${user.weightKg} kg",
+                        modifier = Modifier.weight(1f),
+                        bgColor = EmPalette.Mint,
+                        valueColor = EmPalette.Ink,
+                        imageRes = R.drawable.img_weight_scale_icon_1797933539572
+                    )
+                    MetricBox(
+                        label = s.profileHeight,
+                        value = "${user.heightCm} cm",
+                        modifier = Modifier.weight(1f),
+                        bgColor = EmPalette.CardPeach,
+                        valueColor = EmPalette.Ink,
+                        imageRes = R.drawable.img_elder_avatar_1797827054360
+                    )
                 }
             }
         }
@@ -312,23 +339,24 @@ fun SahayamProfileScreen(
         // Profile Action Rows (Pure Single-Language + Emoji Icons)
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                ProfileRow(Icons.Rounded.Badge, s.profileEmergencyCard, onOpenEmergencyCard)
+                ProfileRow(Icons.Rounded.Badge, s.profileEmergencyCard, onOpenEmergencyCard, imageRes = R.drawable.img_health_shield_1797913273586)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.Rounded.Groups, s.profileFamilyCode, onOpenFamilyShare)
+                ProfileRow(Icons.Rounded.Groups, s.profileFamilyCode, onOpenFamilyShare, imageRes = R.drawable.img_family_group_icon_1797933515877)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.Rounded.CardGiftcard, s.profileReferral, onOpenReferral)
+                ProfileRow(Icons.Rounded.CardGiftcard, s.profileReferral, onOpenReferral, imageRes = R.drawable.img_referral_gift_icon_1797933518467)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.Rounded.WorkspacePremium, s.profileUpgrade, onOpenUpgrade)
+                ProfileRow(Icons.Rounded.WorkspacePremium, s.profileUpgrade, onOpenUpgrade, imageRes = R.drawable.img_premium_crown_icon_1797933539328)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
                 ProfileRow(
                     icon = Icons.Rounded.Lock,
                     label = "${s.mpinProfileRow} (${if (hasMpin) s.mpinStatusOn else s.mpinStatusOff})",
-                    onClick = { showMpinDialog = true }
+                    onClick = { showMpinDialog = true },
+                    imageRes = R.drawable.img_lock_pin_icon_1797933539198
                 )
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.Rounded.Settings, s.profileSettings, onOpenSettings)
+                ProfileRow(Icons.Rounded.Settings, s.profileSettings, onOpenSettings, imageRes = R.drawable.img_settings_gear_icon_1797933543238)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
-                ProfileRow(Icons.AutoMirrored.Rounded.HelpOutline, s.profileHelp, { showHelpDialog = true })
+                ProfileRow(Icons.AutoMirrored.Rounded.HelpOutline, s.profileHelp, { showHelpDialog = true }, imageRes = R.drawable.img_help_support_icon_1797933568228)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = EmPalette.Border)
                 ProfileRow(Icons.AutoMirrored.Rounded.Logout, s.profileLogout, { showLogoutConfirm = true }, isDanger = true)
             }
@@ -448,21 +476,44 @@ private fun MetricBox(
     value: String,
     modifier: Modifier = Modifier,
     bgColor: androidx.compose.ui.graphics.Color = EmPalette.Mint,
-    valueColor: androidx.compose.ui.graphics.Color = EmPalette.Ink
+    valueColor: androidx.compose.ui.graphics.Color = EmPalette.Ink,
+    @DrawableRes imageRes: Int? = null
 ) {
     Column(
         modifier = modifier
             .background(bgColor, RoundedCornerShape(14.dp))
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(value, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = valueColor)
+        if (imageRes != null) {
+            Surface(
+                shape = CircleShape,
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
+                modifier = Modifier.size(34.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = imageRes),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            }
+        }
+        Text(value, fontFamily = JakartaFont, fontWeight = FontWeight.ExtraBold, fontSize = 16.5.sp, color = valueColor)
         Text(label, fontFamily = NotoTeluguFont, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = EmPalette.Deep)
     }
 }
 
 @Composable
-private fun ProfileRow(icon: ImageVector, label: String, onClick: () -> Unit, isDanger: Boolean = false) {
+private fun ProfileRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    isDanger: Boolean = false,
+    @DrawableRes imageRes: Int? = null
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -477,9 +528,23 @@ private fun ProfileRow(icon: ImageVector, label: String, onClick: () -> Unit, is
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f)
         ) {
-            Surface(shape = CircleShape, color = if (isDanger) EmPalette.AlertTint else EmPalette.IconYellow, modifier = Modifier.size(40.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = if (isDanger) EmPalette.AlertRed else EmPalette.Deep, modifier = Modifier.size(20.dp))
+            Surface(
+                shape = CircleShape,
+                color = if (isDanger) EmPalette.AlertTint else EmPalette.IconYellow,
+                border = if (imageRes != null) BorderStroke(1.dp, EmPalette.Border) else null,
+                modifier = Modifier.size(44.dp)
+            ) {
+                if (imageRes != null) {
+                    Image(
+                        painter = painterResource(id = imageRes),
+                        contentDescription = label,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                    )
+                } else {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, null, tint = if (isDanger) EmPalette.AlertRed else EmPalette.Deep, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
             Text(

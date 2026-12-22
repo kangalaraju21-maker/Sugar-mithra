@@ -382,7 +382,20 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     profilePhotoPath = profilePhotoPath,
                     onUpdateProfilePhoto = viewModel::updateProfilePhoto,
                     onRemoveProfilePhoto = viewModel::removeProfilePhoto,
-                    onSelectLanguage = viewModel::selectLanguage,
+                    onSelectLanguage = { newLang ->
+                        viewModel.selectLanguage(newLang)
+                        val langName = when (newLang) {
+                            AppLanguage.TE -> "Telugu"
+                            AppLanguage.HI -> "Hindi"
+                            AppLanguage.TA -> "Tamil"
+                            AppLanguage.KN -> "Kannada"
+                            AppLanguage.ES -> "Spanish"
+                            else -> "English"
+                        }
+                        val updated = current.copy(language = langName)
+                        userStore.saveUser(updated)
+                        activeUser = updated
+                    },
                     onSelectCountryMode = viewModel::selectCountryMode,
                     onSelectWeightLbs = viewModel::selectWeightUnitLbs,
                     onChangePin = viewModel::startChangePin,

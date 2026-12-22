@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -57,15 +59,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.ReferralRecord
 import com.example.data.ReferralStore
 import com.example.ui.sahayam.BilingualLabel
@@ -220,17 +225,16 @@ fun ReferralScreen(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = EmPalette.White.copy(alpha = 0.16f),
-                                modifier = Modifier.size(44.dp)
+                                color = EmPalette.White,
+                                border = BorderStroke(1.5.dp, ReferralGold),
+                                modifier = Modifier.size(46.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CardGiftcard,
-                                        contentDescription = null,
-                                        tint = EmPalette.IconYellow,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_referral_gift_icon_1797933518467),
+                                    contentDescription = s.refTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
                             }
                         }
                     }
@@ -254,18 +258,17 @@ fun ReferralScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Surface(
-                                shape = CircleShape,
-                                color = EmPalette.IconYellow,
-                                modifier = Modifier.size(48.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                color = EmPalette.White,
+                                border = BorderStroke(1.5.dp, ReferralGold),
+                                modifier = Modifier.size(56.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CardGiftcard,
-                                        contentDescription = null,
-                                        tint = EmPalette.Deep,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_referral_gift_icon_1797933518467),
+                                    contentDescription = s.refHeroTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(

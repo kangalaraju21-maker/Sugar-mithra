@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -53,16 +54,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.ReferralStore
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.sahayam.BilingualLabel
@@ -295,17 +300,16 @@ fun FamilyPlusScreen(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = EmPalette.White.copy(alpha = 0.16f),
-                                modifier = Modifier.size(44.dp)
+                                color = EmPalette.White,
+                                border = BorderStroke(1.5.dp, UpgradeGold),
+                                modifier = Modifier.size(46.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.WorkspacePremium,
-                                        contentDescription = null,
-                                        tint = EmPalette.IconYellow,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_premium_crown_icon_1797933539328),
+                                    contentDescription = s.upgTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
                             }
                         }
                     }
@@ -338,18 +342,17 @@ fun FamilyPlusScreen(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Surface(
-                                        shape = CircleShape,
-                                        color = EmPalette.IconYellow,
-                                        modifier = Modifier.size(44.dp)
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = EmPalette.White,
+                                        border = BorderStroke(1.5.dp, UpgradeGold),
+                                        modifier = Modifier.size(50.dp)
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.WorkspacePremium,
-                                                contentDescription = "Family Plus",
-                                                tint = EmPalette.Deep,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
+                                        Image(
+                                            painter = painterResource(id = R.drawable.img_premium_crown_icon_1797933539328),
+                                            contentDescription = "Family Plus",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
                                     }
                                     Text(
                                         text = s.upgHeroName,

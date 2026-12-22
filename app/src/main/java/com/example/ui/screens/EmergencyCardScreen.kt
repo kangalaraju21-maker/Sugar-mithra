@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,23 +41,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.HealthAndSafety
-import androidx.compose.material.icons.rounded.MedicalServices
-import androidx.compose.material.icons.rounded.Medication
-import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,9 +76,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -94,6 +90,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.example.R
 import com.example.data.EmergencyCardEntity
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.sahayam.EmPalette
@@ -101,7 +98,11 @@ import com.example.ui.sahayam.EmeraldBottomNav
 import com.example.ui.sahayam.SahayamTab
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
+import com.example.utils.AppLanguage
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.LocalSahayamLang
+import com.example.utils.loc
+import com.example.utils.locText
 import java.io.File
 import java.io.FileOutputStream
 
@@ -132,6 +133,8 @@ fun EmergencyCardScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
+    val lang = LocalSahayamLang.current
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     var isEditing by remember { mutableStateOf(false) }
     var showQrDialog by remember { mutableStateOf(false) }
 
@@ -152,7 +155,7 @@ fun EmergencyCardScreen(
 
     val bloodGroups = listOf("A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-")
     val activeEmergencyNum = card.emergencyNumber.ifBlank { "108" }
-    val qrPayload = remember(card) { buildEmergencyCardSummary(card) }
+    val qrPayload = remember(card, lang) { buildEmergencyCardSummary(card, lang) }
 
     Box(
         modifier = Modifier
@@ -256,15 +259,17 @@ fun EmergencyCardScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "పేరు / Name",
-                                            fontFamily = NotoTeluguFont,
+                                            text = locText(lang, en = "Name", te = "పేరు", hi = "नाम", ta = "பெயர்", kn = "ಹೆಸರು"),
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 12.sp,
                                             color = EmPalette.Muted
                                         )
                                         Text(
-                                            text = card.name.ifBlank { "నమోదు కాలేదు" },
-                                            fontFamily = NotoTeluguFont,
+                                            text = card.name.ifBlank {
+                                                locText(lang, en = "Not set", te = "నమోదు కాలేదు", hi = "दर्ज नहीं", ta = "பதிவு இல்லை", kn = "ದಾಖಲಾಗಿಲ್ಲ")
+                                            },
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 23.sp,
                                             lineHeight = 27.sp,
@@ -313,19 +318,19 @@ fun EmergencyCardScreen(
                                             )
                                             Column {
                                                 Text(
-                                                    text = "ఆరోగ్య గుర్తింపు కార్డు",
-                                                    fontFamily = NotoTeluguFont,
+                                                    text = locText(
+                                                        lang,
+                                                        en = "Health ID • Sahayam",
+                                                        te = "ఆరోగ్య గుర్తింపు కార్డు",
+                                                        hi = "स्वास्थ्य पहचान कार्ड",
+                                                        ta = "சுகாதார அடையாள அட்டை",
+                                                        kn = "ಆರೋಗ್ಯ ಗುರುತಿನ ಕಾರ್ಡ್"
+                                                    ),
+                                                    fontFamily = fontFamily,
                                                     fontWeight = FontWeight.SemiBold,
                                                     fontSize = 11.sp,
                                                     color = EmPalette.Deep,
                                                     lineHeight = 13.sp
-                                                )
-                                                Text(
-                                                    text = "Health ID • Sahayam",
-                                                    fontFamily = JakartaFont,
-                                                    fontSize = 10.sp,
-                                                    color = EmPalette.Muted,
-                                                    lineHeight = 12.sp
                                                 )
                                             }
                                         }
@@ -350,21 +355,13 @@ fun EmergencyCardScreen(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = EmPalette.White,
-                                                shadowElevation = 1.dp,
-                                                modifier = Modifier.size(28.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Bloodtype,
-                                                        contentDescription = null,
-                                                        tint = EmergencyRedBright,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
+                                            EmergencyImageMedallion(
+                                                imageRes = R.drawable.img_emergency_blood_1797932585205,
+                                                contentDescription = locText(lang, en = "Blood group", te = "రక్తం గ్రూపు", hi = "रक्त समूह", ta = "இரத்த வகை", kn = "ರಕ್ತದ ಗುಂಪು"),
+                                                size = 40.dp,
+                                                borderColor = EmergencyRedBorder.copy(alpha = 0.5f),
+                                                borderWidth = 1.2.dp
+                                            )
                                             Text(
                                                 text = card.bloodGroup.ifBlank { "--" },
                                                 fontFamily = JakartaFont,
@@ -374,8 +371,8 @@ fun EmergencyCardScreen(
                                                 maxLines = 1
                                             )
                                             Text(
-                                                text = "రక్తం / Blood",
-                                                fontFamily = NotoTeluguFont,
+                                                text = locText(lang, en = "Blood", te = "రక్తం", hi = "रक्त", ta = "இரத்தம்", kn = "ರಕ್ತ"),
+                                                fontFamily = fontFamily,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 10.5.sp,
                                                 color = EmergencyRedDark,
@@ -391,18 +388,18 @@ fun EmergencyCardScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     ConditionMintTile(
-                                        icon = Icons.Rounded.Bloodtype,
-                                        labelTe = "షుగర్ ఉందా",
-                                        labelEn = "Sugar",
+                                        imageRes = R.drawable.img_sugar_icon_1797827055743,
+                                        label = locText(lang, en = "Sugar", te = "షుగర్ ఉందా", hi = "शुगर", ta = "சர்க்கரை", kn = "ಶುಗರ್"),
                                         yes = card.hasSugar,
+                                        lang = lang,
                                         bgColor = EmPalette.Mint,
                                         modifier = Modifier.weight(1f)
                                     )
                                     ConditionMintTile(
-                                        icon = Icons.Rounded.MonitorHeart,
-                                        labelTe = "బీపీ ఉందా",
-                                        labelEn = "BP",
+                                        imageRes = R.drawable.img_bp_icon_1797827056471,
+                                        label = locText(lang, en = "BP", te = "బీపీ ఉందా", hi = "बीपी", ta = "பிபி", kn = "ಬಿಪಿ"),
                                         yes = card.hasBp,
+                                        lang = lang,
                                         bgColor = EmPalette.CardCream,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -416,25 +413,26 @@ fun EmergencyCardScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column {
+                                        val noneListed = locText(lang, en = "None listed", te = "ఏవీ లేవు", hi = "कोई नहीं", ta = "ஏதுமில்லை", kn = "ಯಾವುದೂ ಇಲ್ಲ")
                                         MedicalDetailRow(
-                                            icon = Icons.Rounded.Medication,
-                                            iconBgColor = EmPalette.IconCircle,
-                                            iconTint = EmPalette.Primary,
-                                            labelTe = "మందులు / Medicines",
-                                            valueText = card.medicinesSummary.ifBlank { "ఏవీ లేవు / None listed" },
-                                            isEmpty = card.medicinesSummary.isBlank()
+                                            imageRes = R.drawable.img_meds_icon_1797827056334,
+                                            borderColor = EmPalette.Border,
+                                            label = locText(lang, en = "Medicines", te = "మందులు", hi = "दवाइयाँ", ta = "மருந்துகள்", kn = "ಔಷಧಿಗಳು"),
+                                            valueText = card.medicinesSummary.ifBlank { noneListed },
+                                            isEmpty = card.medicinesSummary.isBlank(),
+                                            lang = lang
                                         )
                                         HorizontalDivider(
                                             color = CardMintBorder.copy(alpha = 0.7f),
                                             modifier = Modifier.padding(horizontal = 14.dp)
                                         )
                                         MedicalDetailRow(
-                                            icon = Icons.Rounded.WarningAmber,
-                                            iconBgColor = EmergencyRedTint,
-                                            iconTint = EmergencyRedBright,
-                                            labelTe = "అలర్జీ / Allergies",
-                                            valueText = card.allergies.ifBlank { "ఏవీ లేవు / None listed" },
-                                            isEmpty = card.allergies.isBlank()
+                                            imageRes = R.drawable.img_emergency_allergy_1797932590990,
+                                            borderColor = EmergencyRedBorder.copy(alpha = 0.4f),
+                                            label = locText(lang, en = "Allergies", te = "అలర్జీలు", hi = "एलर्जी", ta = "ஒவ்வாமை", kn = "ಅಲರ್ಜಿ"),
+                                            valueText = card.allergies.ifBlank { noneListed },
+                                            isEmpty = card.allergies.isBlank(),
+                                            lang = lang
                                         )
                                     }
                                 }
@@ -453,25 +451,17 @@ fun EmergencyCardScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = EmPalette.White,
-                                            border = BorderStroke(1.dp, CardMintBorder),
-                                            modifier = Modifier.size(42.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Smartphone,
-                                                    contentDescription = null,
-                                                    tint = EmPalette.Primary,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                        }
+                                        EmergencyImageMedallion(
+                                            imageRes = R.drawable.img_emergency_phone_1797932590091,
+                                            contentDescription = locText(lang, en = "Family Phone", te = "కుటుంబ నంబరు", hi = "परिवार का फोन", ta = "குடும்ப எண்", kn = "ಕುಟುಂಬದ ಫೋನ್"),
+                                            size = 48.dp,
+                                            borderColor = EmPalette.Orange.copy(alpha = 0.45f),
+                                            borderWidth = 1.5.dp
+                                        )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = "కుటుంబ నంబరు / Family Phone Number",
-                                                fontFamily = NotoTeluguFont,
+                                                text = locText(lang, en = "Family Phone Number", te = "కుటుంబ నంబరు", hi = "परिवार का फोन नंबर", ta = "குடும்ப தொலைபேசி எண்", kn = "ಕುಟುಂಬದ ಫೋನ್ ಸಂಖ್ಯೆ"),
+                                                fontFamily = fontFamily,
                                                 fontWeight = FontWeight.Medium,
                                                 fontSize = 11.5.sp,
                                                 color = EmPalette.Muted,
@@ -483,8 +473,10 @@ fun EmergencyCardScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                                             ) {
                                                 Text(
-                                                    text = card.familyPhone.ifBlank { "నమోదు కాలేదు / Not set" },
-                                                    fontFamily = JakartaFont,
+                                                    text = card.familyPhone.ifBlank {
+                                                        locText(lang, en = "Not set", te = "నమోదు కాలేదు", hi = "दर्ज नहीं", ta = "பதிவு இல்லை", kn = "ದಾಖಲಾಗಿಲ್ಲ")
+                                                    },
+                                                    fontFamily = if (card.familyPhone.isNotBlank()) JakartaFont else fontFamily,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     fontSize = if (card.familyPhone.isNotBlank()) 20.sp else 15.5.sp,
                                                     letterSpacing = if (card.familyPhone.isNotBlank()) 0.5.sp else 0.sp,
@@ -494,7 +486,7 @@ fun EmergencyCardScreen(
                                                 )
                                                 if (card.familyPhone.isNotBlank()) {
                                                     IconButton(
-                                                        onClick = { copyToClipboard(context, card.familyPhone) },
+                                                        onClick = { copyToClipboard(context, card.familyPhone, lang) },
                                                         modifier = Modifier
                                                             .size(48.dp)
                                                             .testTag("emergency_copy_phone_button")
@@ -524,7 +516,14 @@ fun EmergencyCardScreen(
                                             } else {
                                                 Toast.makeText(
                                                     context,
-                                                    "ముందుగా Edit Card లో కుటుంబ నంబరు నమోదు చేయండి / Please add family phone in Edit Card",
+                                                    locText(
+                                                        lang,
+                                                        en = "Please add family phone in Edit Card",
+                                                        te = "ముందుగా Edit Card లో కుటుంబ నంబరు నమోదు చేయండి",
+                                                        hi = "कृपया कार्ड संपादित करें में परिवार का फोन नंबर जोड़ें",
+                                                        ta = "முதலில் கார்டை திருத்தி குடும்ப எண்ணை சேர்க்கவும்",
+                                                        kn = "ದಯವಿಟ್ಟು ಕಾರ್ಡ್ ತಿದ್ದುಪಡಿಯಲ್ಲಿ ಕುಟುಂಬದ ಫೋನ್ ಸಂಖ್ಯೆ ಸೇರಿಸಿ"
+                                                    ),
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }
@@ -547,8 +546,8 @@ fun EmergencyCardScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "కాల్ / Call",
-                                            fontFamily = NotoTeluguFont,
+                                            text = locText(lang, en = "Call", te = "కాల్", hi = "कॉल", ta = "அழைப்பு", kn = "ಕರೆ"),
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.5.sp,
                                             maxLines = 1
@@ -566,7 +565,14 @@ fun EmergencyCardScreen(
                                             } else {
                                                 Toast.makeText(
                                                     context,
-                                                    "ముందుగా Edit Card లో కుటుంబ నంబరు నమోదు చేయండి / Please add family phone in Edit Card",
+                                                    locText(
+                                                        lang,
+                                                        en = "Please add family phone in Edit Card",
+                                                        te = "ముందుగా Edit Card లో కుటుంబ నంబరు నమోదు చేయండి",
+                                                        hi = "कृपया कार्ड संपादित करें में परिवार का फोन नंबर जोड़ें",
+                                                        ta = "முதலில் கார்டை திருத்தி குடும்ப எண்ணை சேர்க்கவும்",
+                                                        kn = "ದಯವಿಟ್ಟು ಕಾರ್ಡ್ ತಿದ್ದುಪಡಿಯಲ್ಲಿ ಕುಟುಂಬದ ಫೋನ್ ಸಂಖ್ಯೆ ಸೇರಿಸಿ"
+                                                    ),
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }
@@ -633,18 +639,18 @@ fun EmergencyCardScreen(
                                                 )
                                                 Spacer(modifier = Modifier.height(3.dp))
                                                 Text(
-                                                    text = "స్కాన్ చేయండి",
-                                                    fontFamily = NotoTeluguFont,
+                                                    text = locText(
+                                                        lang,
+                                                        en = "Scan for Details",
+                                                        te = "స్కాన్ చేయండి",
+                                                        hi = "स्कैन करें",
+                                                        ta = "ஸ்கேன் செய்யவும்",
+                                                        kn = "ಸ್ಕ್ಯಾನ್ ಮಾಡಿ"
+                                                    ),
+                                                    fontFamily = fontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 8.5.sp,
                                                     color = EmPalette.Deep,
-                                                    maxLines = 1
-                                                )
-                                                Text(
-                                                    text = "Scan for Details",
-                                                    fontFamily = JakartaFont,
-                                                    fontSize = 7.5.sp,
-                                                    color = EmPalette.Muted,
                                                     maxLines = 1
                                                 )
                                             }
@@ -658,15 +664,23 @@ fun EmergencyCardScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.HealthAndSafety,
+                                                EmergencyImageMedallion(
+                                                    imageRes = R.drawable.img_health_shield_1797913273586,
                                                     contentDescription = null,
-                                                    tint = EmPalette.Primary,
-                                                    modifier = Modifier.size(20.dp)
+                                                    size = 32.dp,
+                                                    borderColor = EmPalette.Primary.copy(alpha = 0.4f),
+                                                    borderWidth = 1.dp
                                                 )
                                                 Text(
-                                                    text = "అత్యవసరంలో ఈ కార్డు చూపించండి",
-                                                    fontFamily = NotoTeluguFont,
+                                                    text = locText(
+                                                        lang,
+                                                        en = "Show this card in emergency",
+                                                        te = "అత్యవసరంలో ఈ కార్డు చూపించండి",
+                                                        hi = "आपातकाल में यह कार्ड दिखाएँ",
+                                                        ta = "அவசரத்தில் இந்த அட்டையைக் காட்டுங்கள்",
+                                                        kn = "ತುರ್ತು ಸಂದರ್ಭದಲ್ಲಿ ಈ ಕಾರ್ಡ್ ತೋರಿಸಿ"
+                                                    ),
+                                                    fontFamily = fontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 13.5.sp,
                                                     lineHeight = 18.sp,
@@ -674,15 +688,15 @@ fun EmergencyCardScreen(
                                                 )
                                             }
                                             Text(
-                                                text = "Show this card in emergency",
-                                                fontFamily = JakartaFont,
-                                                fontWeight = FontWeight.Medium,
-                                                fontSize = 11.5.sp,
-                                                color = EmPalette.Muted
-                                            )
-                                            Text(
-                                                text = "• Sahayam  •  Verified Profile",
-                                                fontFamily = JakartaFont,
+                                                text = locText(
+                                                    lang,
+                                                    en = "• Sahayam  •  Verified Profile",
+                                                    te = "• సహాయం  •  ధృవీకరించిన ప్రొఫైల్",
+                                                    hi = "• सहायम  •  सत्यापित प्रोफ़ाइल",
+                                                    ta = "• சஹாயம்  •  சரிபார்க்கப்பட்ட சுயவிவரம்",
+                                                    kn = "• ಸಹಾಯಂ  •  ಪರಿಶೀಲಿಸಿದ ಪ್ರೊಫೈಲ್"
+                                                ),
+                                                fontFamily = fontFamily,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 10.5.sp,
                                                 color = EmPalette.Primary
@@ -720,24 +734,21 @@ fun EmergencyCardScreen(
                                         tint = EmPalette.White,
                                         modifier = Modifier.size(22.dp)
                                     )
-                                    Column(horizontalAlignment = Alignment.Start) {
-                                        Text(
-                                            text = "సవరించు",
-                                            fontFamily = NotoTeluguFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp,
-                                            color = EmPalette.White,
-                                            lineHeight = 18.sp
-                                        )
-                                        Text(
-                                            text = "Edit Card",
-                                            fontFamily = JakartaFont,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 12.sp,
-                                            color = EmPalette.White.copy(alpha = 0.90f),
-                                            lineHeight = 14.sp
-                                        )
-                                    }
+                                    Text(
+                                        text = locText(
+                                            lang,
+                                            en = "Edit Card",
+                                            te = "కార్డు సవరించు",
+                                            hi = "कार्ड संपादित करें",
+                                            ta = "அட்டையைத் திருத்து",
+                                            kn = "ಕಾರ್ಡ್ ತಿದ್ದುಪಡಿ"
+                                        ),
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        color = EmPalette.White,
+                                        lineHeight = 20.sp
+                                    )
                                 }
                             }
                         }
@@ -748,7 +759,7 @@ fun EmergencyCardScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             OutlinedButton(
-                                onClick = { shareEmergencyCardText(context, qrPayload) },
+                                onClick = { shareEmergencyCardText(context, qrPayload, lang) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 52.dp)
@@ -770,8 +781,8 @@ fun EmergencyCardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "షేర్ / Share",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(lang, en = "Share", te = "షేర్", hi = "शेयर", ta = "பகிர்", kn = "ಹಂಚಿಕೊಳ್ಳಿ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     maxLines = 1
@@ -779,7 +790,7 @@ fun EmergencyCardScreen(
                             }
 
                             OutlinedButton(
-                                onClick = { downloadEmergencyCardPdf(context, card) },
+                                onClick = { downloadEmergencyCardPdf(context, card, lang) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 52.dp)
@@ -801,8 +812,8 @@ fun EmergencyCardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "డౌన్‌లోడ్ / Download",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(lang, en = "Download", te = "డౌన్‌లోడ్", hi = "डाउनलोड", ta = "பதிவிறக்கம்", kn = "ಡೌನ್‌ಲೋಡ್"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                     maxLines = 1,
@@ -833,37 +844,43 @@ fun EmergencyCardScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = EmPalette.White,
-                                        shadowElevation = 1.dp,
-                                        modifier = Modifier.size(44.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Call,
-                                                contentDescription = "Emergency Call",
-                                                tint = EmergencyRed,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                    }
+                                    EmergencyImageMedallion(
+                                        imageRes = R.drawable.img_emergency_ambulance_1797932589315,
+                                        contentDescription = "Emergency Call",
+                                        size = 52.dp,
+                                        borderColor = EmergencyRed.copy(alpha = 0.45f),
+                                        borderWidth = 1.5.dp
+                                    )
 
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(
-                                            text = "అత్యవసరం $activeEmergencyNum",
-                                            fontFamily = NotoTeluguFont,
+                                            text = locText(
+                                                lang,
+                                                en = "Emergency $activeEmergencyNum",
+                                                te = "అత్యవసరం $activeEmergencyNum",
+                                                hi = "आपातकाल $activeEmergencyNum",
+                                                ta = "அவசரம் $activeEmergencyNum",
+                                                kn = "ತುರ್ತು $activeEmergencyNum"
+                                            ),
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 20.sp,
                                             color = EmergencyRed,
                                             lineHeight = 24.sp
                                         )
                                         Text(
-                                            text = "Emergency $activeEmergencyNum — Tap to Call",
-                                            fontFamily = JakartaFont,
+                                            text = locText(
+                                                lang,
+                                                en = "Tap to Call",
+                                                te = "కాల్ చేయడానికి నొక్కండి",
+                                                hi = "कॉल करने के लिए दबाएँ",
+                                                ta = "அழைக்க தட்டவும்",
+                                                kn = "ಕರೆ ಮಾಡಲು ಒತ್ತಿರಿ"
+                                            ),
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 12.sp,
                                             textDecoration = TextDecoration.Underline,
@@ -897,8 +914,15 @@ fun EmergencyCardScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "ఇది సాధారణ ఆరోగ్య సమాచారం మాత్రమే. అత్యవసర పరిస్థితిలో $activeEmergencyNum లేదా డాక్టర్‌ను సంప్రదించండి. / This app provides general health tracking only.",
-                                fontFamily = NotoTeluguFont,
+                                text = locText(
+                                    lang,
+                                    en = "General health information only. In an emergency, call $activeEmergencyNum or consult a doctor.",
+                                    te = "ఇది సాధారణ ఆరోగ్య సమాచారం మాత్రమే. అత్యవసర పరిస్థితిలో $activeEmergencyNum లేదా డాక్టర్‌ను సంప్రదించండి.",
+                                    hi = "यह केवल सामान्य स्वास्थ्य जानकारी है। आपातकाल में $activeEmergencyNum या डॉक्टर से संपर्क करें।",
+                                    ta = "இது பொது சுகாதாரத் தகவல் மட்டுமே. அவசரத்தில் $activeEmergencyNum அல்லது மருத்துவரை அணுகவும்.",
+                                    kn = "ಇದು ಸಾಮಾನ್ಯ ಆರೋಗ್ಯ ಮಾಹಿತಿ ಮಾತ್ರ. ತುರ್ತು ಸಂದರ್ಭದಲ್ಲಿ $activeEmergencyNum ಅಥವಾ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ."
+                                ),
+                                fontFamily = fontFamily,
                                 fontSize = 11.5.sp,
                                 lineHeight = 16.sp,
                                 color = EmPalette.Ink,
@@ -930,24 +954,25 @@ fun EmergencyCardScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "కార్డు వివరాలు నమోదు చేయండి",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(
+                                            lang,
+                                            en = "Edit Emergency Card Details",
+                                            te = "కార్డు వివరాలు నమోదు చేయండి",
+                                            hi = "आपातकालीन कार्ड विवरण भरें",
+                                            ta = "அவசர அட்டை விவரங்களை உள்ளிடவும்",
+                                            kn = "ತುರ್ತು ಕಾರ್ಡ್ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ"
+                                        ),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 19.sp,
                                         color = EmPalette.Deep
-                                    )
-                                    Text(
-                                        text = "Edit Emergency Card Details",
-                                        fontFamily = JakartaFont,
-                                        fontSize = 12.5.sp,
-                                        color = EmPalette.Muted
                                     )
                                 }
 
                                 OutlinedTextField(
                                     value = name,
                                     onValueChange = { name = it },
-                                    label = { Text("పేరు / Full Name", fontFamily = NotoTeluguFont, fontSize = 15.sp) },
+                                    label = { Text(locText(lang, en = "Full Name", te = "పూర్తి పేరు", hi = "पूरा नाम", ta = "முழு பெயர்", kn = "ಪೂರ್ಣ ಹೆಸರು"), fontFamily = fontFamily, fontSize = 15.sp) },
                                     singleLine = true,
                                     colors = fieldColors,
                                     shape = RoundedCornerShape(14.dp),
@@ -956,13 +981,25 @@ fun EmergencyCardScreen(
                                         .testTag("emergency_name_input")
                                 )
 
-                                Text(
-                                    text = "రక్తం గ్రూపు / Blood Group",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.5.sp,
-                                    color = EmPalette.Ink
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    EmergencyImageMedallion(
+                                        imageRes = R.drawable.img_emergency_blood_1797932585205,
+                                        contentDescription = null,
+                                        size = 30.dp,
+                                        borderColor = EmergencyRedBorder.copy(alpha = 0.4f),
+                                        borderWidth = 1.dp
+                                    )
+                                    Text(
+                                        text = locText(lang, en = "Blood Group", te = "రక్తం గ్రూపు", hi = "रक्त समूह", ta = "இரத்த வகை", kn = "ರಕ್ತದ ಗುಂಪು"),
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.5.sp,
+                                        color = EmPalette.Ink
+                                    )
+                                }
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -993,22 +1030,24 @@ fun EmergencyCardScreen(
                                 }
 
                                 EmeraldYesNoToggleRow(
-                                    labelTe = "షుగర్ ఉందా?",
-                                    labelEn = "Has Sugar?",
+                                    imageRes = R.drawable.img_sugar_icon_1797827055743,
+                                    label = locText(lang, en = "Has Sugar?", te = "షుగర్ ఉందా?", hi = "क्या शुगर है?", ta = "சர்க்கரை நோய் உள்ளதா?", kn = "ಶುಗರ್ ಇದೆಯೇ?"),
                                     value = hasSugar,
+                                    lang = lang,
                                     onChange = { hasSugar = it }
                                 )
                                 EmeraldYesNoToggleRow(
-                                    labelTe = "బీపీ ఉందా?",
-                                    labelEn = "Has BP?",
+                                    imageRes = R.drawable.img_bp_icon_1797827056471,
+                                    label = locText(lang, en = "Has BP?", te = "బీపీ ఉందా?", hi = "क्या बीपी है?", ta = "இரத்த அழுத்தம் உள்ளதா?", kn = "ಬಿಪಿ ಇದೆಯೇ?"),
                                     value = hasBp,
+                                    lang = lang,
                                     onChange = { hasBp = it }
                                 )
 
                                 OutlinedTextField(
                                     value = medicinesSummary,
                                     onValueChange = { medicinesSummary = it },
-                                    label = { Text("మందులు / Medicines", fontFamily = NotoTeluguFont, fontSize = 15.sp) },
+                                    label = { Text(locText(lang, en = "Medicines", te = "మందులు", hi = "दवाइयाँ", ta = "மருந்துகள்", kn = "ಔಷಧಿಗಳು"), fontFamily = fontFamily, fontSize = 15.sp) },
                                     minLines = 2,
                                     colors = fieldColors,
                                     shape = RoundedCornerShape(14.dp),
@@ -1018,7 +1057,7 @@ fun EmergencyCardScreen(
                                 OutlinedTextField(
                                     value = allergies,
                                     onValueChange = { allergies = it },
-                                    label = { Text("అలర్జీ / Allergies", fontFamily = NotoTeluguFont, fontSize = 15.sp) },
+                                    label = { Text(locText(lang, en = "Allergies", te = "అలర్జీలు", hi = "एलर्जी", ta = "ஒவ்வாமை", kn = "ಅಲರ್ಜಿ"), fontFamily = fontFamily, fontSize = 15.sp) },
                                     singleLine = true,
                                     colors = fieldColors,
                                     shape = RoundedCornerShape(14.dp),
@@ -1029,7 +1068,7 @@ fun EmergencyCardScreen(
                                     OutlinedTextField(
                                         value = age,
                                         onValueChange = { age = it.filter { c -> c.isDigit() }.take(3) },
-                                        label = { Text("వయస్సు / Age", fontFamily = NotoTeluguFont, fontSize = 14.sp) },
+                                        label = { Text(locText(lang, en = "Age", te = "వయస్సు", hi = "आयु", ta = "வயது", kn = "ವಯಸ್ಸು"), fontFamily = fontFamily, fontSize = 14.sp) },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         colors = fieldColors,
@@ -1039,7 +1078,7 @@ fun EmergencyCardScreen(
                                     OutlinedTextField(
                                         value = heightCm,
                                         onValueChange = { heightCm = it.filter { c -> c.isDigit() }.take(3) },
-                                        label = { Text("ఎత్తు (cm) / Height", fontFamily = NotoTeluguFont, fontSize = 14.sp) },
+                                        label = { Text(locText(lang, en = "Height (cm)", te = "ఎత్తు (cm)", hi = "ऊंचाई (cm)", ta = "உயரம் (cm)", kn = "ಎತ್ತರ (cm)"), fontFamily = fontFamily, fontSize = 14.sp) },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         colors = fieldColors,
@@ -1053,7 +1092,7 @@ fun EmergencyCardScreen(
                                 OutlinedTextField(
                                     value = familyPhone,
                                     onValueChange = { familyPhone = it },
-                                    label = { Text("కుటుంబ నంబరు / Family Phone", fontFamily = NotoTeluguFont, fontSize = 15.sp) },
+                                    label = { Text(locText(lang, en = "Family Phone", te = "కుటుంబ నంబరు", hi = "परिवार का फोन", ta = "குடும்ப எண்", kn = "ಕುಟುಂಬದ ಫೋನ್"), fontFamily = fontFamily, fontSize = 15.sp) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                     colors = fieldColors,
@@ -1064,8 +1103,8 @@ fun EmergencyCardScreen(
                                 )
 
                                 Text(
-                                    text = "అత్యవసర నంబరు / Emergency Number",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(lang, en = "Emergency Number", te = "అత్యవసర నంబరు", hi = "आपातकालीन नंबर", ta = "அவசர எண்", kn = "ತುರ್ತು ಸಂಖ್ಯೆ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.5.sp,
                                     color = EmPalette.Ink
@@ -1127,8 +1166,8 @@ fun EmergencyCardScreen(
                                     Icon(Icons.Rounded.Save, contentDescription = "Save", modifier = Modifier.size(22.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "భద్రపరచు / Save Card",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(lang, en = "Save Card", te = "కార్డు భద్రపరచు", hi = "कार्ड सहेजें", ta = "அட்டையை சேமி", kn = "ಕಾರ್ಡ್ ಉಳಿಸಿ"),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 17.sp
                                     )
@@ -1147,8 +1186,8 @@ fun EmergencyCardScreen(
                                     )
                                 ) {
                                     Text(
-                                        text = "రద్దు చేయి / Cancel",
-                                        fontFamily = NotoTeluguFont,
+                                        text = locText(lang, en = "Cancel", te = "రద్దు చేయి", hi = "रद्द करें", ta = "ரத்து செய்", kn = "ರದ್ದುಮಾಡಿ"),
+                                        fontFamily = fontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp
                                     )
@@ -1175,21 +1214,20 @@ fun EmergencyCardScreen(
             onDismissRequest = { showQrDialog = false },
             containerColor = EmPalette.White,
             title = {
-                Column {
-                    Text(
-                        text = "అత్యవసర గుర్తింపు కార్డు",
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = EmPalette.Deep
-                    )
-                    Text(
-                        text = "Emergency ID Quick View",
-                        fontFamily = JakartaFont,
-                        fontSize = 12.sp,
-                        color = EmPalette.Muted
-                    )
-                }
+                Text(
+                    text = locText(
+                        lang,
+                        en = "Emergency ID Quick View",
+                        te = "అత్యవసర గుర్తింపు కార్డు",
+                        hi = "आपातकालीन पहचान कार्ड",
+                        ta = "அவசர அடையாள அட்டை",
+                        kn = "ತುರ್ತು ಗುರುತಿನ ಕಾರ್ಡ್"
+                    ),
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 19.sp,
+                    color = EmPalette.Deep
+                )
             },
             text = {
                 Column(
@@ -1215,7 +1253,7 @@ fun EmergencyCardScreen(
                     ) {
                         Text(
                             text = qrPayload,
-                            fontFamily = JakartaFont,
+                            fontFamily = fontFamily,
                             fontSize = 12.5.sp,
                             lineHeight = 18.sp,
                             color = EmPalette.Ink,
@@ -1230,8 +1268,8 @@ fun EmergencyCardScreen(
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(
-                        text = "మూసివేయి / Close",
-                        fontFamily = NotoTeluguFont,
+                        text = locText(lang, en = "Close", te = "మూసివేయి", hi = "बंद करें", ta = "மூடு", kn = "ಮುಚ್ಚಿ"),
+                        fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
                         color = EmPalette.Deep
                     )
@@ -1323,15 +1361,9 @@ private fun EmergencyEmeraldHeader(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MedicalServices,
-                        contentDescription = null,
-                        tint = EmPalette.White,
-                        modifier = Modifier.size(22.dp)
-                    )
                     Text(
-                        text = "అత్యవసర కార్డు",
-                        fontFamily = NotoTeluguFont,
+                        text = loc(en = "Emergency Card", te = "అత్యవసర కార్డు", hi = "आपातकालीन कार्ड", ta = "அவசர அட்டை", kn = "ತುರ್ತು ಕಾರ್ಡ್"),
+                        fontFamily = if (LocalSahayamLang.current == AppLanguage.EN || LocalSahayamLang.current == AppLanguage.ES) JakartaFont else NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = 22.sp,
                         color = EmPalette.White,
@@ -1340,42 +1372,68 @@ private fun EmergencyEmeraldHeader(onBack: () -> Unit) {
                     )
                 }
                 Text(
-                    text = "Emergency Medical Card",
-                    fontFamily = JakartaFont,
+                    text = loc(
+                        en = "Medical ID & quick contacts",
+                        te = "వైద్య గుర్తింపు & అత్యవసర నంబర్లు",
+                        hi = "मेडिकल पहचान और त्वरित संपर्क",
+                        ta = "மருத்துவ அடையாளம் & அவசர எண்கள்",
+                        kn = "ವೈದ್ಯಕೀಯ ಗುರುತು & ತುರ್ತು ಸಂಖ್ಯೆಗಳು"
+                    ),
+                    fontFamily = if (LocalSahayamLang.current == AppLanguage.EN || LocalSahayamLang.current == AppLanguage.ES) JakartaFont else NotoTeluguFont,
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
                     color = EmPalette.White.copy(alpha = 0.88f)
                 )
             }
 
-            Surface(
-                shape = CircleShape,
-                color = EmPalette.White.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, EmPalette.White.copy(alpha = 0.35f)),
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.HealthAndSafety,
-                        contentDescription = null,
-                        tint = EmPalette.White,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
+            EmergencyImageMedallion(
+                imageRes = R.drawable.img_health_shield_1797913273586,
+                contentDescription = null,
+                size = 48.dp,
+                borderColor = EmPalette.White.copy(alpha = 0.85f),
+                borderWidth = 2.dp
+            )
         }
     }
 }
 
 @Composable
+private fun EmergencyImageMedallion(
+    @DrawableRes imageRes: Int,
+    contentDescription: String?,
+    size: Dp,
+    borderColor: Color = CardMintBorder,
+    borderWidth: Dp = 1.dp,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = CircleShape,
+        color = EmPalette.White,
+        border = BorderStroke(borderWidth, borderColor),
+        shadowElevation = 2.dp,
+        modifier = modifier.size(size)
+    ) {
+        Image(
+            painter = painterResource(id = imageRes),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+        )
+    }
+}
+
+@Composable
 private fun ConditionMintTile(
-    icon: ImageVector,
-    labelTe: String,
-    labelEn: String,
+    @DrawableRes imageRes: Int,
+    label: String,
     yes: Boolean,
+    lang: AppLanguage,
     bgColor: Color = SoftMintSurface,
     modifier: Modifier = Modifier
 ) {
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     Surface(
         modifier = modifier,
         color = bgColor,
@@ -1391,38 +1449,22 @@ private fun ConditionMintTile(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = EmPalette.White,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = EmPalette.Primary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-                Column {
-                    Text(
-                        text = labelTe,
-                        fontFamily = NotoTeluguFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = EmPalette.Ink,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = labelEn,
-                        fontFamily = JakartaFont,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 11.sp,
-                        color = EmPalette.Muted
-                    )
-                }
+                EmergencyImageMedallion(
+                    imageRes = imageRes,
+                    contentDescription = label,
+                    size = 42.dp,
+                    borderColor = EmPalette.Primary.copy(alpha = 0.25f),
+                    borderWidth = 1.2.dp
+                )
+                Text(
+                    text = label,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    color = EmPalette.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Row(
@@ -1430,8 +1472,12 @@ private fun ConditionMintTile(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = if (yes) "అవును / Yes" else "కాదు / No",
-                    fontFamily = NotoTeluguFont,
+                    text = if (yes) {
+                        locText(lang, en = "Yes", te = "అవును", hi = "हाँ", ta = "ஆம்", kn = "ಹೌದು")
+                    } else {
+                        locText(lang, en = "No", te = "కాదు", hi = "नहीं", ta = "இல்லை", kn = "ಇಲ್ಲ")
+                    },
+                    fontFamily = fontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 18.sp,
                     color = if (yes) EmergencyRed else EmPalette.Deep
@@ -1451,13 +1497,14 @@ private fun ConditionMintTile(
 
 @Composable
 private fun MedicalDetailRow(
-    icon: ImageVector,
-    iconBgColor: Color,
-    iconTint: Color,
-    labelTe: String,
+    @DrawableRes imageRes: Int,
+    borderColor: Color,
+    label: String,
     valueText: String,
-    isEmpty: Boolean
+    isEmpty: Boolean,
+    lang: AppLanguage
 ) {
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1465,31 +1512,24 @@ private fun MedicalDetailRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(
-            shape = CircleShape,
-            color = iconBgColor,
-            modifier = Modifier.size(40.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-        }
+        EmergencyImageMedallion(
+            imageRes = imageRes,
+            contentDescription = label,
+            size = 46.dp,
+            borderColor = borderColor,
+            borderWidth = 1.2.dp
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = labelTe,
-                fontFamily = NotoTeluguFont,
+                text = label,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
                 color = EmPalette.Muted
             )
             Text(
                 text = valueText,
-                fontFamily = NotoTeluguFont,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.5.sp,
                 lineHeight = 20.sp,
@@ -1503,8 +1543,8 @@ private fun MedicalDetailRow(
                 border = BorderStroke(1.dp, EmPalette.Border)
             ) {
                 Text(
-                    text = "None",
-                    fontFamily = JakartaFont,
+                    text = locText(lang, en = "None", te = "లేవు", hi = "नहीं", ta = "இல்லை", kn = "ಇಲ್ಲ"),
+                    fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
                     color = EmPalette.Deep,
@@ -1517,21 +1557,38 @@ private fun MedicalDetailRow(
 
 @Composable
 private fun EmeraldYesNoToggleRow(
-    labelTe: String,
-    labelEn: String,
+    @DrawableRes imageRes: Int,
+    label: String,
     value: Boolean,
+    lang: AppLanguage,
     onChange: (Boolean) -> Unit
 ) {
+    val fontFamily = if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = "$labelTe / $labelEn",
-            fontFamily = NotoTeluguFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.5.sp,
-            color = EmPalette.Ink
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            EmergencyImageMedallion(
+                imageRes = imageRes,
+                contentDescription = null,
+                size = 30.dp,
+                borderColor = CardMintBorder,
+                borderWidth = 1.dp
+            )
+            Text(
+                text = label,
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp,
+                color = EmPalette.Ink
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(true to "అవును / Yes", false to "కాదు / No").forEach { (option, label) ->
+            listOf(
+                true to locText(lang, en = "Yes", te = "అవును", hi = "हाँ", ta = "ஆம்", kn = "ಹೌದು"),
+                false to locText(lang, en = "No", te = "కాదు", hi = "नहीं", ta = "இல்லை", kn = "ಇಲ್ಲ")
+            ).forEach { (option, optLabel) ->
                 val selected = value == option
                 val bg = when {
                     selected && option -> EmergencyRedTint
@@ -1559,8 +1616,8 @@ private fun EmeraldYesNoToggleRow(
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
                         Text(
-                            text = label,
-                            fontFamily = NotoTeluguFont,
+                            text = optLabel,
+                            fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.5.sp,
                             color = textColor
@@ -1636,41 +1693,53 @@ private fun buildQrMatrix(payload: String, size: Int): Array<BooleanArray> {
     return grid
 }
 
-private fun buildEmergencyCardSummary(card: EmergencyCardEntity): String {
+private fun buildEmergencyCardSummary(card: EmergencyCardEntity, lang: AppLanguage): String {
+    val yes = locText(lang, en = "Yes", te = "అవును", hi = "हाँ", ta = "ஆம்", kn = "ಹೌದು")
+    val no = locText(lang, en = "No", te = "కాదు", hi = "नहीं", ta = "இல்லை", kn = "ಇಲ್ಲ")
+    val none = locText(lang, en = "None", te = "లేవు", hi = "कोई नहीं", ta = "ஏதுமில்லை", kn = "ಯಾವುದೂ ಇಲ್ಲ")
+    val notSet = locText(lang, en = "Not set", te = "నమోదు కాలేదు", hi = "दर्ज नहीं", ta = "பதிவு இல்லை", kn = "ದಾಖಲಾಗಿಲ್ಲ")
     return buildString {
-        appendLine("SAHAYAM — EMERGENCY MEDICAL CARD")
-        appendLine("Name / పేరు: ${card.name.ifBlank { "Not set" }}")
-        appendLine("Blood Group / రక్తం: ${card.bloodGroup.ifBlank { "-" }}")
-        appendLine("Age / Height: ${card.age.ifBlank { "-" }} yrs • ${card.heightCm.ifBlank { "-" }} cm")
-        appendLine("Sugar: ${if (card.hasSugar) "Yes / అవును" else "No / కాదు"}")
-        appendLine("BP: ${if (card.hasBp) "Yes / అవును" else "No / కాదు"}")
-        appendLine("Medicines: ${card.medicinesSummary.ifBlank { "None" }}")
-        appendLine("Allergies: ${card.allergies.ifBlank { "None" }}")
-        appendLine("Family Phone: ${card.familyPhone.ifBlank { "Not set" }}")
-        appendLine("Emergency No: ${card.emergencyNumber.ifBlank { "108" }}")
+        appendLine(locText(lang, en = "SAHAYAM — EMERGENCY MEDICAL CARD", te = "సహాయం — అత్యవసర వైద్య కార్డు", hi = "सहायम — आपातकालीन मेडिकल कार्ड", ta = "சஹாயம் — அவசர மருத்துவ அட்டை", kn = "ಸಹಾಯಂ — ತುರ್ತು ವೈದ್ಯಕೀಯ ಕಾರ್ಡ್"))
+        appendLine("${locText(lang, en = "Name", te = "పేరు", hi = "नाम", ta = "பெயர்", kn = "ಹೆಸರು")}: ${card.name.ifBlank { notSet }}")
+        appendLine("${locText(lang, en = "Blood Group", te = "రక్తం గ్రూపు", hi = "रक्त समूह", ta = "இரத்த வகை", kn = "ರಕ್ತದ ಗುಂಪು")}: ${card.bloodGroup.ifBlank { "-" }}")
+        appendLine("${locText(lang, en = "Age / Height", te = "వయస్సు / ఎత్తు", hi = "आयु / ऊंचाई", ta = "வயது / உயரம்", kn = "ವಯಸ್ಸು / ಎತ್ತರ")}: ${card.age.ifBlank { "-" }} yrs • ${card.heightCm.ifBlank { "-" }} cm")
+        appendLine("${locText(lang, en = "Sugar", te = "షుగర్", hi = "शुगर", ta = "சர்க்கரை", kn = "ಶುಗರ್")}: ${if (card.hasSugar) yes else no}")
+        appendLine("${locText(lang, en = "BP", te = "బీపీ", hi = "बीपी", ta = "பிபி", kn = "ಬಿಪಿ")}: ${if (card.hasBp) yes else no}")
+        appendLine("${locText(lang, en = "Medicines", te = "మందులు", hi = "दवाइयाँ", ta = "மருந்துகள்", kn = "ಔಷಧಿಗಳು")}: ${card.medicinesSummary.ifBlank { none }}")
+        appendLine("${locText(lang, en = "Allergies", te = "అలర్జీలు", hi = "एलर्जी", ta = "ஒவ்வாமை", kn = "ಅಲರ್ಜಿ")}: ${card.allergies.ifBlank { none }}")
+        appendLine("${locText(lang, en = "Family Phone", te = "కుటుంబ నంబరు", hi = "परिवार का फोन", ta = "குடும்ப எண்", kn = "ಕುಟುಂಬದ ಫೋನ್")}: ${card.familyPhone.ifBlank { notSet }}")
+        appendLine("${locText(lang, en = "Emergency No", te = "అత్యవసర నంబరు", hi = "आपातकालीन नंबर", ta = "அவசர எண்", kn = "ತುರ್ತು ಸಂಖ್ಯೆ")}: ${card.emergencyNumber.ifBlank { "108" }}")
     }.trim()
 }
 
-private fun copyToClipboard(context: Context, phone: String) {
+private fun copyToClipboard(context: Context, phone: String, lang: AppLanguage) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText("Family Phone", phone))
-    Toast.makeText(context, "నంబరు కాపీ అయింది / Number copied", Toast.LENGTH_SHORT).show()
+    Toast.makeText(
+        context,
+        locText(lang, en = "Number copied", te = "నంబరు కాపీ అయింది", hi = "नंबर कॉपी हुआ", ta = "எண் நகலெடுக்கப்பட்டது", kn = "ಸಂಖ್ಯೆ ನಕಲಿಸಲಾಗಿದೆ"),
+        Toast.LENGTH_SHORT
+    ).show()
 }
 
-private fun shareEmergencyCardText(context: Context, summary: String) {
+private fun shareEmergencyCardText(context: Context, summary: String, lang: AppLanguage) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, "Sahayam Emergency Medical Card")
         putExtra(Intent.EXTRA_TEXT, summary)
     }
     runCatching {
-        context.startActivity(Intent.createChooser(intent, "Share Emergency Card"))
+        context.startActivity(Intent.createChooser(intent, locText(lang, en = "Share Emergency Card", te = "అత్యవసర కార్డు షేర్ చేయండి", hi = "आपातकालीन कार्ड शेयर करें", ta = "அவசர அட்டையைப் பகிரவும்", kn = "ತುರ್ತು ಕಾರ್ಡ್ ಹಂಚಿಕೊಳ್ಳಿ")))
     }.onFailure {
-        Toast.makeText(context, "షేర్ చేయలేకపోయాము / Could not share", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            context,
+            locText(lang, en = "Could not share", te = "షేర్ చేయలేకపోయాము", hi = "शेयर नहीं हो सका", ta = "பகிர முடியவில்லை", kn = "ಹಂಚಿಕೊಳ್ಳಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ"),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 }
 
-private fun downloadEmergencyCardPdf(context: Context, card: EmergencyCardEntity) {
+private fun downloadEmergencyCardPdf(context: Context, card: EmergencyCardEntity, lang: AppLanguage) {
     runCatching {
         val doc = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
@@ -1801,9 +1870,17 @@ private fun downloadEmergencyCardPdf(context: Context, card: EmergencyCardEntity
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        Toast.makeText(context, "PDF కార్డు సిద్ధమైంది / PDF Card ready", Toast.LENGTH_SHORT).show()
-        context.startActivity(Intent.createChooser(shareIntent, "Save or Share Emergency Card PDF"))
+        Toast.makeText(
+            context,
+            locText(lang, en = "PDF Card ready", te = "PDF కార్డు సిద్ధమైంది", hi = "PDF कार्ड तैयार है", ta = "PDF அட்டை தயார்", kn = "PDF ಕಾರ್ಡ್ ಸಿದ್ಧವಾಗಿದೆ"),
+            Toast.LENGTH_SHORT
+        ).show()
+        context.startActivity(Intent.createChooser(shareIntent, locText(lang, en = "Save or Share Emergency Card PDF", te = "అత్యవసర కార్డు PDF సేవ్/షేర్ చేయండి", hi = "आपातकालीन कार्ड PDF सहेजें/शेयर करें", ta = "அவசர அட்டை PDF சேமி/பகிர்", kn = "ತುರ್ತು ಕಾರ್ಡ್ PDF ಉಳಿಸಿ/ಹಂಚಿಕೊಳ್ಳಿ")))
     }.onFailure {
-        Toast.makeText(context, "PDF తయారు చేయలేకపోయాము / Could not create PDF", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            context,
+            locText(lang, en = "Could not create PDF", te = "PDF తయారు చేయలేకపోయాము", hi = "PDF नहीं बन सका", ta = "PDF உருவாக்க முடியவில்லை", kn = "PDF ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ"),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 }

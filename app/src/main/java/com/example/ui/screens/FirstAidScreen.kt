@@ -80,10 +80,24 @@ import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.locText
+import com.example.utils.pickLangPair
 
 private val SoftHeaderWave = EmPalette.Primary
 private val TrackMint = EmPalette.PillMint
 private val SoftLeafGreen = EmPalette.Border
+
+private fun firstAidDrawableFor(guideId: String): Int? = when (guideId) {
+    "snake_bite" -> R.drawable.img_firstaid_snake_bite_1797929926500
+    "burns" -> R.drawable.img_firstaid_burns_1797929927871
+    "heart_attack" -> R.drawable.img_firstaid_heart_attack_1797929926518
+    "delivery" -> R.drawable.img_firstaid_mother_1797913272212
+    "bleeding" -> R.drawable.img_firstaid_bleeding_1797929929854
+    "fracture" -> R.drawable.img_firstaid_fracture_1797929964681
+    "unconscious" -> R.drawable.img_firstaid_unconscious_1797929964223
+    "dog_bite" -> R.drawable.img_firstaid_dog_bite_1797929965587
+    else -> null
+}
 
 private fun firstAidIconFor(guideId: String): ImageVector = when (guideId) {
     "delivery" -> Icons.Rounded.PregnantWoman
@@ -109,6 +123,7 @@ fun FirstAidScreen(
     var stepIndex by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val speak = rememberLocalizedSpeaker(language)
+    val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
 
     val handleBack: () -> Unit = {
         if (selectedGuide != null) {
@@ -194,16 +209,20 @@ fun FirstAidScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = active?.titleTe ?: "ప్రథమ చికిత్స",
-                                    fontFamily = NotoTeluguFont,
+                                    text = if (active != null) {
+                                        pickLangPair(language, active.titleEn, active.titleTe)
+                                    } else {
+                                        locText(language, "First Aid", "ప్రథమ చికిత్స", "प्राथमिक उपचार", "முதலுதவி", "ಪ್ರಥಮ ಚಿಕಿತ್ಸೆ")
+                                    },
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 23.sp,
                                     color = EmPalette.White,
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = active?.titleEn ?: "First Aid Guides (Offline)",
-                                    fontFamily = JakartaFont,
+                                    text = locText(language, "Offline Guides", "ఆఫ్‌లైన్ గైడ్‌లు", "ऑफ़लाइन गाइड", "ஆஃப்லைன் வழிகாட்டி", "ಆಫ್‌ಲೈನ್ ಮಾರ್ಗದರ್ಶಿ"),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 13.5.sp,
                                     color = EmPalette.Mint,
@@ -270,10 +289,17 @@ fun FirstAidScreen(
                                     )
                                 }
                                 Text(
-                                    text = "ముందు $emergencyNumber కి కాల్ చేయండి. / Call $emergencyNumber first",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(
+                                        language,
+                                        en = "Call $emergencyNumber first",
+                                        te = "ముందు $emergencyNumber కి కాల్ చేయండి.",
+                                        hi = "पहले $emergencyNumber पर कॉल करें",
+                                        ta = "முதலில் $emergencyNumber அழைக்கவும்",
+                                        kn = "ಮೊದಲು $emergencyNumber ಗೆ ಕರೆ ಮಾಡಿ"
+                                    ),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                                    fontSize = 14.5.sp,
                                     color = EmPalette.AlertRed
                                 )
                             }
@@ -324,26 +350,18 @@ fun FirstAidScreen(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            MintIllustrationMedallion(
-                                                icon = firstAidIconFor(guide.id),
-                                                outerSize = 64.dp,
-                                                iconSize = 32.dp
+                                            FirstAidImageMedallion(
+                                                guideId = guide.id,
+                                                contentDescription = guide.titleEn,
+                                                size = 82.dp
                                             )
                                             Text(
-                                                text = guide.titleTe,
-                                                fontFamily = NotoTeluguFont,
+                                                text = pickLangPair(language, guide.titleEn, guide.titleTe),
+                                                fontFamily = fontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 15.5.sp,
                                                 lineHeight = 20.sp,
                                                 color = EmPalette.Deep,
-                                                textAlign = TextAlign.Center
-                                            )
-                                            Text(
-                                                text = guide.titleEn,
-                                                fontFamily = JakartaFont,
-                                                fontWeight = FontWeight.Medium,
-                                                fontSize = 11.5.sp,
-                                                color = EmPalette.Muted,
                                                 textAlign = TextAlign.Center
                                             )
                                         }
@@ -378,25 +396,33 @@ fun FirstAidScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = firstAidIconFor(active.id),
-                                    contentDescription = null,
-                                    tint = EmPalette.Primary,
-                                    modifier = Modifier.size(20.dp)
+                                FirstAidImageMedallion(
+                                    guideId = active.id,
+                                    contentDescription = active.titleEn,
+                                    size = 30.dp,
+                                    borderWidth = 1.dp,
+                                    elevation = 1.dp
                                 )
                                 Text(
-                                    text = "స్టెప్ ${stepIndex + 1} / $totalSteps",
-                                    fontFamily = NotoTeluguFont,
+                                    text = locText(
+                                        language,
+                                        en = "Step ${stepIndex + 1} / $totalSteps",
+                                        te = "స్టెప్ ${stepIndex + 1} / $totalSteps",
+                                        hi = "चरण ${stepIndex + 1} / $totalSteps",
+                                        ta = "படி ${stepIndex + 1} / $totalSteps",
+                                        kn = "ಹಂತ ${stepIndex + 1} / $totalSteps"
+                                    ),
+                                    fontFamily = fontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 18.sp,
                                     color = EmPalette.Deep
                                 )
                             }
                             Text(
-                                text = "Step ${stepIndex + 1} of $totalSteps",
+                                text = "${((stepIndex + 1) * 100) / totalSteps}%",
                                 fontFamily = JakartaFont,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
                                 color = EmPalette.Muted
                             )
                         }
@@ -431,58 +457,22 @@ fun FirstAidScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            // Large crisp illustration medallion (real PNG/JPG artwork!)
-                            if (active.id == "delivery") {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = EmPalette.Mint,
-                                    border = BorderStroke(2.dp, EmPalette.Border),
-                                    shadowElevation = 3.dp,
-                                    modifier = Modifier.size(144.dp)
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.img_firstaid_mother_1797913272212),
-                                        contentDescription = active.titleEn,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
-                                    )
-                                }
-                            } else {
-                                MintIllustrationMedallion(
-                                    icon = firstAidIconFor(active.id),
-                                    outerSize = 126.dp,
-                                    iconSize = 62.dp
-                                )
-                            }
+                            // Large crisp real image medallion for all First Aid guides
+                            FirstAidImageMedallion(
+                                guideId = active.id,
+                                contentDescription = active.titleEn,
+                                size = 148.dp,
+                                borderWidth = 2.5.dp,
+                                elevation = 4.dp
+                            )
 
-                            // Telugu step BIG on top
                             Text(
-                                text = step.stepTe,
-                                fontFamily = NotoTeluguFont,
+                                text = pickLangPair(language, step.stepEn, step.stepTe),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 26.sp,
-                                lineHeight = 35.sp,
+                                fontSize = 24.sp,
+                                lineHeight = 33.sp,
                                 color = EmPalette.Ink,
-                                textAlign = TextAlign.Center
-                            )
-
-                            // Tiny emerald divider line
-                            Box(
-                                modifier = Modifier
-                                    .width(46.dp)
-                                    .height(3.dp)
-                                    .clip(CircleShape)
-                                    .background(EmPalette.Mint)
-                            )
-
-                            // English step smaller underneath
-                            Text(
-                                text = step.stepEn,
-                                fontFamily = JakartaFont,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 16.5.sp,
-                                lineHeight = 23.sp,
-                                color = EmPalette.Muted,
                                 textAlign = TextAlign.Center
                             )
 
@@ -490,7 +480,7 @@ fun FirstAidScreen(
 
                             // Warm Cream Voice Button (NO blue!)
                             Surface(
-                                onClick = { speak(step.stepTe, step.stepEn, 1) },
+                                onClick = { speak(pickLangPair(language, step.stepEn, step.stepTe), step.stepEn, 1) },
                                 shape = RoundedCornerShape(16.dp),
                                 color = EmPalette.CardCream,
                                 border = BorderStroke(1.2.dp, EmPalette.Border),
@@ -526,8 +516,8 @@ fun FirstAidScreen(
                                             )
                                         }
                                         Text(
-                                            text = "వినండి / Voice",
-                                            fontFamily = NotoTeluguFont,
+                                            text = locText(language, "Listen", "వినండి", "सुनें", "கேளுங்கள்", "ಕೇಳಿ"),
+                                            fontFamily = fontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 17.5.sp,
                                             color = EmPalette.Deep
@@ -583,22 +573,13 @@ fun FirstAidScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = "వెనుకకు",
-                                            fontFamily = NotoTeluguFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp,
-                                            color = if (canGoPrev) EmPalette.Deep else EmPalette.Muted.copy(alpha = 0.5f)
-                                        )
-                                        Text(
-                                            text = "Prev",
-                                            fontFamily = JakartaFont,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 12.sp,
-                                            color = if (canGoPrev) EmPalette.Muted else EmPalette.Muted.copy(alpha = 0.45f)
-                                        )
-                                    }
+                                    Text(
+                                        text = locText(language, "Prev", "వెనుకకు", "पिछला", "முந்தைய", "ಹಿಂದೆ"),
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        color = if (canGoPrev) EmPalette.Deep else EmPalette.Muted.copy(alpha = 0.5f)
+                                    )
                                 }
                             }
 
@@ -625,22 +606,17 @@ fun FirstAidScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = if (isLast) "పూర్తయింది" else "తర్వాత",
-                                            fontFamily = NotoTeluguFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp,
-                                            color = EmPalette.White
-                                        )
-                                        Text(
-                                            text = if (isLast) "Done" else "Next",
-                                            fontFamily = JakartaFont,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 12.sp,
-                                            color = EmPalette.White.copy(alpha = 0.9f)
-                                        )
-                                    }
+                                    Text(
+                                        text = if (isLast) {
+                                            locText(language, "Done", "పూర్తయింది", "पूर्ण", "முடிந்தது", "ಮುಗಿಯಿತು")
+                                        } else {
+                                            locText(language, "Next", "తర్వాత", "अगला", "அடுத்து", "ಮುಂದೆ")
+                                        },
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        color = EmPalette.White
+                                    )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Box(
                                         modifier = Modifier
@@ -713,21 +689,13 @@ fun FirstAidScreen(
                         }
 
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Column {
-                                Text(
-                                    text = "అత్యవసర చిట్కాలు",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.5.sp,
-                                    color = EmPalette.Deep
-                                )
-                                Text(
-                                    text = "Emergency Tips",
-                                    fontFamily = JakartaFont,
-                                    fontSize = 11.5.sp,
-                                    color = EmPalette.Primary
-                                )
-                            }
+                            Text(
+                                text = locText(language, "Emergency Tips", "అత్యవసర చిట్కాలు", "आपातकालीन सुझाव", "அவசர குறிப்புகள்", "ತುರ್ತು ಸಲಹೆಗಳು"),
+                                fontFamily = fontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = EmPalette.Deep
+                            )
                             Row(
                                 verticalAlignment = Alignment.Top,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -738,21 +706,20 @@ fun FirstAidScreen(
                                     tint = EmPalette.Primary,
                                     modifier = Modifier.size(16.dp).padding(top = 2.dp)
                                 )
-                                Column {
-                                    Text(
-                                        text = "మీ లొకేషన్ స్పష్టంగా చెప్పండి.",
-                                        fontFamily = NotoTeluguFont,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.5.sp,
-                                        color = EmPalette.Deep
-                                    )
-                                    Text(
-                                        text = "Share your location clearly.",
-                                        fontFamily = JakartaFont,
-                                        fontSize = 11.sp,
-                                        color = EmPalette.Muted
-                                    )
-                                }
+                                Text(
+                                    text = locText(
+                                        language,
+                                        en = "Share your location clearly.",
+                                        te = "మీ లొకేషన్ స్పష్టంగా చెప్పండి.",
+                                        hi = "अपनी लोकेशन साफ बताएं।",
+                                        ta = "உங்கள் இடத்தைத் தெளிவாகக் கூறுங்கள்.",
+                                        kn = "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ತಿಳಿಸಿ."
+                                    ),
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = EmPalette.Deep
+                                )
                             }
                             Row(
                                 verticalAlignment = Alignment.Top,
@@ -764,21 +731,20 @@ fun FirstAidScreen(
                                     tint = EmPalette.Primary,
                                     modifier = Modifier.size(16.dp).padding(top = 2.dp)
                                 )
-                                Column {
-                                    Text(
-                                        text = "ఆందోళన పడకుండా, ప్రశాంతంగా ఉండండి.",
-                                        fontFamily = NotoTeluguFont,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.5.sp,
-                                        color = EmPalette.Deep
-                                    )
-                                    Text(
-                                        text = "Stay calm, do not panic.",
-                                        fontFamily = JakartaFont,
-                                        fontSize = 11.sp,
-                                        color = EmPalette.Muted
-                                    )
-                                }
+                                Text(
+                                    text = locText(
+                                        language,
+                                        en = "Stay calm, do not panic.",
+                                        te = "ఆందోళన పడకుండా, ప్రశాంతంగా ఉండండి.",
+                                        hi = "घबराएं नहीं, शांत रहें।",
+                                        ta = "பதறாமல் அமைதியாக இருங்கள்.",
+                                        kn = "ಗಾಬರಿಯಾಗಬೇಡಿ, ಶಾಂತವಾಗಿರಿ."
+                                    ),
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = EmPalette.Deep
+                                )
                             }
                         }
                     }
@@ -798,20 +764,21 @@ fun FirstAidScreen(
                         color = EmPalette.White,
                         border = BorderStroke(1.dp, EmPalette.Border)
                     ) {
-                        Column(
+                        Box(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Not a substitute for doctor advice",
-                                fontFamily = JakartaFont,
+                                text = locText(
+                                    language,
+                                    en = "Not a substitute for doctor advice",
+                                    te = "ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు",
+                                    hi = "यह डॉक्टर की सलाह का विकल्प नहीं है",
+                                    ta = "இது மருத்துவர் ஆலோசனைக்கு மாற்று அல்ல",
+                                    kn = "ಇದು ವೈದ್ಯರ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ"
+                                ),
+                                fontFamily = fontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
-                                color = EmPalette.Muted
-                            )
-                            Text(
-                                text = "ఇది డాక్టర్ సలహాకు ప్రత్యామ్నాయం కాదు",
-                                fontFamily = NotoTeluguFont,
                                 fontSize = 11.5.sp,
                                 color = EmPalette.Muted
                             )
@@ -832,7 +799,43 @@ fun FirstAidScreen(
     }
 }
 
-/** Layered soft-mint botanical illustration medallion keeping strict Emerald + White palette. */
+/** Crisp circular real-image medallion for every First Aid guide with graceful vector fallback. */
+@Composable
+private fun FirstAidImageMedallion(
+    guideId: String,
+    contentDescription: String,
+    size: Dp,
+    borderWidth: Dp = 1.5.dp,
+    elevation: Dp = 2.dp
+) {
+    val resId = firstAidDrawableFor(guideId)
+    if (resId != null) {
+        Surface(
+            shape = CircleShape,
+            color = EmPalette.Mint,
+            border = BorderStroke(borderWidth, EmPalette.Border),
+            shadowElevation = elevation,
+            modifier = Modifier.size(size)
+        ) {
+            Image(
+                painter = painterResource(id = resId),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+            )
+        }
+    } else {
+        MintIllustrationMedallion(
+            icon = firstAidIconFor(guideId),
+            outerSize = size,
+            iconSize = size * 0.5f
+        )
+    }
+}
+
+/** Layered soft-mint botanical illustration medallion fallback keeping strict Emerald + White palette. */
 @Composable
 private fun MintIllustrationMedallion(
     icon: ImageVector,
