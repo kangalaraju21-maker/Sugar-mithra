@@ -11,34 +11,50 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -50,15 +66,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -66,30 +88,33 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.WalkLogEntity
 import com.example.sensors.WorkoutSensorTracker
-import com.example.ui.components.DisclaimerFooter
-import com.example.ui.components.SahayamTopBar
-import com.example.ui.theme.BorderStone
-import com.example.ui.theme.CardTeal
-import com.example.ui.theme.CardTealTint
-import com.example.ui.theme.DisclaimerBg
-import com.example.ui.theme.DisclaimerBorder
-import com.example.ui.theme.DisclaimerInk
-import com.example.ui.theme.InkPrimary
-import com.example.ui.theme.InkSecondary
+import com.example.ui.sahayam.BilingualLabel
+import com.example.ui.sahayam.EmPalette
+import com.example.ui.sahayam.EmeraldBottomNav
+import com.example.ui.sahayam.SahayamTab
 import com.example.ui.theme.JakartaFont
-import com.example.ui.theme.MedGreen
-import com.example.ui.theme.MedGreenDark
 import com.example.ui.theme.NotoTeluguFont
-import com.example.ui.theme.SoftCreamSurface
-import com.example.ui.theme.SugarRed
-import com.example.ui.theme.SurfaceWhite
-import com.example.ui.theme.WarmPaperBg
 import com.example.utils.AppLanguage
 import com.example.utils.AppStrings
 import com.example.utils.CountryMode
 import com.example.utils.HealthSafetyUtils
 import kotlinx.coroutines.delay
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
+
+private val SoftMintBar = Color(0xFFB3DFD3)
+private val RingTrackMint = Color(0xFFDCEEE9)
+private val SoftHeaderTint = Color(0xFF146B64)
+
+private data class WeeklyBarDay(
+    val teLabel: String,
+    val enLabel: String,
+    val minutes: Int,
+    val isToday: Boolean
+)
 
 @Composable
 fun WalkingScreen(
@@ -98,7 +123,8 @@ fun WalkingScreen(
     countryMode: CountryMode,
     onSaveWalk: (minutes: Int, steps: Int) -> Unit,
     onDeleteWalk: (Long) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSelectTab: ((SahayamTab) -> Unit)? = null
 ) {
     BackHandler { onBack() }
 
@@ -106,15 +132,21 @@ fun WalkingScreen(
     val strings = AppStrings.of(language)
     val todayKey = HealthSafetyUtils.todayDateKey()
     val todayMinutes = remember(walkLogs, todayKey) {
-        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-        walkLogs.filter { sdf.format(java.util.Date(it.timestamp)) == todayKey }
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        walkLogs.filter { sdf.format(Date(it.timestamp)) == todayKey }
             .sumOf { it.minutes }
+    }
+    val todaySavedSteps = remember(walkLogs, todayKey) {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        walkLogs.filter { sdf.format(Date(it.timestamp)) == todayKey }
+            .sumOf { it.steps }
     }
 
     var isWalking by remember { mutableStateOf(false) }
     var activityMode by remember { mutableStateOf("WALK") } // "WALK" or "RUN"
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     var manualMinutesText by remember { mutableStateOf("") }
+    var showTipDialog by remember { mutableStateOf(false) }
 
     val sensorTracker = remember(context) { WorkoutSensorTracker(context) }
     val sensorSnapshot by sensorTracker.snapshot.collectAsState()
@@ -186,230 +218,581 @@ fun WalkingScreen(
     val liveMinutesRounded = (elapsedSeconds / 60).coerceAtLeast(if (elapsedSeconds >= 30) 1 else 0)
     val displayTotal = todayMinutes + if (isWalking) liveMinutesRounded else 0
     val progress = (displayTotal.toFloat() / goalMinutes.toFloat()).coerceIn(0f, 1f)
+    val progressPercent = (progress * 100f).toInt()
+    val remainingMinutes = (goalMinutes - displayTotal).coerceAtLeast(0)
+    val displaySteps = if (isWalking) todaySavedSteps + liveSteps else if (liveSteps > 0) liveSteps else todaySavedSteps
 
-    Column(
+    // Build Mon-Sun weekly bar chart values from saved walk logs + today's live minutes
+    val weekDays = remember(walkLogs, displayTotal) {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val totalsByDay = walkLogs.groupBy { sdf.format(Date(it.timestamp)) }
+            .mapValues { (_, list) -> list.sumOf { it.minutes } }
+
+        val cal = Calendar.getInstance()
+        val todayStr = sdf.format(cal.time)
+        // Rewind to Monday of the current week
+        val dow = cal.get(Calendar.DAY_OF_WEEK)
+        val offsetFromMon = when (dow) {
+            Calendar.SUNDAY -> 6
+            else -> dow - Calendar.MONDAY
+        }
+        cal.add(Calendar.DAY_OF_YEAR, -offsetFromMon)
+
+        val dayLabels = listOf(
+            "సోమ" to "Mon",
+            "మంగళ" to "Tue",
+            "బుధ" to "Wed",
+            "గురు" to "Thu",
+            "శుక్ర" to "Fri",
+            "శని" to "Sat",
+            "ఆది" to "Sun"
+        )
+        dayLabels.mapIndexed { idx, (te, en) ->
+            val key = sdf.format(cal.time)
+            val isToday = key == todayStr
+            val mins = if (isToday) displayTotal else (totalsByDay[key] ?: 0)
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+            WeeklyBarDay(teLabel = te, enLabel = en, minutes = mins, isToday = isToday)
+        }
+    }
+
+    val mins = elapsedSeconds / 60
+    val secs = elapsedSeconds % 60
+    val timerFormatted = String.format(Locale.US, "%02d:%02d", mins, secs)
+    val stepsFormatted = remember(displaySteps) {
+        NumberFormat.getIntegerInstance(Locale.US).format(displaySteps)
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmPaperBg)
-            .navigationBarsPadding()
+            .background(EmPalette.MintBg)
             .testTag("walking_screen")
     ) {
-        SahayamTopBar(
-            titleTe = strings.walkingTitle,
-            titleEn = "Walking & Running (30 min Goal)",
-            accentColor = CardTeal,
-            onBack = onBack
-        )
-
         LazyColumn(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .widthIn(max = 520.dp)
-                .align(Alignment.CenterHorizontally)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .fillMaxSize()
+                .widthIn(max = 540.dp)
+                .align(Alignment.TopCenter),
+            contentPadding = PaddingValues(bottom = if (onSelectTab != null) 114.dp else 28.dp)
         ) {
+            // 1. Deep Emerald Curved Header + Overlapping Progress/Timer Hero Card
             item {
-                Spacer(modifier = Modifier.height(6.dp))
-                // Daily Goal Progress Circle
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = SurfaceWhite,
-                    border = BorderStroke(2.dp, CardTeal),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // Deep emerald header backdrop with subtle decorative wave
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .height(172.dp)
+                            .background(EmPalette.Deep)
                     ) {
-                        Box(
-                            modifier = Modifier.size(180.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawArc(
-                                    color = Color(0xFFE2E8F0),
-                                    startAngle = -90f,
-                                    sweepAngle = 360f,
-                                    useCenter = false,
-                                    style = Stroke(width = 22f, cap = StrokeCap.Round)
-                                )
-                                drawArc(
-                                    color = if (progress >= 1f) MedGreen else CardTeal,
-                                    startAngle = -90f,
-                                    sweepAngle = 360f * progress,
-                                    useCenter = false,
-                                    style = Stroke(width = 22f, cap = StrokeCap.Round)
-                                )
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val w = size.width
+                            val h = size.height
+                            drawCircle(
+                                color = SoftHeaderTint.copy(alpha = 0.55f),
+                                radius = h * 0.95f,
+                                center = Offset(w * 0.92f, h * 0.15f)
+                            )
+                            val wavePath = Path().apply {
+                                moveTo(0f, h * 0.72f)
+                                quadraticTo(w * 0.35f, h * 0.52f, w * 0.72f, h * 0.78f)
+                                quadraticTo(w * 0.90f, h * 0.90f, w, h * 0.72f)
+                                lineTo(w, h)
+                                lineTo(0f, h)
+                                close()
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$displayTotal / $goalMinutes",
-                                    fontFamily = JakartaFont,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 30.sp,
-                                    color = InkPrimary
-                                )
-                                Text(
-                                    text = "నిమిషాలు / min",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = CardTeal
-                                )
-                            }
+                            drawPath(wavePath, color = EmPalette.Primary.copy(alpha = 0.35f))
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        val mins = elapsedSeconds / 60
-                        val secs = elapsedSeconds % 60
-                        Text(
-                            text = String.format("%02d:%02d", mins, secs),
-                            fontFamily = JakartaFont,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 34.sp,
-                            color = InkPrimary,
-                            modifier = Modifier.testTag("walk_timer_text")
-                        )
-                        Text(
-                            text = "అడుగులు / Steps: $liveSteps",
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            color = InkSecondary
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Live Distance, Speed & Calories strip
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(CardTealTint, RoundedCornerShape(14.dp))
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            WorkoutMetricItem(
-                                label = "దూరం / km",
-                                value = String.format(Locale.US, "%.2f", distanceKm)
-                            )
-                            WorkoutMetricItem(
-                                label = "వేగం / km/h",
-                                value = String.format(Locale.US, "%.1f", sensorSnapshot.gpsSpeedKmh)
-                            )
-                            WorkoutMetricItem(
-                                label = "కేలరీలు / kcal",
-                                value = "$calories"
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        if (isWalking) {
-                            val isRun = activityMode == "RUN"
-                            val activeColor = if (isRun) Color(0xFFEA580C) else MedGreen
                             Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = activeColor.copy(alpha = 0.14f),
-                                border = BorderStroke(1.5.dp, activeColor)
-                            ) {
-                                Text(
-                                    text = if (isRun) "🏃 పరుగు నడుస్తోంది... (Running)" else "🚶 నడక నడుస్తోంది... (Walking)",
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.5.sp,
-                                    color = if (isRun) Color(0xFFC2410C) else MedGreenDark,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Button(
-                                onClick = {
-                                    val minutesToSave = (elapsedSeconds / 60).coerceAtLeast(1)
-                                    val stepsToSave = liveSteps
-                                    isWalking = false
-                                    sensorTracker.resetSession()
-                                    if (elapsedSeconds > 0 || stepsToSave > 0) {
-                                        onSaveWalk(minutesToSave, stepsToSave)
-                                    }
-                                    elapsedSeconds = 0
-                                },
+                                onClick = onBack,
+                                shape = CircleShape,
+                                color = EmPalette.White,
+                                shadowElevation = 2.dp,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 64.dp)
-                                    .testTag("walk_stop_button"),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = SugarRed)
+                                    .size(48.dp)
+                                    .testTag("walking_back_button")
                             ) {
-                                Icon(Icons.Rounded.Stop, contentDescription = "Stop", modifier = Modifier.size(28.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                        contentDescription = "Back",
+                                        tint = EmPalette.Deep,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "ఆపి భద్రపరచు / Stop & Save",
+                                    text = "నడక మరియు పరుగు",
                                     fontFamily = NotoTeluguFont,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    textAlign = TextAlign.Center,
-                                    color = Color.White
+                                    fontSize = 23.sp,
+                                    lineHeight = 28.sp,
+                                    color = EmPalette.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Walking & Running",
+                                    fontFamily = JakartaFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                    color = EmPalette.Mint
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = EmPalette.Primary.copy(alpha = 0.85f),
+                                    border = BorderStroke(1.dp, EmPalette.Mint.copy(alpha = 0.25f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                            contentDescription = null,
+                                            tint = EmPalette.Mint,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "30 నిమిషాల లక్ష్యం  |  30 min Goal",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                            color = EmPalette.White
+                                        )
+                                    }
+                                }
+                            }
+
+                            IconButton(
+                                onClick = { showTipDialog = true },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = "Walking Goal Info",
+                                    tint = EmPalette.Mint,
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        }
+                    }
+
+                    // 2. Hero Progress Ring + Timer White Card overlapping the header
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = EmPalette.White,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 138.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // Left: Circular Progress Ring
+                            Box(
+                                modifier = Modifier.size(148.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Button(
-                                    onClick = { startActivityWithSensors("WALK") },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 68.dp)
-                                        .testTag("walk_start_button"),
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = MedGreen)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
-                                        contentDescription = "Start Walk",
-                                        modifier = Modifier.size(26.dp)
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val strokeW = 24f
+                                    drawArc(
+                                        color = RingTrackMint,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    drawArc(
+                                        color = if (progress >= 1f) EmPalette.Deep else EmPalette.Primary,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * progress.coerceAtLeast(if (displayTotal > 0) 0.04f else 0f),
+                                        useCenter = false,
+                                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                    )
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.Bottom) {
+                                        Text(
+                                            text = "$displayTotal",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 31.sp,
+                                            color = EmPalette.Deep
+                                        )
+                                        Text(
+                                            text = " / $goalMinutes",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 18.sp,
+                                            color = EmPalette.Primary,
+                                            modifier = Modifier.padding(bottom = 3.dp)
+                                        )
+                                    }
                                     Text(
-                                        text = "నడక\nStart Walk",
+                                        text = "నిమిషాలు / min",
                                         fontFamily = NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 15.5.sp,
-                                        lineHeight = 19.sp,
-                                        textAlign = TextAlign.Center,
-                                        color = Color.White
+                                        fontSize = 11.5.sp,
+                                        color = EmPalette.Muted
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = EmPalette.Mint
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.EmojiEvents,
+                                                contentDescription = null,
+                                                tint = EmPalette.Primary,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                            Text(
+                                                text = "$progressPercent% పూర్తయింది",
+                                                fontFamily = NotoTeluguFont,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 9.5.sp,
+                                                color = EmPalette.Deep
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Right: Timer + Remaining pill + Steps
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Schedule,
+                                        contentDescription = null,
+                                        tint = EmPalette.Primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "సమయం | Timer",
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.5.sp,
+                                        color = EmPalette.Muted
                                     )
                                 }
 
-                                Button(
-                                    onClick = { startActivityWithSensors("RUN") },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 68.dp)
-                                        .testTag("run_start_button"),
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C))
+                                Text(
+                                    text = timerFormatted,
+                                    fontFamily = JakartaFont,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 36.sp,
+                                    color = EmPalette.Ink,
+                                    letterSpacing = 0.5.sp,
+                                    modifier = Modifier.testTag("walk_timer_text")
+                                )
+
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (remainingMinutes == 0) EmPalette.Deep else EmPalette.Primary
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.DirectionsRun,
-                                        contentDescription = "Start Run",
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "పరుగు\nStart Run",
+                                        text = if (remainingMinutes == 0) {
+                                            "లక్ష్యం పూర్తయింది | Done!"
+                                        } else {
+                                            "ఇంకా $remainingMinutes నిమి | $remainingMinutes min left"
+                                        },
                                         fontFamily = NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 15.5.sp,
-                                        lineHeight = 19.sp,
-                                        textAlign = TextAlign.Center,
-                                        color = Color.White
+                                        fontSize = 10.5.sp,
+                                        color = EmPalette.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(2.dp))
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(EmPalette.Primary),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                            contentDescription = null,
+                                            tint = EmPalette.White,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "అడుగులు | Steps",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.5.sp,
+                                            color = EmPalette.Muted
+                                        )
+                                        Text(
+                                            text = stepsFormatted,
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 18.sp,
+                                            color = EmPalette.Ink
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(14.dp)) }
+
+            // 3. Three Mini Stat Cards (Distance, Speed, Calories)
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    WalkStatCard(
+                        icon = Icons.Rounded.LocationOn,
+                        value = String.format(Locale.US, "%.2f", distanceKm),
+                        unit = "km",
+                        label = "దూరం | Distance",
+                        modifier = Modifier.weight(1f)
+                    )
+                    WalkStatCard(
+                        icon = Icons.Rounded.Speed,
+                        value = String.format(Locale.US, "%.1f", sensorSnapshot.gpsSpeedKmh),
+                        unit = "km/h",
+                        label = "వేగం | Speed",
+                        modifier = Modifier.weight(1f)
+                    )
+                    WalkStatCard(
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        value = "$calories",
+                        unit = "kcal",
+                        label = "క్యాలరీలు | Cal",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(14.dp)) }
+
+            // 4. Start Walk (Deep Green) & Start Run (White + Green Border) — NO ORANGE
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (isWalking) {
+                        val isRun = activityMode == "RUN"
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = EmPalette.Mint,
+                            border = BorderStroke(1.2.dp, EmPalette.Primary),
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(
+                                text = if (isRun) "పరుగు నడుస్తోంది... | Running live" else "నడక నడుస్తోంది... | Walking live",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = EmPalette.Deep,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val minutesToSave = (elapsedSeconds / 60).coerceAtLeast(1)
+                                val stepsToSave = liveSteps
+                                isWalking = false
+                                sensorTracker.resetSession()
+                                if (elapsedSeconds > 0 || stepsToSave > 0) {
+                                    onSaveWalk(minutesToSave, stepsToSave)
+                                }
+                                elapsedSeconds = 0
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .testTag("walk_stop_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Stop,
+                                contentDescription = "Stop",
+                                tint = EmPalette.White,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            BilingualLabel(
+                                te = "ఆపి సేవ్ చేయండి",
+                                en = "Stop & Save Workout",
+                                teSize = 17.sp,
+                                enSize = 12.sp,
+                                teColor = EmPalette.White,
+                                enColor = EmPalette.Mint,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Deep Green Start Walk Button (#0B4F4A)
+                            Surface(
+                                onClick = { startActivityWithSensors("WALK") },
+                                shape = RoundedCornerShape(20.dp),
+                                color = EmPalette.Deep,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 70.dp)
+                                    .testTag("walk_start_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(EmPalette.White),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                            contentDescription = "Start Walk",
+                                            tint = EmPalette.Deep,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "నడక ప్రారంభించండి",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 16.sp,
+                                            color = EmPalette.White,
+                                            maxLines = 2
+                                        )
+                                        Text(
+                                            text = "Start Walk",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.5.sp,
+                                            color = EmPalette.Mint
+                                        )
+                                    }
+                                }
+                            }
+
+                            // White + Green Border Start Run Button
+                            Surface(
+                                onClick = { startActivityWithSensors("RUN") },
+                                shape = RoundedCornerShape(20.dp),
+                                color = EmPalette.White,
+                                border = BorderStroke(1.6.dp, EmPalette.Primary),
+                                shadowElevation = 2.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 70.dp)
+                                    .testTag("run_start_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(EmPalette.Mint),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.DirectionsRun,
+                                            contentDescription = "Start Run",
+                                            tint = EmPalette.Primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "పరుగు ప్రారంభించండి",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 16.sp,
+                                            color = EmPalette.Deep,
+                                            maxLines = 2
+                                        )
+                                        Text(
+                                            text = "Start Run",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.5.sp,
+                                            color = EmPalette.Muted
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = EmPalette.Primary,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -418,60 +801,348 @@ fun WalkingScreen(
                 }
             }
 
+            item { Spacer(modifier = Modifier.height(14.dp)) }
+
+            // 5. Week Bar Graph Card (Mon - Sun in Emerald Green)
             item {
-                // Manual entry
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = SoftCreamSurface,
-                    border = BorderStroke(2.dp, BorderStone),
-                    modifier = Modifier.fillMaxWidth()
+                    color = EmPalette.White,
+                    border = BorderStroke(1.dp, EmPalette.Border),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = "ఎన్ని నిమిషాలు నడిచారు? / Minutes walked today",
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = InkPrimary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(EmPalette.Mint),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CalendarMonth,
+                                        contentDescription = null,
+                                        tint = EmPalette.Primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                BilingualLabel(
+                                    te = "ఈ వారపు నడక",
+                                    en = "This Week",
+                                    teSize = 17.sp,
+                                    enSize = 12.sp
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = EmPalette.Mint
+                            ) {
+                                Text(
+                                    text = "7 రోజులు | 7 Days",
+                                    fontFamily = NotoTeluguFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                    color = EmPalette.Deep,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        val maxMinutes = (weekDays.maxOfOrNull { it.minutes } ?: 30).coerceAtLeast(30)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(166.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            weekDays.forEach { day ->
+                                val fraction = (day.minutes.toFloat() / maxMinutes.toFloat()).coerceIn(0f, 1f)
+                                val barHeight = (102f * fraction).coerceAtLeast(if (day.minutes > 0) 12f else 6f).dp
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Bottom
+                                ) {
+                                    if (day.isToday) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = EmPalette.Primary
+                                        ) {
+                                            Text(
+                                                text = "${day.minutes}",
+                                                fontFamily = JakartaFont,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                color = EmPalette.White,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(y = 3.dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(EmPalette.Primary)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "${day.minutes}",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 11.5.sp,
+                                            color = if (day.minutes > 0) EmPalette.Ink else EmPalette.Muted
+                                        )
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .width(28.dp)
+                                            .height(barHeight)
+                                            .clip(RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+                                            .background(if (day.isToday) EmPalette.Primary else SoftMintBar)
+                                    )
+
+                                    Spacer(modifier = Modifier.height(7.dp))
+
+                                    Text(
+                                        text = day.teLabel,
+                                        fontFamily = NotoTeluguFont,
+                                        fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 10.sp,
+                                        color = if (day.isToday) EmPalette.Deep else EmPalette.Muted,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = day.enLabel,
+                                        fontFamily = JakartaFont,
+                                        fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = 9.5.sp,
+                                        color = if (day.isToday) EmPalette.Deep else EmPalette.Muted,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(14.dp)) }
+
+            // 6. Health Tip Mint Card
+            item {
+                Surface(
+                    onClick = { showTipDialog = true },
+                    shape = RoundedCornerShape(20.dp),
+                    color = EmPalette.Mint,
+                    border = BorderStroke(1.dp, EmPalette.Border),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(EmPalette.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = "Health tip",
+                                tint = EmPalette.Primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "ఈరోజు ఆరోగ్య చిట్కా  |  Today's Health Tip",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.5.sp,
+                                color = EmPalette.Primary
+                            )
+                            Text(
+                                text = "భోజనం తర్వాత 10 నిమిషాల నడక చాలా మంచిది.",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                lineHeight = 19.sp,
+                                color = EmPalette.Deep
+                            )
+                            Text(
+                                text = "A 10-minute walk after meals is helpful.",
+                                fontFamily = JakartaFont,
+                                fontSize = 11.5.sp,
+                                color = EmPalette.Muted
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(EmPalette.White.copy(alpha = 0.7f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = EmPalette.Primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(14.dp)) }
+
+            // 7. Manual Entry White Card
+            item {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = EmPalette.White,
+                    border = BorderStroke(1.dp, EmPalette.Border),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(EmPalette.Mint),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = EmPalette.Primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            BilingualLabel(
+                                te = "మీరు ఎన్ని నిమిషాలు నడిచారు?",
+                                en = "Minutes walked today",
+                                teSize = 16.5.sp,
+                                enSize = 12.sp
+                            )
+                        }
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             OutlinedTextField(
                                 value = manualMinutesText,
-                                onValueChange = { if (it.length <= 3) manualMinutesText = it.filter(Char::isDigit) },
+                                onValueChange = {
+                                    if (it.length <= 3) manualMinutesText = it.filter(Char::isDigit)
+                                },
                                 modifier = Modifier
                                     .weight(1f)
+                                    .heightIn(min = 58.dp)
                                     .testTag("walk_manual_minutes_input"),
-                                label = { Text("Minutes (e.g. 20)") },
+                                placeholder = {
+                                    Text(
+                                        text = "నిమిషాలు (ఉదా. 20) / min",
+                                        fontFamily = NotoTeluguFont,
+                                        fontSize = 13.5.sp,
+                                        color = EmPalette.Muted
+                                    )
+                                },
+                                trailingIcon = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(end = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Schedule,
+                                            contentDescription = null,
+                                            tint = EmPalette.Muted,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = "నిమి.",
+                                            fontFamily = NotoTeluguFont,
+                                            fontSize = 12.sp,
+                                            color = EmPalette.Muted
+                                        )
+                                    }
+                                },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                shape = RoundedCornerShape(14.dp)
+                                textStyle = TextStyle(
+                                    fontFamily = JakartaFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                    color = EmPalette.Ink
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = EmPalette.Primary,
+                                    unfocusedBorderColor = EmPalette.Border,
+                                    focusedContainerColor = EmPalette.MintBg.copy(alpha = 0.4f),
+                                    unfocusedContainerColor = EmPalette.MintBg.copy(alpha = 0.4f)
+                                )
                             )
+
                             Button(
                                 onClick = {
-                                    val mins = manualMinutesText.toIntOrNull() ?: 0
-                                    if (mins > 0) {
-                                        onSaveWalk(mins, 0)
+                                    val minsVal = manualMinutesText.toIntOrNull() ?: 0
+                                    if (minsVal > 0) {
+                                        onSaveWalk(minsVal, 0)
                                         manualMinutesText = ""
                                     }
                                 },
-                                modifier = Modifier
-                                    .heightIn(min = 56.dp)
-                                    .testTag("walk_manual_save_button"),
                                 shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = CardTeal)
+                                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Primary),
+                                modifier = Modifier
+                                    .heightIn(min = 58.dp)
+                                    .testTag("walk_manual_save_button")
                             ) {
-                                Text(
-                                    text = strings.saveLabel,
-                                    fontFamily = NotoTeluguFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    color = Color.White
+                                BilingualLabel(
+                                    te = "సేవ్ చేయండి",
+                                    en = "Save",
+                                    teSize = 13.5.sp,
+                                    enSize = 11.sp,
+                                    teColor = EmPalette.White,
+                                    enColor = EmPalette.Mint,
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 )
                             }
                         }
@@ -479,144 +1150,193 @@ fun WalkingScreen(
                 }
             }
 
-            item {
-                // Telugu Safety Tip
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = DisclaimerBg,
-                    border = BorderStroke(2.dp, DisclaimerBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Warning,
-                            contentDescription = "Walking tip",
-                            tint = DisclaimerInk,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .size(26.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = strings.walkingTip,
-                            fontFamily = NotoTeluguFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            lineHeight = 23.sp,
-                            color = DisclaimerInk
-                        )
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "ఇటీవలి నడక / Recent Walks",
-                    fontFamily = NotoTeluguFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    color = InkPrimary
-                )
-            }
-
-            if (walkLogs.isEmpty()) {
+            // 8. Recent Walks History (keeps full existing log + delete functionality)
+            if (walkLogs.isNotEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = CardTealTint,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "ఇంకా నడక నమోదు లేదు / No walks logged yet.",
-                            fontFamily = NotoTeluguFont,
-                            fontSize = 16.sp,
-                            color = CardTeal,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    BilingualLabel(
+                        te = "ఇటీవలి నడక",
+                        en = "Recent Walk Logs",
+                        teSize = 17.sp,
+                        enSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                    )
                 }
-            } else {
-                items(walkLogs.take(10), key = { it.id }) { log ->
+
+                items(walkLogs.take(8), key = { it.id }) { log ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = SurfaceWhite,
-                        border = BorderStroke(1.5.dp, BorderStone),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(20.dp),
+                        color = EmPalette.White,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 5.dp)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
-                                    contentDescription = null,
-                                    tint = CardTeal,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(EmPalette.Mint),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                        contentDescription = null,
+                                        tint = EmPalette.Primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                                 Column {
                                     Text(
                                         text = "${log.minutes} నిమిషాలు / min" + if (log.steps > 0) " • ${log.steps} steps" else "",
                                         fontFamily = NotoTeluguFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp,
-                                        color = InkPrimary
+                                        fontSize = 15.sp,
+                                        color = EmPalette.Ink
                                     )
                                     Text(
                                         text = AppStrings.formatDateTime(log.timestamp, countryMode),
                                         fontFamily = JakartaFont,
-                                        fontSize = 13.sp,
-                                        color = InkSecondary
+                                        fontSize = 12.sp,
+                                        color = EmPalette.Muted
                                     )
                                 }
                             }
                             IconButton(onClick = { onDeleteWalk(log.id) }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Delete,
+                                    imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = "Delete walk log",
-                                    tint = SugarRed
+                                    tint = EmPalette.Muted
                                 )
                             }
                         }
                     }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(80.dp)) }
         }
 
-        Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-            DisclaimerFooter(language = language)
+        // Persistent Emerald Bottom Navigation
+        if (onSelectTab != null) {
+            EmeraldBottomNav(
+                activeTab = SahayamTab.HOME,
+                onSelectTab = onSelectTab,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
+    }
+
+    if (showTipDialog) {
+        AlertDialog(
+            onDismissRequest = { showTipDialog = false },
+            containerColor = EmPalette.White,
+            title = {
+                BilingualLabel(
+                    te = "ఆరోగ్య చిట్కా",
+                    en = "Daily Walking Advice",
+                    teSize = 19.sp,
+                    enSize = 12.5.sp
+                )
+            },
+            text = {
+                Text(
+                    text = strings.walkingTip + "\n\nభోజనం తర్వాత 10 నిమిషాల నెమ్మదిగా నడక షుగర్ మరియు బిపి నియంత్రణలో ఉంచుతుంది.",
+                    fontFamily = NotoTeluguFont,
+                    fontSize = 14.5.sp,
+                    lineHeight = 22.sp,
+                    color = EmPalette.Ink
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showTipDialog = false }) {
+                    Text(
+                        text = "సరే / OK",
+                        fontFamily = NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        color = EmPalette.Primary
+                    )
+                }
+            }
+        )
     }
 }
 
 @Composable
-private fun WorkoutMetricItem(
+private fun WalkStatCard(
+    icon: ImageVector,
+    value: String,
+    unit: String,
     label: String,
-    value: String
+    modifier: Modifier = Modifier
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            fontFamily = JakartaFont,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 19.sp,
-            color = InkPrimary
-        )
-        Text(
-            text = label,
-            fontFamily = NotoTeluguFont,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 11.5.sp,
-            color = CardTeal
-        )
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        shadowElevation = 2.dp,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(EmPalette.Mint),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = EmPalette.Primary,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = value,
+                    fontFamily = JakartaFont,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    color = EmPalette.Ink
+                )
+                Text(
+                    text = unit,
+                    fontFamily = JakartaFont,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    color = EmPalette.Deep,
+                    modifier = Modifier.padding(bottom = 2.dp)
+                )
+            }
+            Text(
+                text = label,
+                fontFamily = NotoTeluguFont,
+                fontWeight = FontWeight.Medium,
+                fontSize = 10.5.sp,
+                color = EmPalette.Muted,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

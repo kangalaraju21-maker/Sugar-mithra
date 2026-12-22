@@ -131,7 +131,7 @@ private val ROLE_OPTIONS = listOf(
 )
 
 private val LANGUAGE_OPTIONS = listOf(
-    "Telugu", "English", "Hindi", "Tamil", "Kannada", "Urdu", "Arabic", "Spanish"
+    "English", "Telugu", "Hindi", "Tamil", "Kannada", "Urdu", "Arabic", "Spanish"
 )
 
 private val HEALTH_ISSUE_OPTIONS = listOf("Sugar", "BP", "Sugar + BP", "None")
@@ -172,7 +172,7 @@ fun SahayamLoginModal(
     var fullName by remember { mutableStateOf("") }
     var ageText by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf("Patient") }
-    var selectedLanguage by remember { mutableStateOf("Telugu") }
+    var selectedLanguage by remember { mutableStateOf("English") }
     var selectedHealthIssue by remember { mutableStateOf("None") }
     var profileError by remember { mutableStateOf<String?>(null) }
 
@@ -235,49 +235,81 @@ fun SahayamLoginModal(
                     .testTag("sahayam_login_modal")
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Top action bar (optional Back arrow + Close X)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Clean solid single-color top accent strip (no gradient)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .background(ModalPrimary)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 22.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        if (step == LoginModalStep.OTP) {
+                        // Top action bar: optional Back arrow + 3-step progress pills + Close X
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (step == LoginModalStep.OTP) {
+                                IconButton(
+                                    onClick = {
+                                        otpError = null
+                                        step = LoginModalStep.MOBILE
+                                    },
+                                    modifier = Modifier.testTag("login_modal_back_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = ModalInk,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.size(48.dp))
+                            }
+
+                            // Slim 3-step indicator
+                            val currentIdx = when (step) {
+                                LoginModalStep.MOBILE -> 0
+                                LoginModalStep.OTP -> 1
+                                LoginModalStep.PROFILE -> 2
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                for (s in 0..2) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(if (s == currentIdx) 24.dp else 8.dp)
+                                            .height(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (s <= currentIdx) ModalPrimary else ModalBorder)
+                                    )
+                                }
+                            }
+
                             IconButton(
-                                onClick = {
-                                    otpError = null
-                                    step = LoginModalStep.MOBILE
-                                },
-                                modifier = Modifier.testTag("login_modal_back_button")
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag("login_modal_close_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back",
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Close",
                                     tint = ModalInk,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
-                        } else {
-                            Spacer(modifier = Modifier.size(48.dp))
                         }
-
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("login_modal_close_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close",
-                                tint = ModalInk,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    }
 
                     when (step) {
                         LoginModalStep.MOBILE -> {
@@ -307,7 +339,7 @@ fun SahayamLoginModal(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                             ) {
                                 Text(
                                     text = "మీ మొబైల్ నంబర్ ఇవ్వండి",
@@ -316,7 +348,7 @@ fun SahayamLoginModal(
                                     fontSize = 16.sp,
                                     color = ModalInk
                                 )
-                                IconButton(
+                                Surface(
                                     onClick = {
                                         speakTelugu(
                                             "మీ మొబైల్ నంబర్ ఎంటర్ చేయండి",
@@ -324,14 +356,32 @@ fun SahayamLoginModal(
                                             1
                                         )
                                     },
-                                    modifier = Modifier.testTag("login_modal_speak_button")
+                                    shape = CircleShape,
+                                    color = ModalLightGreen,
+                                    border = BorderStroke(1.dp, ModalBorder),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("login_modal_speak_button")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = "వినండి / Speak prompt",
-                                        tint = ModalPrimary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                            contentDescription = "వినండి / Speak prompt",
+                                            tint = ModalPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "వినండి",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = ModalPrimary
+                                        )
+                                    }
                                 }
                             }
 
@@ -976,6 +1026,7 @@ fun SahayamLoginModal(
                             }
                         }
                     }
+                }
                 }
             }
         }

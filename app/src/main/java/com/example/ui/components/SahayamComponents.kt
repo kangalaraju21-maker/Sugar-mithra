@@ -74,7 +74,7 @@ import com.example.utils.HealthSafetyUtils
 @Composable
 fun DisclaimerFooter(
     modifier: Modifier = Modifier,
-    language: AppLanguage = AppLanguage.TE
+    language: AppLanguage = AppLanguage.EN
 ) {
     val strings = AppStrings.of(language)
     Surface(
@@ -116,7 +116,7 @@ fun DisclaimerFooter(
 @Composable
 fun FloatingEmergencyButton(
     emergencyNumber: String,
-    language: AppLanguage = AppLanguage.TE,
+    language: AppLanguage = AppLanguage.EN,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -665,7 +665,7 @@ fun DangerAlertOverlay(
     alert: DangerAlertState,
     familyPhone: String,
     emergencyNumber: String,
-    language: AppLanguage = AppLanguage.TE,
+    language: AppLanguage = AppLanguage.EN,
     onFindHospital: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {

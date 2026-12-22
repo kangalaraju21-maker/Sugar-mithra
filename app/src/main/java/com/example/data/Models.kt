@@ -5,7 +5,8 @@ import androidx.room.PrimaryKey
 
 enum class SugarMealType(val code: String, val labelTe: String, val labelEn: String) {
     FASTING("FASTING", "ఖాళీ కడుపుతో", "Fasting"),
-    AFTER_FOOD("AFTER_FOOD", "తిన్న తర్వాత", "After Food"),
+    AFTER_FOOD("AFTER_FOOD", "భోజనం తర్వాత", "Post Meal"),
+    RANDOM("RANDOM", "ఎప్పుడైనా", "Random"),
     NIGHT("NIGHT", "రాత్రి", "Night");
 
     companion object {
@@ -54,7 +55,8 @@ enum class TestType(
 ) {
     HBA1C("HBA1C", "HbA1c టెస్ట్", "HbA1c (Every 3 months)", 3, "%"),
     CHOLESTEROL("CHOLESTEROL", "కొలెస్ట్రాల్", "Cholesterol (Every 6 months)", 6, "mg/dL"),
-    KIDNEY("KIDNEY", "కిడ్నీ టెస్ట్", "Kidney Test — Creatinine, Urine (Every 6 months)", 6, "mg/dL");
+    KIDNEY("KIDNEY", "కిడ్నీ టెస్ట్", "Kidney Test — Creatinine, Urine (Every 6 months)", 6, "mg/dL"),
+    EYE("EYE", "కంటి పరీక్ష", "Eye Test (Every 12 months)", 12, "Vision");
 
     companion object {
         fun fromCode(code: String): TestType =

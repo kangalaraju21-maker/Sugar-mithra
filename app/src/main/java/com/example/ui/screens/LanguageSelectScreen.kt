@@ -58,8 +58,8 @@ fun LanguageSelectScreen(
     onContinue: () -> Unit
 ) {
     val items = listOf(
+        Triple(AppLanguage.EN, "🇺🇸", "Default"),
         Triple(AppLanguage.TE, "🇮🇳", "Telugu"),
-        Triple(AppLanguage.EN, "🇺🇸", "English"),
         Triple(AppLanguage.HI, "🇮🇳", "Hindi"),
         Triple(AppLanguage.TA, "🇮🇳", "Tamil"),
         Triple(AppLanguage.KN, "🇮🇳", "Kannada"),
@@ -94,17 +94,17 @@ fun LanguageSelectScreen(
                     SahayamBrandLogo(size = 66.dp, inverted = true)
                     Column {
                         Text(
-                            text = "భాష ఎంచుకోండి",
-                            fontFamily = NotoTeluguFont,
+                            text = "Choose Your Language",
+                            fontFamily = JakartaFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 28.sp,
+                            fontSize = 26.sp,
                             color = Color.White
                         )
                         Text(
-                            text = "Choose Your Language",
+                            text = "English is default • Pick any language anytime",
                             fontFamily = JakartaFont,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 16.sp,
+                            fontSize = 14.5.sp,
                             color = Color.White.copy(alpha = 0.92f)
                         )
                     }
@@ -119,10 +119,10 @@ fun LanguageSelectScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "మీకు నచ్చిన భాషను ఎంచుకోండి",
-                    fontFamily = NotoTeluguFont,
+                    text = "Select your preferred language",
+                    fontFamily = JakartaFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = 21.sp,
                     color = InkPrimary
                 )
 
@@ -216,10 +216,10 @@ fun LanguageSelectScreen(
                     )
                 ) {
                     Text(
-                        text = "కొనసాగించండి / Continue →",
-                        fontFamily = NotoTeluguFont,
+                        text = "Continue →",
+                        fontFamily = JakartaFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 23.sp
+                        fontSize = 22.sp
                     )
                 }
             }

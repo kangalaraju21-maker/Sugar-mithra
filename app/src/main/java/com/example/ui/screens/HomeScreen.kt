@@ -112,7 +112,7 @@ fun HomeScreen(
     lowRefillCount: Int = 0,
     userName: String = "",
     profilePhotoPath: String? = null,
-    language: AppLanguage = AppLanguage.TE,
+    language: AppLanguage = AppLanguage.EN,
     isOnline: Boolean = false,
     pendingSyncCount: Int = 0,
     lastSyncMillis: Long = 0L,

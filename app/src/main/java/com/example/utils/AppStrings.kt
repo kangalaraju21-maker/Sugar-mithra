@@ -5,8 +5,8 @@ import java.util.Date
 import java.util.Locale
 
 enum class AppLanguage(val code: String, val chipLabel: String, val localeTag: String) {
-    TE("TE", "తెలుగు", "te-IN"),
     EN("EN", "English", "en-US"),
+    TE("TE", "తెలుగు", "te-IN"),
     HI("HI", "हिन्दी", "hi-IN"),
     TA("TA", "தமிழ்", "ta-IN"),
     KN("KN", "ಕನ್ನಡ", "kn-IN"),
@@ -14,7 +14,7 @@ enum class AppLanguage(val code: String, val chipLabel: String, val localeTag: S
 
     companion object {
         fun fromCode(code: String?): AppLanguage =
-            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: TE
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: EN
     }
 }
 

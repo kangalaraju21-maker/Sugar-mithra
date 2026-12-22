@@ -109,18 +109,18 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(28.dp))
 
             Text(
-                text = "సహాయం",
-                fontFamily = NotoTeluguFont,
+                text = "Sahayam",
+                fontFamily = JakartaFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 48.sp,
-                lineHeight = 56.sp,
+                fontSize = 44.sp,
+                lineHeight = 52.sp,
                 color = Color.White,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Sahayam",
-                fontFamily = JakartaFont,
-                fontWeight = FontWeight.Bold,
+                text = "సహాయం",
+                fontFamily = NotoTeluguFont,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 26.sp,
                 color = Color.White.copy(alpha = 0.94f),
                 textAlign = TextAlign.Center
@@ -129,18 +129,18 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "మీ ఆరోగ్యం మీ చేతుల్లో",
-                fontFamily = NotoTeluguFont,
+                text = "Your Health, In Your Hands",
+                fontFamily = JakartaFont,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 24.sp,
+                fontSize = 22.sp,
                 color = Color(0xFFCCFBF1),
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Your Health, In Your Hands",
-                fontFamily = JakartaFont,
+                text = "మీ ఆరోగ్యం మీ చేతుల్లో",
+                fontFamily = NotoTeluguFont,
                 fontWeight = FontWeight.Medium,
-                fontSize = 16.sp,
+                fontSize = 17.sp,
                 color = Color.White.copy(alpha = 0.88f),
                 textAlign = TextAlign.Center
             )
@@ -153,10 +153,10 @@ fun SplashScreen(
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
             ) {
                 Text(
-                    text = "వృద్ధుల కోసం ప్రత్యేకంగా • Made for Elderly",
-                    fontFamily = NotoTeluguFont,
+                    text = "Simple & Safe • Made for Elderly",
+                    fontFamily = JakartaFont,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     color = Color.White,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                 )

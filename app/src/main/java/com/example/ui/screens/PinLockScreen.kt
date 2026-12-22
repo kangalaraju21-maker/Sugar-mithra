@@ -97,7 +97,7 @@ fun PinLockScreen(
     stage: PinStage,
     errorMessage: String?,
     lockoutSecondsRemaining: Int = 0,
-    language: AppLanguage = AppLanguage.TE,
+    language: AppLanguage = AppLanguage.EN,
     countryMode: CountryMode = CountryMode.INDIA,
     userName: String = "",
     profilePhotoPath: String? = null,

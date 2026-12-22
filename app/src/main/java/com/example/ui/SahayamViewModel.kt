@@ -695,4 +695,100 @@ class SahayamViewModel(application: Application) : AndroidViewModel(application)
     fun consumeFeedback() {
         _feedbackMessage.value = null
     }
+
+    /**
+     * Seeds realistic starter readings & common Sugar/BP medicines once on first launch
+     * when the local Room database is empty so elderly users immediately see clear examples.
+     */
+    fun seedDemoDataIfEmpty(userStore: com.example.data.SahayamUserStore, profileName: String) {
+        if (userStore.isDummySeeded()) return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val dayMs = 86_400_000L
+            if (sugarLogs.value.isEmpty()) {
+                val sampleSugar = listOf(
+                    118 to SugarMealType.FASTING.code to 6,
+                    136 to SugarMealType.AFTER_FOOD.code to 5,
+                    124 to SugarMealType.FASTING.code to 4,
+                    142 to SugarMealType.AFTER_FOOD.code to 3,
+                    121 to SugarMealType.FASTING.code to 2,
+                    132 to SugarMealType.RANDOM.code to 1,
+                    128 to SugarMealType.FASTING.code to 0
+                )
+                sampleSugar.forEach { (pair, daysAgo) ->
+                    repository.insertRawSugarLog(
+                        SugarLogEntity(
+                            value = pair.first,
+                            mealType = pair.second,
+                            timestamp = now - daysAgo * dayMs
+                        )
+                    )
+                }
+            }
+            if (bpLogs.value.isEmpty()) {
+                val sampleBp = listOf(
+                    Triple(124, 80, 6),
+                    Triple(130, 84, 5),
+                    Triple(126, 80, 4),
+                    Triple(132, 85, 3),
+                    Triple(125, 79, 2),
+                    Triple(129, 83, 1),
+                    Triple(128, 82, 0)
+                )
+                sampleBp.forEach { (sys, dia, daysAgo) ->
+                    repository.insertRawBpLog(
+                        BpLogEntity(
+                            systolic = sys,
+                            diastolic = dia,
+                            timestamp = now - daysAgo * dayMs
+                        )
+                    )
+                }
+            }
+            if (medicines.value.isEmpty()) {
+                repository.addMedicine(
+                    name = "Metformin",
+                    timeLabel = "08:00 AM",
+                    photoPath = null,
+                    category = MedicineCategory.SUGAR,
+                    dose = "500 mg",
+                    whenToTake = "ఉదయం / Morning • భోజనం తర్వాత",
+                    brandHint = "Glycomet",
+                    tabletsLeft = 24
+                )
+                repository.addMedicine(
+                    name = "Glimepiride",
+                    timeLabel = "07:30 AM",
+                    photoPath = null,
+                    category = MedicineCategory.SUGAR,
+                    dose = "1 mg",
+                    whenToTake = "ఉదయం / Morning • భోజనానికి ముందు",
+                    brandHint = "Amaryl",
+                    tabletsLeft = 18
+                )
+                repository.addMedicine(
+                    name = "Telma",
+                    timeLabel = "09:00 PM",
+                    photoPath = null,
+                    category = MedicineCategory.BP,
+                    dose = "40 mg",
+                    whenToTake = "రాత్రి / Night • భోజనం తర్వాత",
+                    brandHint = "Telmisartan",
+                    tabletsLeft = 20
+                )
+            }
+            if (emergencyCard.value.name.isBlank() && profileName.isNotBlank()) {
+                repository.saveEmergencyCard(
+                    emergencyCard.value.copy(
+                        name = profileName,
+                        bloodGroup = "O+",
+                        hasSugar = true,
+                        hasBp = true,
+                        heightCm = "165"
+                    )
+                )
+            }
+            userStore.markDummySeeded()
+        }
+    }
 }
