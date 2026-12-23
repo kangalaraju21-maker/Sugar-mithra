@@ -1,0 +1,115 @@
+package com.example.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.ui.sahayam.EmPalette
+
+/**
+ * Renders a crisp photorealistic banner image blended smoothly into VelaCare dark green.
+ * Uses a multi-stop horizontal gradient scrim so text on the left stays high-contrast
+ * and any bright-photo edge or split transition blends seamlessly.
+ */
+@Composable
+fun HeaderBannerBackground(
+    @DrawableRes bannerRes: Int,
+    modifier: Modifier = Modifier,
+    cornerShape: Shape = RectangleShape,
+    contentAlignment: Alignment = Alignment.TopStart,
+    baseColor: Color = EmPalette.Deep,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(cornerShape)
+            .background(baseColor),
+        contentAlignment = contentAlignment
+    ) {
+        Image(
+            painter = painterResource(id = bannerRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.CenterEnd,
+            modifier = Modifier.matchParentSize()
+        )
+        // Smooth horizontal emerald scrim hiding any vertical split seam & keeping left text crisp
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0.00f to baseColor.copy(alpha = 1.00f),
+                        0.48f to baseColor.copy(alpha = 0.99f),
+                        0.58f to baseColor.copy(alpha = 0.92f),
+                        0.70f to baseColor.copy(alpha = 0.68f),
+                        0.84f to baseColor.copy(alpha = 0.36f),
+                        1.00f to baseColor.copy(alpha = 0.16f)
+                    )
+                )
+        )
+        // Subtle vertical bottom vignette for depth against overlapping cards
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.00f to baseColor.copy(alpha = 0.20f),
+                        0.55f to Color.Transparent,
+                        1.00f to baseColor.copy(alpha = 0.34f)
+                    )
+                )
+        )
+        content()
+    }
+}
+
+/**
+ * Circular high-resolution real image icon badge used inside page header cards.
+ */
+@Composable
+fun PageHeaderIconBadge(
+    @DrawableRes iconRes: Int,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    borderColor: Color = EmPalette.Mint.copy(alpha = 0.85f),
+    borderWidth: Dp = 1.5.dp,
+    containerColor: Color = EmPalette.White,
+    shadowElevation: Dp = 3.dp
+) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(borderWidth, borderColor),
+        shadowElevation = shadowElevation,
+        modifier = modifier.size(size)
+    ) {
+        Image(
+            painter = painterResource(id = iconRes),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+        )
+    }
+}

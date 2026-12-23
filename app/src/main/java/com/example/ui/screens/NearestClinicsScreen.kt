@@ -82,6 +82,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import com.example.data.ClinicCatalog
 import com.example.data.ClinicFilterMode
 import com.example.data.ClinicItem
@@ -356,31 +358,12 @@ fun NearestClinicsScreen(
             // 1. Deep Emerald Header (#0B4F4A) + Immediate Overlapping Search Bar
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    HeaderBannerBackground(
+                        bannerRes = R.drawable.img_banner_clinics_1797987377867,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)
-                            .background(EmPalette.Deep)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val h = size.height
-                            drawCircle(
-                                color = SoftHeaderWave.copy(alpha = 0.55f),
-                                radius = h * 0.9f,
-                                center = Offset(w * 0.92f, h * 0.1f)
-                            )
-                            val wavePath = Path().apply {
-                                moveTo(0f, h * 0.72f)
-                                quadraticTo(w * 0.4f, h * 0.5f, w * 0.78f, h * 0.78f)
-                                quadraticTo(w * 0.92f, h * 0.88f, w, h * 0.68f)
-                                lineTo(w, h)
-                                lineTo(0f, h)
-                                close()
-                            }
-                            drawPath(wavePath, color = EmPalette.Primary.copy(alpha = 0.32f))
-                        }
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -407,7 +390,15 @@ fun NearestClinicsScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            PageHeaderIconBadge(
+                                iconRes = if (filterMode == ClinicFilterMode.PHARMACIES) R.drawable.img_medical_store_1797913271804 else R.drawable.img_hospital_building_1797913271419,
+                                contentDescription = null,
+                                size = 40.dp
+                            )
+
+                            Spacer(modifier = Modifier.width(10.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

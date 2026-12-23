@@ -148,6 +148,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
     // Keep daily offline AlarmManager reminders synchronized with saved medicines
     LaunchedEffect(medicines) {
         MedicineAlarmScheduler.syncAllReminders(context, medicines)
+        com.example.notifications.AppointmentReminderScheduler.ensureNotificationChannel(context)
     }
 
     val sahayamStrings = remember(language) { SahayamCopy.of(language) }
@@ -171,8 +172,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
     val view = LocalView.current
     val useLightStatusBarIcons = showSplash ||
         activeUser == null ||
-        overlay == SahayamOverlay.REFERRAL ||
-        overlay == SahayamOverlay.FAMILY_PLUS
+        overlay != SahayamOverlay.NONE
 
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect

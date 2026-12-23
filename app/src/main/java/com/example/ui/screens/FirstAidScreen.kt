@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import com.example.data.FirstAidCatalog
 import com.example.data.FirstAidGuide
 import com.example.ui.components.rememberLocalizedSpeaker
@@ -154,31 +156,12 @@ fun FirstAidScreen(
             // 1. Deep Emerald Curved Header (#0B4F4A) + Overlapping Light Red Call 108 Card
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    HeaderBannerBackground(
+                        bannerRes = R.drawable.img_banner_clinics_1797987377867,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)
-                            .background(EmPalette.Deep)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val h = size.height
-                            drawCircle(
-                                color = SoftHeaderWave.copy(alpha = 0.55f),
-                                radius = h * 0.9f,
-                                center = Offset(w * 0.92f, h * 0.1f)
-                            )
-                            val wavePath = Path().apply {
-                                moveTo(0f, h * 0.72f)
-                                quadraticTo(w * 0.4f, h * 0.5f, w * 0.78f, h * 0.78f)
-                                quadraticTo(w * 0.92f, h * 0.88f, w, h * 0.68f)
-                                lineTo(w, h)
-                                lineTo(0f, h)
-                                close()
-                            }
-                            drawPath(wavePath, color = EmPalette.Primary.copy(alpha = 0.32f))
-                        }
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -230,21 +213,11 @@ fun FirstAidScreen(
                                 )
                             }
 
-                            Surface(
-                                shape = CircleShape,
-                                color = EmPalette.Primary.copy(alpha = 0.85f),
-                                border = BorderStroke(1.dp, EmPalette.Mint.copy(alpha = 0.3f)),
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.MedicalServices,
-                                        contentDescription = null,
-                                        tint = EmPalette.White,
-                                        modifier = Modifier.size(23.dp)
-                                    )
-                                }
-                            }
+                            PageHeaderIconBadge(
+                                iconRes = R.drawable.img_health_shield_1797913273586,
+                                contentDescription = null,
+                                size = 46.dp
+                            )
                         }
                     }
 

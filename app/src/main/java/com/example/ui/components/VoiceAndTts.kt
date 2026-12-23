@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -11,6 +13,8 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
@@ -620,33 +624,93 @@ fun rememberLocalizedSpeaker(
     val context = LocalContext.current
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var isReady by remember { mutableStateOf(false) }
+    var initFailed by remember { mutableStateOf(false) }
     var pendingSpeech by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
 
-    fun speakNow(engine: TextToSpeech, primaryText: String, fallbackEnText: String, repeatCount: Int) {
-        val targetLocale = Locale.forLanguageTag(language.localeTag)
-        val targetAvailable = engine.isLanguageAvailable(targetLocale) >= TextToSpeech.LANG_AVAILABLE
-        val textToSpeak: String
-        if (targetAvailable) {
-            engine.language = targetLocale
-            textToSpeak = primaryText
-        } else {
-            engine.language = Locale.US
-            textToSpeak = fallbackEnText
+    fun playFallbackChime() {
+        runCatching {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: return
+            val ringtone = RingtoneManager.getRingtone(context, uri) ?: return
+            ringtone.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            ringtone.play()
         }
+    }
+
+    fun speakNow(engine: TextToSpeech, primaryText: String, fallbackEnText: String, repeatCount: Int) {
+        val preferredLocale = Locale.forLanguageTag(language.localeTag)
+        val candidates = listOf(
+            preferredLocale to primaryText,
+            Locale("en", "IN") to fallbackEnText,
+            Locale.US to fallbackEnText,
+            Locale.getDefault() to fallbackEnText
+        )
+
+        var chosenText = fallbackEnText.ifBlank { primaryText }
+        var languageSet = false
+        for ((locale, text) in candidates) {
+            val avail = runCatching { engine.isLanguageAvailable(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            if (avail >= TextToSpeech.LANG_AVAILABLE) {
+                val res = runCatching { engine.setLanguage(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                if (res >= TextToSpeech.LANG_AVAILABLE) {
+                    chosenText = text
+                    languageSet = true
+                    break
+                }
+            }
+        }
+        if (!languageSet) {
+            Log.w("VoiceAndTts", "No preferred TTS voice pack found for ${language.localeTag}, using default engine voice")
+        }
+
         val safeRepeats = repeatCount.coerceIn(1, 3)
+        var anySuccess = false
         for (i in 0 until safeRepeats) {
             val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            engine.speak(textToSpeak, mode, null, "sahayam_loc_${i}_${System.currentTimeMillis()}")
+            val result = runCatching {
+                engine.speak(chosenText, mode, null, "velacare_loc_${i}_${System.currentTimeMillis()}")
+            }.getOrDefault(TextToSpeech.ERROR)
+            if (result == TextToSpeech.SUCCESS) {
+                anySuccess = true
+            }
+        }
+        if (!anySuccess) {
+            playFallbackChime()
+            Toast.makeText(
+                context,
+                "వాయిస్ ఇంజిన్ అందుబాటులో లేదు / Voice TTS unavailable — check Google Speech Services",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
     DisposableEffect(Unit) {
         var engine: TextToSpeech? = null
-        engine = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                engine?.setSpeechRate(0.88f)
-                isReady = true
+        runCatching {
+            engine = TextToSpeech(context.applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    runCatching {
+                        val audioAttrs = AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                        engine?.setAudioAttributes(audioAttrs)
+                        engine?.setSpeechRate(0.88f)
+                    }
+                    isReady = true
+                    initFailed = false
+                } else {
+                    initFailed = true
+                    Log.w("VoiceAndTts", "TextToSpeech init failed with status=$status")
+                }
             }
+        }.onFailure {
+            initFailed = true
+            Log.e("VoiceAndTts", "TextToSpeech constructor failed", it)
         }
         tts = engine
         onDispose {
@@ -657,22 +721,39 @@ fun rememberLocalizedSpeaker(
         }
     }
 
-    LaunchedEffect(isReady, tts, pendingSpeech) {
+    LaunchedEffect(isReady, initFailed, tts, pendingSpeech) {
         val engine = tts
         val queued = pendingSpeech
-        if (isReady && engine != null && queued != null) {
-            speakNow(engine, queued.first, queued.second, queued.third)
-            pendingSpeech = null
+        if (queued != null) {
+            if (isReady && engine != null) {
+                speakNow(engine, queued.first, queued.second, queued.third)
+                pendingSpeech = null
+            } else if (initFailed) {
+                playFallbackChime()
+                Toast.makeText(
+                    context,
+                    "వాయిస్ ఇంజిన్ ప్రారంభం కాలేదు / Enable Google Speech Services in phone settings",
+                    Toast.LENGTH_SHORT
+                ).show()
+                pendingSpeech = null
+            }
         }
     }
 
-    return remember(tts, isReady, language) {
+    return remember(tts, isReady, initFailed, language) {
         { primaryText, fallbackEnText, repeatCount ->
             val engine = tts
-            if (engine != null && isReady) {
-                speakNow(engine, primaryText, fallbackEnText, repeatCount)
-            } else {
-                pendingSpeech = Triple(primaryText, fallbackEnText, repeatCount)
+            when {
+                engine != null && isReady -> speakNow(engine, primaryText, fallbackEnText, repeatCount)
+                initFailed -> {
+                    playFallbackChime()
+                    Toast.makeText(
+                        context,
+                        "వాయిస్ ఇంజిన్ అందుబాటులో లేదు / Voice TTS unavailable",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                else -> pendingSpeech = Triple(primaryText, fallbackEnText, repeatCount)
             }
         }
     }

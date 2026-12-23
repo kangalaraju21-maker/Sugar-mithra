@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -133,32 +135,55 @@ fun SahayamAddReadingScreen(
             .testTag("sahayam_add_reading_screen"),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Text(
-            text = s.addTitle,
-            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
-            color = EmPalette.Deep
-        )
-
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = EmPalette.White,
-            border = BorderStroke(1.dp, EmPalette.Border)
+            shape = RoundedCornerShape(18.dp),
+            color = EmPalette.Deep,
+            shadowElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            HeaderBannerBackground(
+                bannerRes = R.drawable.img_banner_reports_1797987377462,
+                cornerShape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Rounded.Schedule, null, tint = EmPalette.Primary, modifier = Modifier.size(16.dp))
-                Text(
-                    text = nowLabel,
-                    fontFamily = JakartaFont,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    color = EmPalette.Deep
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PageHeaderIconBadge(
+                        iconRes = if (isSugarTab) R.drawable.img_sugar_icon_1797827055743 else R.drawable.img_bp_icon_1797827056471,
+                        contentDescription = s.addTitle,
+                        size = 44.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = s.addTitle,
+                            fontFamily = if (lang == AppLanguage.EN) JakartaFont else NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.5.sp,
+                            color = EmPalette.White,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Rounded.Schedule, null, tint = EmPalette.Mint, modifier = Modifier.size(13.dp))
+                            Text(
+                                text = nowLabel,
+                                fontFamily = JakartaFont,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.5.sp,
+                                color = EmPalette.Mint,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
         }
 

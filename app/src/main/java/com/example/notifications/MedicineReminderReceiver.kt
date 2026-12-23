@@ -15,6 +15,7 @@ import com.example.R
 import com.example.data.MedicineEntity
 import com.example.data.PinPreferences
 import com.example.data.SahayamDatabase
+import com.example.utils.AppLanguage
 import com.example.utils.HealthSafetyUtils
 import com.example.utils.MedicineReminderUtils
 import kotlinx.coroutines.CoroutineScope
@@ -33,12 +34,13 @@ class MedicineReminderReceiver : BroadcastReceiver() {
         val fallbackCategory = intent.getStringExtra(MedicineAlarmScheduler.EXTRA_MED_CATEGORY) ?: "SUGAR"
         val fallbackDose = intent.getStringExtra(MedicineAlarmScheduler.EXTRA_MED_DOSE).orEmpty()
         val isMissedFollowUp = intent.getBooleanExtra(MedicineAlarmScheduler.EXTRA_IS_MISSED, false)
+        val isTest = intent.getBooleanExtra(MedicineAlarmScheduler.EXTRA_IS_TEST, false)
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val db = SahayamDatabase.getInstance(context)
-                val allMeds = db.sahayamDao().observeMedicines().firstOrNull().orEmpty()
+                val allMeds = if (isTest) emptyList() else db.sahayamDao().observeMedicines().firstOrNull().orEmpty()
                 val med = allMeds.firstOrNull { it.id == medId } ?: MedicineEntity(
                     id = medId,
                     name = fallbackName,
@@ -47,26 +49,47 @@ class MedicineReminderReceiver : BroadcastReceiver() {
                     dose = fallbackDose
                 )
 
+                val prefs = PinPreferences(context)
+                val language = prefs.getLanguage()
                 val todayKey = HealthSafetyUtils.todayDateKey()
-                val userName = PinPreferences(context).getUserName().ifBlank {
+                val userName = prefs.getUserName().ifBlank {
                     db.sahayamDao().observeEmergencyCard().firstOrNull()?.name.orEmpty()
                 }
 
-                // Always reschedule next day on primary alarm trigger
-                if (!isMissedFollowUp) {
-                    MedicineAlarmScheduler.scheduleDailyReminder(context, med)
-                }
+                if (!isTest) {
+                    // Always reschedule next day on primary alarm trigger
+                    if (!isMissedFollowUp) {
+                        MedicineAlarmScheduler.scheduleDailyReminder(context, med)
+                    }
 
-                // If user already marked it taken today, stay quiet!
-                if (med.lastTakenDate == todayKey) return@launch
+                    // If user already marked it taken today, stay quiet!
+                    if (med.lastTakenDate == todayKey) return@launch
 
-                // Schedule one 15-minute missed-dose follow-up if primary reminder wasn't taken
-                if (!isMissedFollowUp) {
-                    MedicineAlarmScheduler.scheduleMissedFollowUp(context, med, delayMillis = 15 * 60_000L)
+                    // Schedule one 15-minute missed-dose follow-up if primary reminder wasn't taken
+                    if (!isMissedFollowUp) {
+                        MedicineAlarmScheduler.scheduleMissedFollowUp(context, med, delayMillis = 15 * 60_000L)
+                    }
                 }
 
                 MedicineAlarmScheduler.ensureNotificationChannel(context)
-                showNotification(context, userName, med, isMissedFollowUp)
+                val message = MedicineReminderUtils.buildReminderAnnouncement(
+                    userName = userName,
+                    medicine = med,
+                    isMissedFollowUp = isMissedFollowUp
+                )
+                showNotification(context, med, message, language, isMissedFollowUp, isTest)
+
+                val primarySpoken = when (language) {
+                    AppLanguage.TE -> message.spokenTe
+                    else -> message.spokenEn
+                }
+                VoiceReminderPlayer.playReminderAlert(
+                    context = context,
+                    primaryText = primarySpoken,
+                    fallbackEnText = message.spokenEn,
+                    language = language,
+                    playChimeFirst = true
+                )
             } finally {
                 pendingResult.finish()
             }
@@ -75,21 +98,20 @@ class MedicineReminderReceiver : BroadcastReceiver() {
 
     private fun showNotification(
         context: Context,
-        userName: String,
         medicine: MedicineEntity,
-        isMissedFollowUp: Boolean
+        message: com.example.utils.MedicineReminderMessage,
+        language: AppLanguage,
+        isMissedFollowUp: Boolean,
+        isTest: Boolean
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
-
-        val message = MedicineReminderUtils.buildReminderAnnouncement(
-            userName = userName,
-            medicine = medicine,
-            isMissedFollowUp = isMissedFollowUp
-        )
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            return
+        }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -97,24 +119,40 @@ class MedicineReminderReceiver : BroadcastReceiver() {
         }
         val contentPendingIntent = PendingIntent.getActivity(
             context,
-            medicine.id.toInt(),
+            if (isTest) 30_001 else medicine.id.toInt(),
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val title = when {
+            isTest && language == AppLanguage.TE -> "🔔 టెస్ట్ మందు రిమైండర్"
+            isTest -> "🔔 Test Tablet Reminder"
+            language == AppLanguage.TE -> message.titleTe
+            else -> "🔔 ${message.titleEn}"
+        }
+        val body = if (language == AppLanguage.TE) message.bodyTe else message.bodyEn
+        val expanded = "${message.bodyTe}\n${message.bodyEn}"
+
         val notif = NotificationCompat.Builder(context, MedicineAlarmScheduler.CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(message.titleTe)
-            .setContentText(message.bodyTe)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("${message.bodyTe}\n${message.bodyEn}"))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setVibrate(longArrayOf(0L, 400L, 200L, 400L))
             .setAutoCancel(true)
             .setContentIntent(contentPendingIntent)
             .build()
 
         runCatching {
-            val notifId = if (isMissedFollowUp) 20_000 + medicine.id.toInt() else 10_000 + medicine.id.toInt()
+            val notifId = when {
+                isTest -> 30_001
+                isMissedFollowUp -> 20_000 + medicine.id.toInt()
+                else -> 10_000 + medicine.id.toInt()
+            }
             NotificationManagerCompat.from(context).notify(notifId, notif)
         }
     }

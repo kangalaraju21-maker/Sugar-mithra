@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import com.example.data.SymptomCatalog
 import com.example.data.SymptomCheckEntity
 import com.example.data.SymptomResultLevel
@@ -144,32 +146,13 @@ fun SymptomCheckerScreen(
         ) {
             // 1. Deep Emerald Curved Header (#0B4F4A)
             item {
-                Box(
+                HeaderBannerBackground(
+                    bannerRes = R.drawable.img_banner_doctor_1797987377367,
+                    cornerShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(118.dp)
-                        .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                        .background(EmPalette.Deep)
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val w = size.width
-                        val h = size.height
-                        drawCircle(
-                            color = SoftHeaderWave.copy(alpha = 0.55f),
-                            radius = h * 0.9f,
-                            center = Offset(w * 0.94f, h * 0.08f)
-                        )
-                        val wavePath = Path().apply {
-                            moveTo(0f, h * 0.72f)
-                            quadraticTo(w * 0.42f, h * 0.52f, w * 0.8f, h * 0.82f)
-                            quadraticTo(w * 0.92f, h * 0.9f, w, h * 0.72f)
-                            lineTo(w, h)
-                            lineTo(0f, h)
-                            close()
-                        }
-                        drawPath(wavePath, color = EmPalette.Primary.copy(alpha = 0.35f))
-                    }
-
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -217,20 +200,11 @@ fun SymptomCheckerScreen(
 
                         Spacer(modifier = Modifier.width(10.dp))
 
-                        Surface(
-                            shape = CircleShape,
-                            color = EmPalette.White,
-                            border = BorderStroke(1.5.dp, EmPalette.Mint),
-                            shadowElevation = 2.dp,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_symptom_check_icon_1797933518201),
-                                contentDescription = locText(language, "Symptom Checker", "లక్షణాల చెకర్", "लक्षण जांच", "அறிகுறி பரிசோதனை", "ರೋಗಲಕ್ಷಣ ತಪಾಸಣೆ"),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(CircleShape)
-                            )
-                        }
+                        PageHeaderIconBadge(
+                            iconRes = R.drawable.img_symptom_check_icon_1797933518201,
+                            contentDescription = locText(language, "Symptom Checker", "లక్షణాల చెకర్", "लक्षण जांच", "அறிகுறி பரிசோதனை", "ರೋಗಲಕ್ಷಣ ತಪಾಸಣೆ"),
+                            size = 46.dp
+                        )
                     }
                 }
             }

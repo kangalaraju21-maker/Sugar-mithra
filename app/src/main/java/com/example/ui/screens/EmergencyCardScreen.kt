@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
 import com.example.data.EmergencyCardEntity
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.sahayam.EmPalette
@@ -1281,16 +1282,11 @@ fun EmergencyCardScreen(
 
 @Composable
 private fun EmergencyEmeraldHeader(onBack: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(HeaderDeepGreen, HeaderMidTeal)
-                )
-            )
+    HeaderBannerBackground(
+        bannerRes = R.drawable.img_banner_clinics_1797987377867,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        // Subtle decorative translucent curves and medical cross
+        // Curved bottom edge mask matching MintBg
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1298,27 +1294,6 @@ private fun EmergencyEmeraldHeader(onBack: () -> Unit) {
         ) {
             val w = size.width
             val h = size.height
-            drawCircle(
-                color = Color.White.copy(alpha = 0.06f),
-                radius = w * 0.34f,
-                center = Offset(w * 0.90f, h * 0.16f)
-            )
-            // Soft medical cross silhouette
-            val cx = w * 0.78f
-            val cy = h * 0.48f
-            val armW = 24f
-            val armL = 78f
-            drawRect(
-                color = Color.White.copy(alpha = 0.08f),
-                topLeft = Offset(cx - armW / 2f, cy - armL / 2f),
-                size = Size(armW, armL)
-            )
-            drawRect(
-                color = Color.White.copy(alpha = 0.08f),
-                topLeft = Offset(cx - armL / 2f, cy - armW / 2f),
-                size = Size(armL, armW)
-            )
-            // Curved bottom edge mask matching MintBg
             val curve = Path().apply {
                 moveTo(0f, h - 22f)
                 quadraticTo(w * 0.5f, h + 18f, w, h - 22f)
@@ -1387,7 +1362,7 @@ private fun EmergencyEmeraldHeader(onBack: () -> Unit) {
             }
 
             EmergencyImageMedallion(
-                imageRes = R.drawable.img_health_shield_1797913273586,
+                imageRes = R.drawable.img_emergency_ambulance_1797932589315,
                 contentDescription = null,
                 size = 48.dp,
                 borderColor = EmPalette.White.copy(alpha = 0.85f),
@@ -1646,7 +1621,7 @@ private fun EmergencyQrCode(
             for (c in 0 until gridSize) {
                 if (matrix[r][c]) {
                     drawRect(
-                        color = Color(0xFF111827),
+                        color = EmPalette.Ink,
                         topLeft = Offset(c * cell, r * cell),
                         size = Size(cell + 0.5f, cell + 0.5f)
                     )
@@ -1856,7 +1831,7 @@ private fun downloadEmergencyCardPdf(context: Context, card: EmergencyCardEntity
         doc.finishPage(page)
 
         val reportsDir = File(context.cacheDir, "reports").apply { mkdirs() }
-        val file = File(reportsDir, "sahayam_emergency_card.pdf")
+        val file = File(reportsDir, "velacare_emergency_card.pdf")
         FileOutputStream(file).use { out -> doc.writeTo(out) }
         doc.close()
 

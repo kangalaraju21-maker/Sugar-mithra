@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import com.example.data.TestReminderEntity
 import com.example.data.TestType
 import com.example.ui.sahayam.BilingualLabel
@@ -144,31 +146,12 @@ fun TestsScreen(
             // 1. Deep Emerald Header + Overlapping White Nearby Labs Button with Green Border
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    HeaderBannerBackground(
+                        bannerRes = R.drawable.img_banner_reports_1797987377462,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)
-                            .background(EmPalette.Deep)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val h = size.height
-                            drawCircle(
-                                color = SoftHeaderWave.copy(alpha = 0.55f),
-                                radius = h * 0.9f,
-                                center = Offset(w * 0.92f, h * 0.1f)
-                            )
-                            val wavePath = Path().apply {
-                                moveTo(0f, h * 0.72f)
-                                quadraticTo(w * 0.4f, h * 0.5f, w * 0.78f, h * 0.78f)
-                                quadraticTo(w * 0.92f, h * 0.88f, w, h * 0.68f)
-                                lineTo(w, h)
-                                lineTo(0f, h)
-                                close()
-                            }
-                            drawPath(wavePath, color = EmPalette.Primary.copy(alpha = 0.32f))
-                        }
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -195,7 +178,15 @@ fun TestsScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            PageHeaderIconBadge(
+                                iconRes = R.drawable.img_diagnostic_lab_1797932969099,
+                                contentDescription = null,
+                                size = 40.dp
+                            )
+
+                            Spacer(modifier = Modifier.width(10.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

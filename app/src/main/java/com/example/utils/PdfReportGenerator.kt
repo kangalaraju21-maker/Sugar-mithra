@@ -44,7 +44,7 @@ object PdfReportGenerator {
         val left = 36f
 
         val titlePaint = Paint().apply {
-            color = Color.parseColor("#B91C1C")
+            color = Color.parseColor("#0B3D2E")
             textSize = 21f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
@@ -78,7 +78,7 @@ object PdfReportGenerator {
         fun finishFooter() {
             canvas.drawLine(left, pageHeight - 48f, pageWidth - left, pageHeight - 48f, linePaint)
             canvas.drawText(
-                "Sahayam Offline Report — Not a substitute for doctor advice. Page $pageNumber",
+                "VelaCare Offline Report — Not a substitute for doctor advice. Page $pageNumber",
                 left,
                 pageHeight - 30f,
                 mutedPaint
@@ -96,7 +96,7 @@ object PdfReportGenerator {
             }
         }
 
-        canvas.drawText("Sahayam — Doctor Report (Last 30 Days)", left, y, titlePaint)
+        canvas.drawText("VelaCare — Doctor Report (Last 30 Days)", left, y, titlePaint)
         y += 18f
         canvas.drawText("Generated offline: ${HealthSafetyUtils.formatDateTime(System.currentTimeMillis())}", left, y, mutedPaint)
         y += 10f
@@ -211,7 +211,7 @@ object PdfReportGenerator {
         finishFooter()
 
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
-        val file = File(dir, "Sahayam_Doctor_Report.pdf")
+        val file = File(dir, "VelaCare_Doctor_Report.pdf")
         FileOutputStream(file).use { out -> doc.writeTo(out) }
         doc.close()
         file
@@ -231,7 +231,7 @@ object PdfReportGenerator {
                     callback?.onLayoutCancelled()
                     return
                 }
-                val info = PrintDocumentInfo.Builder("Sahayam_Doctor_Report.pdf")
+                val info = PrintDocumentInfo.Builder("VelaCare_Doctor_Report.pdf")
                     .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
                     .build()
                 callback?.onLayoutFinished(info, true)
@@ -255,7 +255,7 @@ object PdfReportGenerator {
                 }
             }
         }
-        printManager.print("Sahayam Doctor Report", adapter, PrintAttributes.Builder().build())
+        printManager.print("VelaCare Doctor Report", adapter, PrintAttributes.Builder().build())
     }
 
     fun buildWhatsAppSummary(
@@ -267,7 +267,7 @@ object PdfReportGenerator {
         testReminders: List<TestReminderEntity>
     ): String {
         val sb = StringBuilder()
-        sb.appendLine("📄 *Sahayam Doctor Report (30 Days)*")
+        sb.appendLine("📄 *VelaCare Doctor Report (30 Days)*")
         sb.appendLine("Patient: ${card.name.ifBlank { "-" }} | Age: ${card.age.ifBlank { "-" }} | Blood: ${card.bloodGroup.ifBlank { "-" }}")
         if (sugarLogs30.isNotEmpty()) {
             sb.appendLine("🩸 Sugar Avg: ${sugarLogs30.map { it.value }.average().toInt()} mg/dL (${sugarLogs30.size} logs)")
@@ -303,7 +303,7 @@ object PdfReportGenerator {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Sahayam Doctor Report")
+            putExtra(Intent.EXTRA_SUBJECT, "VelaCare Doctor Report")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         runCatching {

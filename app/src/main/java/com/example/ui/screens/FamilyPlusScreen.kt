@@ -68,6 +68,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import com.example.data.ReferralStore
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.sahayam.BilingualLabel
@@ -239,31 +241,12 @@ fun FamilyPlusScreen(
             // 1. Deep Green Header + Overlapping Premium Hero Card
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    HeaderBannerBackground(
+                        bannerRes = R.drawable.img_banner_home_1797987377264,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)
-                            .background(EmPalette.Deep)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val h = size.height
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.08f),
-                                radius = h * 0.78f,
-                                center = Offset(w * 0.92f, h * 0.14f)
-                            )
-                            val wave = Path().apply {
-                                moveTo(0f, h * 0.76f)
-                                quadraticTo(w * 0.45f, h * 0.56f, w * 0.80f, h * 0.80f)
-                                quadraticTo(w * 0.93f, h * 0.88f, w, h * 0.72f)
-                                lineTo(w, h)
-                                lineTo(0f, h)
-                                close()
-                            }
-                            drawPath(wave, color = Color.White.copy(alpha = 0.06f))
-                        }
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -298,19 +281,12 @@ fun FamilyPlusScreen(
                                     color = EmPalette.White
                                 )
                             }
-                            Surface(
-                                shape = CircleShape,
-                                color = EmPalette.White,
-                                border = BorderStroke(1.5.dp, UpgradeGold),
-                                modifier = Modifier.size(46.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_premium_crown_icon_1797933539328),
-                                    contentDescription = s.upgTitle,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
-                                )
-                            }
+                            PageHeaderIconBadge(
+                                iconRes = R.drawable.img_premium_crown_icon_1797933539328,
+                                contentDescription = s.upgTitle,
+                                size = 46.dp,
+                                borderColor = UpgradeGold
+                            )
                         }
                     }
 

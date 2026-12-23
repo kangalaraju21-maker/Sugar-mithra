@@ -1,26 +1,31 @@
 package com.example.notifications
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import com.example.data.MedicineEntity
 import com.example.utils.MedicineReminderUtils
 
 object MedicineAlarmScheduler {
 
-    const val CHANNEL_ID = "sahayam_medicine_reminders"
+    const val CHANNEL_ID = "velacare_medicine_reminders_v2"
     const val EXTRA_MED_ID = "extra_reminder_med_id"
     const val EXTRA_MED_NAME = "extra_reminder_med_name"
     const val EXTRA_MED_TIME = "extra_reminder_med_time"
     const val EXTRA_MED_CATEGORY = "extra_reminder_med_category"
     const val EXTRA_MED_DOSE = "extra_reminder_med_dose"
     const val EXTRA_IS_MISSED = "extra_reminder_is_missed"
+    const val EXTRA_IS_TEST = "extra_reminder_is_test"
 
     private const val FOLLOW_UP_REQUEST_OFFSET = 100_000
+    private const val TEST_REQUEST_CODE = 999_101
 
     fun ensureNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -28,15 +33,66 @@ object MedicineAlarmScheduler {
             val existing = manager.getNotificationChannel(CHANNEL_ID)
             if (existing != null) return
 
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "మందుల రిమైండర్ / Tablet Reminders",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Daily offline Telugu tablet and insulin reminders"
+                description = "Daily offline Telugu/English tablet and insulin voice & message reminders"
                 enableVibration(true)
+                vibrationPattern = longArrayOf(0L, 400L, 200L, 400L)
+                enableLights(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                if (soundUri != null) {
+                    setSound(soundUri, audioAttrs)
+                }
             }
             manager.createNotificationChannel(channel)
+        }
+    }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return alarmManager.canScheduleExactAlarms()
+    }
+
+    private fun scheduleExactOrFallback(
+        context: Context,
+        alarmManager: AlarmManager,
+        triggerAt: Long,
+        pendingIntent: PendingIntent
+    ) {
+        val exactAllowed = canScheduleExactAlarms(context)
+        runCatching {
+            if (exactAllowed) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    pendingIntent
+                )
+            } else {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    pendingIntent
+                )
+            }
+        }.onFailure {
+            runCatching {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    pendingIntent
+                )
+            }
         }
     }
 
@@ -45,20 +101,15 @@ object MedicineAlarmScheduler {
         val triggerAt = MedicineReminderUtils.nextTriggerMillis(medicine.timeLabel) ?: return
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
+        ensureNotificationChannel(context)
         val pendingIntent = buildReceiverPendingIntent(
             context = context,
             requestCode = medicine.id.toInt(),
             medicine = medicine,
-            isMissedFollowUp = false
+            isMissedFollowUp = false,
+            isTest = false
         )
-
-        runCatching {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAt,
-                pendingIntent
-            )
-        }
+        scheduleExactOrFallback(context, alarmManager, triggerAt, pendingIntent)
     }
 
     fun scheduleMissedFollowUp(
@@ -68,18 +119,43 @@ object MedicineAlarmScheduler {
     ) {
         if (medicine.id <= 0L) return
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        ensureNotificationChannel(context)
         val pendingIntent = buildReceiverPendingIntent(
             context = context,
             requestCode = FOLLOW_UP_REQUEST_OFFSET + medicine.id.toInt(),
             medicine = medicine,
-            isMissedFollowUp = true
+            isMissedFollowUp = true,
+            isTest = false
         )
-        runCatching {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                System.currentTimeMillis() + delayMillis,
-                pendingIntent
-            )
+        scheduleExactOrFallback(context, alarmManager, System.currentTimeMillis() + delayMillis, pendingIntent)
+    }
+
+    /**
+     * Triggers the exact same message notification + voice reminder pipeline immediately
+     * so users can verify both message and voice reminders right away.
+     */
+    fun triggerTestReminder(context: Context, medicine: MedicineEntity?) {
+        ensureNotificationChannel(context)
+        val testMed = medicine ?: MedicineEntity(
+            id = 999L,
+            name = "VelaCare Test Tablet",
+            timeLabel = "08:00 AM",
+            category = "SUGAR",
+            dose = ""
+        )
+        val intent = Intent(context, MedicineReminderReceiver::class.java).apply {
+            putExtra(EXTRA_MED_ID, testMed.id.coerceAtLeast(1L))
+            putExtra(EXTRA_MED_NAME, testMed.name)
+            putExtra(EXTRA_MED_TIME, testMed.timeLabel)
+            putExtra(EXTRA_MED_CATEGORY, testMed.category)
+            putExtra(EXTRA_MED_DOSE, testMed.dose)
+            putExtra(EXTRA_IS_MISSED, false)
+            putExtra(EXTRA_IS_TEST, true)
+        }
+        runCatching { context.sendBroadcast(intent) }.onFailure {
+            val pi = buildReceiverPendingIntent(context, TEST_REQUEST_CODE, testMed, false, true)
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            scheduleExactOrFallback(context, alarmManager, System.currentTimeMillis() + 500L, pi)
         }
     }
 
@@ -123,7 +199,8 @@ object MedicineAlarmScheduler {
         context: Context,
         requestCode: Int,
         medicine: MedicineEntity,
-        isMissedFollowUp: Boolean
+        isMissedFollowUp: Boolean,
+        isTest: Boolean
     ): PendingIntent {
         val intent = Intent(context, MedicineReminderReceiver::class.java).apply {
             putExtra(EXTRA_MED_ID, medicine.id)
@@ -132,6 +209,7 @@ object MedicineAlarmScheduler {
             putExtra(EXTRA_MED_CATEGORY, medicine.category)
             putExtra(EXTRA_MED_DOSE, medicine.dose)
             putExtra(EXTRA_IS_MISSED, isMissedFollowUp)
+            putExtra(EXTRA_IS_TEST, isTest)
         }
         return PendingIntent.getBroadcast(
             context,

@@ -5,6 +5,7 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.CalendarContract
 import android.widget.Toast
@@ -14,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,13 +46,18 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Payment
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,12 +69,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +86,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,10 +94,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import com.example.data.BpLogEntity
-import com.example.data.DemoDoctor
 import com.example.data.EmergencyCardEntity
-import com.example.data.Phase3DemoData
+import com.example.data.NearbyDoctor
+import com.example.data.NearbyDoctorsRepository
 import com.example.data.SugarLogEntity
 import com.example.data.TelemedicineBookingEntity
 import com.example.notifications.AppointmentReminderScheduler
@@ -99,9 +110,11 @@ import com.example.ui.sahayam.EmPalette
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
+import com.example.utils.DetectedLocation
 import com.example.utils.HealthSafetyUtils
+import com.example.utils.LocationUtils
 import com.example.utils.locText
-import com.example.utils.pickLangPair
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -110,11 +123,7 @@ import kotlin.math.roundToInt
 
 private const val PLATFORM_FEE_INR = 25
 private const val GST_RATE = 0.18
-
-private fun parseInrFee(feeLabel: String): Int {
-    val match = Regex("₹\\s*(\\d+)").find(feeLabel)
-    return match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 300
-}
+private val RADIUS_OPTIONS_KM = listOf(5, 10, 25)
 
 private data class BookingSlotPreset(val label: String, val hour24: Int, val minute: Int)
 
@@ -128,14 +137,20 @@ private val QUICK_SLOTS = listOf(
 private data class ConfirmedBannerInfo(
     val doctorName: String,
     val doctorPhone: String,
+    val latitude: Double,
+    val longitude: Double,
     val type: String,
     val dateLabel: String,
     val timeSlot: String,
     val symptoms: String,
     val totalInr: Int,
     val reminderEnabled: Boolean,
-    val appointmentMillis: Long
+    val appointmentMillis: Long,
+    val videoRoomUrl: String = ""
 )
+
+private fun formatDistanceKm(km: Double): String =
+    if (km < 1.0) "${(km * 1000).roundToInt()} m" else String.format(Locale.US, "%.1f km", km)
 
 @Composable
 fun TelemedicineScreen(
@@ -151,24 +166,141 @@ fun TelemedicineScreen(
     BackHandler { onBack() }
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
-    val doctors = Phase3DemoData.demoDoctors
 
-    var activeBookingDoctor by remember { mutableStateOf<DemoDoctor?>(null) }
+    // Strict GPS-only doctor list state (zero hardcoded demo doctors)
+    var hasLocationPermission by remember { mutableStateOf(LocationUtils.hasCoarseLocationPermission(context)) }
+    var detectedLocation by remember { mutableStateOf<DetectedLocation?>(null) }
+    var selectedRadiusKm by remember { mutableIntStateOf(10) }
+    var nearbyDoctors by remember { mutableStateOf<List<NearbyDoctor>>(emptyList()) }
+    var isLocating by remember { mutableStateOf(false) }
+    var isFetchingDoctors by remember { mutableStateOf(false) }
+    var hasCompletedFirstLookup by remember { mutableStateOf(false) }
+    var fromCache by remember { mutableStateOf(false) }
+    var locationError by remember { mutableStateOf<String?>(null) }
+
+    var activeBookingDoctor by remember { mutableStateOf<NearbyDoctor?>(null) }
     var activeBookingType by remember { mutableStateOf("APPOINTMENT") } // "APPOINTMENT" or "VIDEO"
     var justBooked by remember { mutableStateOf<ConfirmedBannerInfo?>(null) }
+    var activeVideoRoom by remember { mutableStateOf<VideoConsultRoomData?>(null) }
+    var activeVideoSaveKey by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var detailsVersion by remember { mutableIntStateOf(0) }
 
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
-    fun sendReportSummary(doc: DemoDoctor?, symptoms: String = "") {
+    fun fetchDoctorsForLocation(loc: DetectedLocation, radiusKm: Int) {
+        scope.launch {
+            isFetchingDoctors = true
+            locationError = null
+            // Immediately show nearby cached doctors if within 10 km of current GPS
+            val cachedNear = NearbyDoctorsRepository.loadNearbyCache(context, loc.latitude, loc.longitude, radiusKm)
+            if (cachedNear.isNotEmpty()) {
+                nearbyDoctors = cachedNear
+                fromCache = true
+            }
+            val result = NearbyDoctorsRepository.fetchNearbyDoctors(
+                context = context,
+                latitude = loc.latitude,
+                longitude = loc.longitude,
+                areaName = loc.areaName,
+                radiusKm = radiusKm
+            )
+            isFetchingDoctors = false
+            hasCompletedFirstLookup = true
+            nearbyDoctors = result.doctors
+            fromCache = result.fromCache
+            if (result.errorMessage != null && result.doctors.isEmpty()) {
+                locationError = locText(
+                    language,
+                    en = "Unable to reach map server. Check internet and tap Retry.",
+                    te = "మ్యాప్ సర్వర్ అందుబాటులో లేదు. ఇంటర్నెట్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+                    hi = "मैप सर्वर उपलब्ध नहीं है। इंटरनेट जांचें और फिर से कोशिश करें।",
+                    ta = "வரைபட சேவையகம் கிடைக்கவில்லை. இணையத்தை சரிபார்க்கவும்.",
+                    kn = "ನಕ್ಷೆ ಸರ್ವರ್ ಲಭ್ಯವಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ."
+                )
+            }
+        }
+    }
+
+    fun detectGpsAndLoad(radiusKm: Int = selectedRadiusKm) {
+        scope.launch {
+            isLocating = true
+            locationError = null
+            val loc = LocationUtils.detectCurrentLocation(context)
+            isLocating = false
+            if (loc != null) {
+                detectedLocation = loc
+                fetchDoctorsForLocation(loc, radiusKm)
+            } else {
+                detectedLocation = null
+                nearbyDoctors = emptyList()
+                hasCompletedFirstLookup = true
+                locationError = locText(
+                    language,
+                    en = "GPS is turned off or unavailable. Turn on Location and retry to see nearby doctors.",
+                    te = "GPS ఆఫ్‌లో ఉంది లేదా లొకేషన్ దొరకలేదు. దగ్గర్లోని డాక్టర్లను చూడటానికి GPS ఆన్ చేసి మళ్లీ ప్రయత్నించండి.",
+                    hi = "GPS बंद है। पास के डॉक्टर देखने के लिए लोकेशन चालू करें।",
+                    ta = "GPS அணைந்துள்ளது. அருகிலுள்ள மருத்துவர்களைப் பார்க்க இருப்பிடத்தை இயக்கவும்.",
+                    kn = "GPS ಆಫ್ ಆಗಿದೆ. ಹತ್ತಿರದ ವೈದ್ಯರನ್ನು ನೋಡಲು ಲೊಕೇಶನ್ ಆನ್ ಮಾಡಿ."
+                )
+            }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasLocationPermission = granted
+        if (granted) {
+            detectGpsAndLoad(selectedRadiusKm)
+        } else {
+            nearbyDoctors = emptyList()
+            hasCompletedFirstLookup = true
+            locationError = locText(
+                language,
+                en = "Location permission is required to show doctors near your GPS location.",
+                te = "మీ GPS లొకేషన్ దగ్గర ఉన్న డాక్టర్లను మాత్రమే చూపించడానికి లొకేషన్ అనుమతి అవసరం.",
+                hi = "आपके GPS स्थान के पास के डॉक्टर दिखाने के लिए अनुमति आवश्यक है।",
+                ta = "உங்கள் GPS அருகிலுள்ள மருத்துவர்களைக் காட்ட அனுமதி தேவை.",
+                kn = "ನಿಮ್ಮ GPS ಹತ್ತಿರದ ವೈದ್ಯರನ್ನು ತೋರಿಸಲು ಅನುಮತಿ ಅಗತ್ಯವಿದೆ."
+            )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (LocationUtils.hasCoarseLocationPermission(context)) {
+            hasLocationPermission = true
+            detectGpsAndLoad(selectedRadiusKm)
+        }
+    }
+
+    val triggerGpsRefresh: () -> Unit = {
+        if (LocationUtils.hasCoarseLocationPermission(context)) {
+            hasLocationPermission = true
+            detectGpsAndLoad(selectedRadiusKm)
+        } else {
+            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
+
+    fun openDirections(name: String, lat: Double, lng: Double) {
+        val label = Uri.encode(name)
+        val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng($label)")
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+        runCatching { context.startActivity(intent) }.onFailure {
+            val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$lat,$lng")
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
+        }
+    }
+
+    fun sendReportSummary(name: String, phone: String, symptoms: String = "") {
         val lastSugar = sugarLogs.firstOrNull()?.let { "${it.value} mg/dL" } ?: "N/A"
         val lastBp = bpLogs.firstOrNull()?.let { "${it.systolic}/${it.diastolic} mmHg" } ?: "N/A"
-        val docName = doc?.nameEn ?: "Doctor"
         val msg = buildString {
-            append("నమస్తే $docName గారు 🙏\n")
+            append("నమస్తే $name గారు 🙏\n")
             append("VelaCare Health Report\n")
             append("👤 Patient: ${emergencyCard.name.ifBlank { "Member" }}\n")
             append("🩸 Last Sugar: $lastSugar\n")
@@ -176,7 +308,7 @@ fun TelemedicineScreen(
             if (symptoms.isNotBlank()) append("🩺 Symptoms: $symptoms\n")
             append("💊 Medicines: ${emergencyCard.medicinesSummary.ifBlank { "See app" }}")
         }
-        HealthSafetyUtils.sendWhatsAppAlert(context, doc?.phone.orEmpty(), msg)
+        HealthSafetyUtils.sendWhatsAppAlert(context, phone, msg)
     }
 
     fun addToCalendar(info: ConfirmedBannerInfo) {
@@ -201,6 +333,10 @@ fun TelemedicineScreen(
         }
     }
 
+    val areaLabel = detectedLocation?.areaName?.takeIf { it.isNotBlank() }
+        ?: detectedLocation?.let { String.format(Locale.US, "%.3f, %.3f", it.latitude, it.longitude) }
+        ?: ""
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -208,22 +344,23 @@ fun TelemedicineScreen(
             .navigationBarsPadding()
             .testTag("telemedicine_screen")
     ) {
-        // Deep Emerald Header
-        Surface(
-            color = EmPalette.Deep,
+        // Deep Emerald Header with real photo banner
+        HeaderBannerBackground(
+            bannerRes = R.drawable.img_banner_doctor_1797987377367,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     onClick = onBack,
                     shape = CircleShape,
                     color = EmPalette.White,
+                    shadowElevation = 2.dp,
                     modifier = Modifier
                         .size(48.dp)
                         .testTag("telemedicine_back_button")
@@ -237,38 +374,72 @@ fun TelemedicineScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
+                PageHeaderIconBadge(
+                    iconRes = R.drawable.img_doctor_consult_icon_1797933518463,
+                    contentDescription = null,
+                    size = 40.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = locText(
                             language,
-                            en = "👨‍⚕️ Doctor Consultation",
-                            te = "👨‍⚕️ డాక్టర్ కన్సల్టేషన్",
-                            hi = "👨‍⚕️ डॉक्टर परामर्श",
-                            ta = "👨‍⚕️ மருத்துவர் ஆலோசனை",
-                            kn = "👨‍⚕️ ವೈದ್ಯರ ಸಮಾಲೋಚನೆ"
+                            en = "👨‍⚕️ Nearby Doctors",
+                            te = "👨‍⚕️ దగ్గర్లోని డాక్టర్లు",
+                            hi = "👨‍⚕️ नजदीकी डॉक्टर",
+                            ta = "👨‍⚕️ அருகிலுள்ள மருத்துவர்கள்",
+                            kn = "👨‍⚕️ ಹತ್ತಿರದ ವೈದ್ಯರು"
                         ),
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        fontSize = 17.5.sp,
                         color = EmPalette.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = locText(
-                            language,
-                            en = "Appointment • Video Call • Reminder",
-                            te = "అపాయింట్‌మెంట్ • వీడియో కాల్ • రిమైండర్",
-                            hi = "अपॉइंटमेंट • वीडियो कॉल • रिमाइंडर",
-                            ta = "முன்பதிவு • வீடியோ அழைப்பு • நினைவூட்டல்",
-                            kn = "ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ • ವೀಡಿಯೊ ಕರೆ • ನೆನಪಿಸುವಿಕೆ"
-                        ),
+                        text = if (areaLabel.isNotBlank()) {
+                            "📍 $areaLabel • $selectedRadiusKm km GPS"
+                        } else {
+                            locText(
+                                language,
+                                en = "GPS location doctors only",
+                                te = "మీ GPS లొకేషన్ డాక్టర్లు మాత్రమే",
+                                hi = "केवल GPS लोकेशन के डॉक्टर",
+                                ta = "GPS இருப்பிட மருத்துவர்கள் மட்டும்",
+                                kn = "GPS ಸ್ಥಳದ ವೈದ್ಯರು ಮಾತ್ರ"
+                            )
+                        },
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = 11.5.sp,
-                        color = EmPalette.Mint
+                        color = EmPalette.Mint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+                IconButton(
+                    onClick = triggerGpsRefresh,
+                    enabled = !isLocating && !isFetchingDoctors,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("telemedicine_refresh_gps_button")
+                ) {
+                    if (isLocating || isFetchingDoctors) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = EmPalette.White
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.MyLocation,
+                            contentDescription = "Refresh GPS",
+                            tint = EmPalette.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
         }
@@ -279,32 +450,113 @@ fun TelemedicineScreen(
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
                 .align(Alignment.CenterHorizontally),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Transparent Demo Notice
+            // Compact GPS Status + Radius Filter Card
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = EmPalette.CardCream,
                     border = BorderStroke(1.dp, EmPalette.Border),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("telemedicine_gps_card")
                 ) {
-                    Text(
-                        text = locText(
-                            language,
-                            en = "ℹ️ Demo booking & payment preview — no real money is charged now.",
-                            te = "ℹ️ ఇది డెమో బుకింగ్ & పేమెంట్ ప్రివ్యూ — ప్రస్తుతం నిజమైన డబ్బు కట్ కాదు.",
-                            hi = "ℹ️ यह डेमो बुकिंग और भुगतान प्रीव्यू है — अभी कोई पैसे नहीं कटेंगे।",
-                            ta = "ℹ️ இது மாதிரி முன்பதிவு மட்டுமே — இப்போது பணம் பிடித்தம் செய்யப்படாது.",
-                            kn = "ℹ️ ಇದು ಡೆಮೊ ಬುಕಿಂಗ್ ಮತ್ತು ಪಾವತಿ ಪೂರ್ವವೀಕ್ಷಣೆ — ಹಣ ಕಡಿತವಾಗುವುದಿಲ್ಲ."
-                        ),
-                        fontFamily = fontFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 11.5.sp,
-                        color = EmPalette.Deep,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LocationOn,
+                                    contentDescription = null,
+                                    tint = EmPalette.Primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = when {
+                                        isLocating -> locText(language, "Detecting GPS...", "GPS గుర్తిస్తున్నాము...", "GPS खोज रहे हैं...", "GPS கண்டறிகிறது...", "GPS ಹುಡುಕುತ್ತಿದೆ...")
+                                        isFetchingDoctors -> locText(language, "Finding nearby doctors...", "దగ్గర్లోని డాక్టర్లను వెతుకుతున్నాము...", "पास के डॉक्टर खोज रहे हैं...", "மருத்துவர்களைத் தேடுகிறது...", "ವೈದ್ಯರನ್ನು ಹುಡುಕುತ್ತಿದೆ...")
+                                        areaLabel.isNotBlank() -> {
+                                            val tag = if (fromCache) {
+                                                locText(language, "saved", "సేవ్", "सेव", "சேமிப்பு", "ಉಳಿಸಿದ")
+                                            } else {
+                                                locText(language, "live GPS", "లైవ్ GPS", "लाइव GPS", "நேரலை GPS", "ಲೈವ್ GPS")
+                                            }
+                                            "$areaLabel • $tag (${nearbyDoctors.size})"
+                                        }
+                                        else -> locText(language, "GPS location required", "GPS లొకేషన్ అవసరం", "GPS लोकेशन आवश्यक", "GPS இடம் தேவை", "GPS ಸ್ಥಳ ಅಗತ್ಯ")
+                                    },
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = EmPalette.Deep,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (detectedLocation != null) {
+                                Text(
+                                    text = locText(language, "Demo booking", "డెమో బుకింగ్", "डेमो बुकिंग", "மாதிரி", "ಡೆಮೊ"),
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp,
+                                    color = EmPalette.Muted
+                                )
+                            }
+                        }
+
+                        // Compact radius chips: 5 km / 10 km / 25 km
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RADIUS_OPTIONS_KM.forEach { km ->
+                                val selected = selectedRadiusKm == km
+                                Surface(
+                                    onClick = {
+                                        if (selectedRadiusKm != km) {
+                                            selectedRadiusKm = km
+                                            val loc = detectedLocation
+                                            if (loc != null) {
+                                                fetchDoctorsForLocation(loc, km)
+                                            } else if (hasLocationPermission) {
+                                                detectGpsAndLoad(km)
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) EmPalette.Deep else EmPalette.White,
+                                    border = BorderStroke(1.dp, if (selected) EmPalette.Deep else EmPalette.Border),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("telemedicine_radius_${km}km")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "$km km",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            color = if (selected) EmPalette.White else EmPalette.Deep
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -357,51 +609,110 @@ fun TelemedicineScreen(
                                 lineHeight = 18.sp,
                                 color = EmPalette.Ink
                             )
+                            if (info.type == "VIDEO" && info.videoRoomUrl.isNotBlank()) {
+                                Button(
+                                    onClick = {
+                                        activeVideoSaveKey = Triple(info.doctorName, info.dateLabel, info.timeSlot)
+                                        activeVideoRoom = VideoConsultRoomData(
+                                            doctorName = info.doctorName,
+                                            doctorPhone = info.doctorPhone,
+                                            dateLabel = info.dateLabel,
+                                            timeSlot = info.timeSlot,
+                                            symptoms = info.symptoms,
+                                            roomUrl = info.videoRoomUrl
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = EmPalette.Orange,
+                                        contentColor = EmPalette.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("confirmed_open_video_room_button")
+                                ) {
+                                    Icon(Icons.Rounded.Videocam, contentDescription = null, modifier = Modifier.size(19.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = locText(
+                                            language,
+                                            en = "Setup & Join Video Room",
+                                            te = "వీడియో రూమ్ సెటప్ & జాయిన్",
+                                            hi = "वीडियो रूम सेटअप व जॉइन करें",
+                                            ta = "வீடியோ அறை அமைப்பு & சேர்க",
+                                            kn = "ವೀಡಿಯೊ ರೂಮ್ ಸೆಟಪ್ & ಸೇರಿ"
+                                        ),
+                                        fontFamily = fontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Button(
-                                    onClick = { HealthSafetyUtils.dialPhone(context, info.doctorPhone) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = locText(language, "Call", "కాల్", "कॉल", "அழை", "ಕರೆ"),
-                                        fontFamily = fontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.5.sp,
-                                        maxLines = 1
-                                    )
-                                }
-                                Button(
-                                    onClick = {
-                                        val matchDoc = doctors.firstOrNull { it.phone == info.doctorPhone }
-                                        sendReportSummary(matchDoc, info.symptoms)
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                                    modifier = Modifier
-                                        .weight(1.1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("telemedicine_send_report_button")
-                                ) {
-                                    Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "WhatsApp",
-                                        fontFamily = JakartaFont,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.5.sp,
-                                        maxLines = 1
-                                    )
+                                if (info.doctorPhone.isNotBlank()) {
+                                    Button(
+                                        onClick = { HealthSafetyUtils.dialPhone(context, info.doctorPhone) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = locText(language, "Call", "కాల్", "कॉल", "அழை", "ಕರೆ"),
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Button(
+                                        onClick = { sendReportSummary(info.doctorName, info.doctorPhone, info.symptoms) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1.1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("telemedicine_send_report_button")
+                                    ) {
+                                        Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "WhatsApp",
+                                            fontFamily = JakartaFont,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = { openDirections(info.doctorName, info.latitude, info.longitude) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1.1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Directions, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = locText(language, "Directions", "దిశలు", "दिशाएं", "வழி", "ದಿಕ್ಕುಗಳು"),
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                                 OutlinedButton(
                                     onClick = { addToCalendar(info) },
@@ -430,38 +741,178 @@ fun TelemedicineScreen(
                 }
             }
 
+            // Section Heading
             item {
                 Text(
                     text = locText(
                         language,
-                        en = "🩺 Choose a Doctor",
-                        te = "🩺 డాక్టర్‌ను ఎంచుకోండి",
-                        hi = "🩺 डॉक्टर चुनें",
-                        ta = "🩺 மருத்துவரைத் தேர்ந்தெடுக்கவும்",
-                        kn = "🩺 ವೈದ್ಯರನ್ನು ಆಯ್ಕೆಮಾಡಿ"
+                        en = "🩺 Doctors Near Your GPS Location",
+                        te = "🩺 మీ GPS లొకేషన్ దగ్గర డాక్టర్లు",
+                        hi = "🩺 आपके GPS के पास डॉक्टर",
+                        ta = "🩺 உங்கள் GPS அருகிலுள்ள மருத்துவர்கள்",
+                        kn = "🩺 ನಿಮ್ಮ GPS ಹತ್ತಿರದ ವೈದ್ಯರು"
                     ),
                     fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    fontSize = 15.5.sp,
                     color = EmPalette.Deep
                 )
             }
 
-            // Doctor Profile Cards — each with 2 action buttons: Appointment & Video Consult
-            items(doctors, key = { it.id }) { doc ->
-                DoctorProfileCard(
-                    doctor = doc,
-                    language = language,
-                    fontFamily = fontFamily,
-                    onBookAppointment = {
-                        activeBookingDoctor = doc
-                        activeBookingType = "APPOINTMENT"
-                    },
-                    onBookVideoConsult = {
-                        activeBookingDoctor = doc
-                        activeBookingType = "VIDEO"
+            // Strictly GPS-gated content states (no fake demo doctors!)
+            when {
+                !hasLocationPermission -> {
+                    item {
+                        GpsStateCard(
+                            emoji = "📍",
+                            title = locText(
+                                language,
+                                en = "Enable GPS to See Nearby Doctors",
+                                te = "దగ్గర్లోని డాక్టర్ల కోసం GPS ఆన్ చేయండి",
+                                hi = "पास के डॉक्टर देखने के लिए GPS चालू करें",
+                                ta = "அருகிலுள்ள மருத்துவர்களைப் பார்க்க GPS இயக்கவும்",
+                                kn = "ಹತ್ತಿರದ ವೈದ್ಯರನ್ನು ನೋಡಲು GPS ಆನ್ ಮಾಡಿ"
+                            ),
+                            message = locText(
+                                language,
+                                en = "Only real doctors and clinics near your current GPS location will be shown here.",
+                                te = "మీ ప్రస్తుత GPS లొకేషన్ దగ్గర ఉన్న నిజమైన డాక్టర్లు మరియు క్లినిక్‌లు మాత్రమే ఇక్కడ కనిపిస్తాయి.",
+                                hi = "यहाँ केवल आपके वर्तमान GPS स्थान के पास के असली डॉक्टर और क्लिनिक दिखाए जाएंगे।",
+                                ta = "உங்கள் தற்போதைய GPS அருகிலுள்ள உண்மையான மருத்துவர்கள் மட்டுமே காண்பிக்கப்படுவர்.",
+                                kn = "ನಿಮ್ಮ ಪ್ರಸ್ತುತ GPS ಹತ್ತಿರದ ನಿಜವಾದ ವೈದ್ಯರು ಮತ್ತು ಕ್ಲಿನಿಕ್‌ಗಳು ಮಾತ್ರ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ."
+                            ),
+                            buttonLabel = locText(
+                                language,
+                                en = "Allow GPS Location",
+                                te = "GPS లొకేషన్ అనుమతించండి",
+                                hi = "GPS लोकेशन की अनुमति दें",
+                                ta = "GPS அனுமதி வழங்கவும்",
+                                kn = "GPS ಸ್ಥಳ ಅನುಮತಿಸಿ"
+                            ),
+                            fontFamily = fontFamily,
+                            onAction = triggerGpsRefresh,
+                            buttonTestTag = "telemedicine_enable_gps_button"
+                        )
                     }
-                )
+                }
+
+                (isLocating || isFetchingDoctors) && nearbyDoctors.isEmpty() -> {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = EmPalette.White,
+                            border = BorderStroke(1.dp, EmPalette.Border),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CircularProgressIndicator(color = EmPalette.Primary)
+                                Text(
+                                    text = if (isLocating) {
+                                        locText(language, "Detecting your GPS location...", "మీ GPS లొకేషన్ గుర్తిస్తున్నాము...", "आपका GPS स्थान खोज रहे हैं...", "உங்கள் GPS இருப்பிடத்தை கண்டறிகிறது...", "ನಿಮ್ಮ GPS ಸ್ಥಳ ಪತ್ತೆಹಚ್ಚುತ್ತಿದೆ...")
+                                    } else {
+                                        locText(language, "Searching doctors within $selectedRadiusKm km...", "$selectedRadiusKm కి.మీ. పరిధిలో డాక్టర్లను వెతుకుతున్నాము...", "$selectedRadiusKm किमी के भीतर डॉक्टर खोज रहे हैं...", "$selectedRadiusKm கி.மீ.க்குள் மருத்துவர்களைத் தேடுகிறது...", "$selectedRadiusKm ಕಿ.ಮೀ. ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ವೈದ್ಯರನ್ನು ಹುಡುಕುತ್ತಿದೆ...")
+                                    },
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = EmPalette.Deep,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+
+                nearbyDoctors.isEmpty() && hasCompletedFirstLookup -> {
+                    item {
+                        val nextRadius = RADIUS_OPTIONS_KM.firstOrNull { it > selectedRadiusKm }
+                        GpsStateCard(
+                            emoji = if (detectedLocation == null) "📡" else "🔎",
+                            title = if (detectedLocation == null) {
+                                locText(
+                                    language,
+                                    en = "GPS Location Unavailable",
+                                    te = "GPS లొకేషన్ దొరకలేదు",
+                                    hi = "GPS स्थान उपलब्ध नहीं",
+                                    ta = "GPS இருப்பிடம் கிடைக்கவில்லை",
+                                    kn = "GPS ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ"
+                                )
+                            } else {
+                                locText(
+                                    language,
+                                    en = "No doctors found within $selectedRadiusKm km",
+                                    te = "$selectedRadiusKm కి.మీ. లోపల డాక్టర్లు కనబడలేదు",
+                                    hi = "$selectedRadiusKm किमी के भीतर कोई डॉक्टर नहीं मिला",
+                                    ta = "$selectedRadiusKm கி.மீ.க்குள் மருத்துவர்கள் இல்லை",
+                                    kn = "$selectedRadiusKm ಕಿ.ಮೀ. ಒಳಗೆ ವೈದ್ಯರು ಕಂಡುಬಂದಿಲ್ಲ"
+                                )
+                            },
+                            message = locationError ?: locText(
+                                language,
+                                en = if (nextRadius != null) "Try expanding the search radius to $nextRadius km or refresh GPS." else "Try refreshing your GPS location or checking your internet connection.",
+                                te = if (nextRadius != null) "పరిధిని $nextRadius కి.మీ.కు పెంచి చూడండి లేదా GPS రీఫ్రెష్ చేయండి." else "GPS రీఫ్రెష్ చేసి లేదా ఇంటర్నెట్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+                                hi = if (nextRadius != null) "दूरी बढ़ाकर $nextRadius किमी करें या GPS रीफ्रेश करें।" else "GPS रीफ्रेश करें या इंटरनेट जांचें।",
+                                ta = if (nextRadius != null) "தூரத்தை $nextRadius கி.மீ. ஆக விரிவுபடுத்தவும்." else "GPS புதுப்பித்து மீண்டும் முயற்சிக்கவும்.",
+                                kn = if (nextRadius != null) "ದೂರವನ್ನು $nextRadius ಕಿ.ಮೀ. ಗೆ ವಿಸ್ತರಿಸಿ." else "GPS ರಿಫ್ರೆಶ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+                            ),
+                            buttonLabel = if (detectedLocation != null && nextRadius != null) {
+                                locText(
+                                    language,
+                                    en = "Search $nextRadius km",
+                                    te = "$nextRadius కి.మీ. లో వెతకండి",
+                                    hi = "$nextRadius किमी में खोजें",
+                                    ta = "$nextRadius கி.மீ. தேடு",
+                                    kn = "$nextRadius ಕಿ.ಮೀ. ಹುಡುಕಿ"
+                                )
+                            } else {
+                                locText(
+                                    language,
+                                    en = "Retry GPS",
+                                    te = "GPS మళ్లీ ప్రయత్నించండి",
+                                    hi = "GPS पुनः प्रयास करें",
+                                    ta = "மீண்டும் முயற்சி",
+                                    kn = "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+                                )
+                            },
+                            fontFamily = fontFamily,
+                            onAction = {
+                                val loc = detectedLocation
+                                if (loc != null && nextRadius != null) {
+                                    selectedRadiusKm = nextRadius
+                                    fetchDoctorsForLocation(loc, nextRadius)
+                                } else {
+                                    triggerGpsRefresh()
+                                }
+                            },
+                            buttonTestTag = "telemedicine_retry_gps_button"
+                        )
+                    }
+                }
+
+                else -> {
+                    items(nearbyDoctors, key = { it.id }) { doc ->
+                        NearbyDoctorProfileCard(
+                            doctor = doc,
+                            language = language,
+                            fontFamily = fontFamily,
+                            onDirections = { openDirections(doc.name, doc.latitude, doc.longitude) },
+                            onBookAppointment = {
+                                activeBookingDoctor = doc
+                                activeBookingType = "APPOINTMENT"
+                            },
+                            onBookVideoConsult = {
+                                activeBookingDoctor = doc
+                                activeBookingType = "VIDEO"
+                            }
+                        )
+                    }
+                }
             }
 
             // Saved Bookings
@@ -548,6 +999,72 @@ fun TelemedicineScreen(
                                 )
                             }
 
+                            if (extra?.consultationType == "VIDEO") {
+                                val resolvedRoomUrl = extra.videoRoomUrl.ifBlank {
+                                    AppointmentReminderScheduler.generateVideoRoomUrl(b.doctorName, b.id)
+                                }
+                                val roomData = VideoConsultRoomData(
+                                    doctorName = b.doctorName,
+                                    doctorPhone = extra.doctorPhone,
+                                    dateLabel = b.dateLabel,
+                                    timeSlot = b.timeSlot,
+                                    symptoms = extra.symptoms,
+                                    roomUrl = resolvedRoomUrl
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            activeVideoSaveKey = Triple(b.doctorName, b.dateLabel, b.timeSlot)
+                                            activeVideoRoom = roomData
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = EmPalette.Orange,
+                                            contentColor = EmPalette.White
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1.2f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("booking_open_video_room_${b.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Videocam, contentDescription = null, modifier = Modifier.size(17.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = locText(language, "Video Room", "వీడియో రూమ్", "वीडियो रूम", "வீடியோ அறை", "ವೀಡಿಯೊ ರೂಮ್"),
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { shareVideoRoomOnWhatsApp(context, roomData, language) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF16A34A)),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("booking_share_video_link_${b.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Send, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = locText(language, "Share Link", "లింక్ పంపండి", "लिंक भेजें", "இணைப்பு பகிர்", "ಲಿಂಕ್ ಹಂಚಿ"),
+                                            fontFamily = fontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            color = Color(0xFF16A34A),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -605,7 +1122,7 @@ fun TelemedicineScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(16.dp)) }
+            item { Spacer(modifier = Modifier.height(14.dp)) }
         }
 
         Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -622,7 +1139,6 @@ fun TelemedicineScreen(
             fontFamily = fontFamily,
             onDismiss = { activeBookingDoctor = null },
             onPayAndConfirm = { dateLabel, timeSlot, appointmentMillis, symptoms, consultancyFee, platformFee, taxAmount, totalAmount, reminderEnabled ->
-                val docLabel = pickLangPair(language, doc.nameEn, doc.nameTe)
                 val reqCode = ((System.currentTimeMillis() / 1000L) % 90_000L).toInt() + 10_000
 
                 if (reminderEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -635,11 +1151,17 @@ fun TelemedicineScreen(
                     }
                 }
 
-                onBookDoctor(docLabel, doc.specialityEn, dateLabel, timeSlot)
+                val videoRoomUrl = if (activeBookingType == "VIDEO") {
+                    AppointmentReminderScheduler.generateVideoRoomUrl(doc.name)
+                } else {
+                    ""
+                }
+
+                onBookDoctor(doc.name, doc.speciality, dateLabel, timeSlot)
 
                 BookingDetailsStore.save(
                     context = context,
-                    doctorName = docLabel,
+                    doctorName = doc.name,
                     dateLabel = dateLabel,
                     timeSlot = timeSlot,
                     details = BookingExtraDetails(
@@ -652,7 +1174,8 @@ fun TelemedicineScreen(
                         doctorPhone = doc.phone,
                         reminderEnabled = reminderEnabled,
                         reminderRequestCode = reqCode,
-                        appointmentMillis = appointmentMillis
+                        appointmentMillis = appointmentMillis,
+                        videoRoomUrl = videoRoomUrl
                     )
                 )
 
@@ -660,41 +1183,148 @@ fun TelemedicineScreen(
                     AppointmentReminderScheduler.scheduleReminder(
                         context = context,
                         requestCode = reqCode,
-                        doctorName = docLabel,
+                        doctorName = doc.name,
                         appointmentMillis = appointmentMillis,
                         timeSlot = timeSlot,
                         consultationType = activeBookingType,
-                        doctorPhone = doc.phone
+                        doctorPhone = doc.phone,
+                        videoRoomUrl = videoRoomUrl
                     )
                 }
 
                 justBooked = ConfirmedBannerInfo(
-                    doctorName = docLabel,
+                    doctorName = doc.name,
                     doctorPhone = doc.phone,
+                    latitude = doc.latitude,
+                    longitude = doc.longitude,
                     type = activeBookingType,
                     dateLabel = dateLabel,
                     timeSlot = timeSlot,
                     symptoms = symptoms,
                     totalInr = totalAmount,
                     reminderEnabled = reminderEnabled,
-                    appointmentMillis = appointmentMillis
+                    appointmentMillis = appointmentMillis,
+                    videoRoomUrl = videoRoomUrl
                 )
                 detailsVersion += 1
                 activeBookingDoctor = null
             }
         )
     }
+
+    // Video Consultancy Setup & Waiting Room Dialog
+    activeVideoRoom?.let { room ->
+        VideoConsultRoomDialog(
+            room = room,
+            language = language,
+            fontFamily = fontFamily,
+            onSaveRoomUrl = { newUrl ->
+                val clean = newUrl.trim()
+                if (clean.isNotBlank()) {
+                    activeVideoRoom = room.copy(roomUrl = clean)
+                    activeVideoSaveKey?.let { (docName, dLabel, tSlot) ->
+                        val existing = BookingDetailsStore.load(context, docName, dLabel, tSlot)
+                        if (existing != null) {
+                            BookingDetailsStore.save(
+                                context,
+                                docName,
+                                dLabel,
+                                tSlot,
+                                existing.copy(videoRoomUrl = clean)
+                            )
+                            detailsVersion += 1
+                        }
+                    }
+                    justBooked = justBooked?.let { cur ->
+                        if (cur.doctorName == room.doctorName && cur.dateLabel == room.dateLabel && cur.timeSlot == room.timeSlot) {
+                            cur.copy(videoRoomUrl = clean)
+                        } else cur
+                    }
+                }
+            },
+            onDismiss = {
+                activeVideoRoom = null
+                activeVideoSaveKey = null
+            }
+        )
+    }
 }
 
 @Composable
-private fun DoctorProfileCard(
-    doctor: DemoDoctor,
+private fun GpsStateCard(
+    emoji: String,
+    title: String,
+    message: String,
+    buttonLabel: String,
+    fontFamily: androidx.compose.ui.text.font.FontFamily,
+    onAction: () -> Unit,
+    buttonTestTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(text = emoji, fontSize = 32.sp)
+            Text(
+                text = title,
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp,
+                color = EmPalette.Deep,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = message,
+                fontFamily = fontFamily,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+                color = EmPalette.Muted,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = onAction,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = EmPalette.Orange,
+                    contentColor = EmPalette.White
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag(buttonTestTag)
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = buttonLabel,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NearbyDoctorProfileCard(
+    doctor: NearbyDoctor,
     language: AppLanguage,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
+    onDirections: () -> Unit,
     onBookAppointment: () -> Unit,
     onBookVideoConsult: () -> Unit
 ) {
-    val inrFee = remember(doctor.feeLabel) { parseInrFee(doctor.feeLabel) }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -716,36 +1346,36 @@ private fun DoctorProfileCard(
                     shape = CircleShape,
                     color = EmPalette.Mint,
                     border = BorderStroke(1.5.dp, EmPalette.Primary.copy(alpha = 0.4f)),
-                    modifier = Modifier.size(50.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_doctor_consult_icon_1797933518463),
-                        contentDescription = doctor.nameEn,
+                        contentDescription = doctor.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().clip(CircleShape)
                     )
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        text = pickLangPair(language, doctor.nameEn, doctor.nameTe),
+                        text = doctor.name,
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
+                        fontSize = 14.5.sp,
                         color = EmPalette.Ink,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = pickLangPair(language, doctor.specialityEn, doctor.specialityTe),
+                        text = doctor.speciality,
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         color = EmPalette.Muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "🗣️ ${doctor.languages}",
+                        text = "📍 ${doctor.address}",
                         fontFamily = fontFamily,
                         fontSize = 11.sp,
                         color = EmPalette.Deep,
@@ -755,31 +1385,90 @@ private fun DoctorProfileCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = EmPalette.Mint
+                    color = if (doctor.isGovernment) EmPalette.CardCream else EmPalette.Mint
                 ) {
                     Text(
-                        text = "₹$inrFee",
+                        text = if (doctor.isGovernment) {
+                            locText(language, "Govt", "ప్రభుత్వ", "सरकारी", "அரசு", "ಸರ್ಕಾರಿ")
+                        } else {
+                            "₹${doctor.estimatedFeeInr}"
+                        },
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.5.sp,
+                        fontSize = 12.5.sp,
                         color = EmPalette.Deep,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = EmPalette.MintBg
+            // Live GPS distance + optional hours + Directions tap
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "🕐 " + locText(language, "Next slot: ", "తదుపరి సమయం: ", "अगला स्लॉट: ", "அடுத்த நேரம்: ", "ಮುಂದಿನ ಸಮಯ: ") + doctor.nextAvailable,
-                    fontFamily = fontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
-                    color = EmPalette.Primary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = EmPalette.MintBg
+                    ) {
+                        Text(
+                            text = "📏 ${formatDistanceKm(doctor.distanceKm)}",
+                            fontFamily = JakartaFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = EmPalette.Primary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    if (doctor.openingHours.isNotBlank()) {
+                        Text(
+                            text = "🕐 ${doctor.openingHours}",
+                            fontFamily = JakartaFont,
+                            fontSize = 10.5.sp,
+                            color = EmPalette.Muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else if (doctor.phone.isNotBlank()) {
+                        Text(
+                            text = "📞 ${doctor.phone}",
+                            fontFamily = JakartaFont,
+                            fontSize = 10.5.sp,
+                            color = EmPalette.Primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier
+                        .minimumInteractiveHeightOrPad()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onDirections)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Directions,
+                        contentDescription = "Directions",
+                        tint = EmPalette.Deep,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = locText(language, "Map", "మ్యాప్", "मैप", "வரைபடம்", "ನಕ್ಷೆ"),
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = EmPalette.Deep
+                    )
+                }
             }
 
             // Two clear action buttons on one row inside each Doctor Profile Card
@@ -868,9 +1557,11 @@ private fun DoctorProfileCard(
     }
 }
 
+private fun Modifier.minimumInteractiveHeightOrPad(): Modifier = this.heightIn(min = 48.dp)
+
 @Composable
 private fun DoctorBookingDialog(
-    doctor: DemoDoctor,
+    doctor: NearbyDoctor,
     consultationType: String,
     language: AppLanguage,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
@@ -894,7 +1585,7 @@ private fun DoctorBookingDialog(
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
 
     var selectedDateMillis by remember { mutableLongStateOf(todayMillis) }
-    var selectedQuickDateIdx by remember { mutableIntStateOf(0) } // 0=Today, 1=Tomorrow, 2=+2 Days, -1=Custom
+    var selectedQuickDateIdx by remember { mutableIntStateOf(0) }
     var selectedHour by remember { mutableIntStateOf(QUICK_SLOTS.first().hour24) }
     var selectedMinute by remember { mutableIntStateOf(QUICK_SLOTS.first().minute) }
     var selectedTimeLabel by remember { mutableStateOf(QUICK_SLOTS.first().label) }
@@ -910,9 +1601,9 @@ private fun DoctorBookingDialog(
         }
     }
 
-    val consultancyFee = remember(doctor.feeLabel) { parseInrFee(doctor.feeLabel) }
-    val platformFee = PLATFORM_FEE_INR
-    val taxAmount = ((consultancyFee + platformFee) * GST_RATE).roundToInt()
+    val consultancyFee = doctor.estimatedFeeInr
+    val platformFee = if (doctor.isGovernment) 0 else PLATFORM_FEE_INR
+    val taxAmount = if (doctor.isGovernment) 0 else ((consultancyFee + platformFee) * GST_RATE).roundToInt()
     val totalAmount = consultancyFee + platformFee + taxAmount
 
     val quickDates = listOf(
@@ -1000,17 +1691,26 @@ private fun DoctorBookingDialog(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = pickLangPair(language, doctor.nameEn, doctor.nameTe),
+                            text = doctor.name,
                             fontFamily = fontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
+                            fontSize = 16.5.sp,
                             color = EmPalette.Ink
                         )
                         Text(
-                            text = pickLangPair(language, doctor.specialityEn, doctor.specialityTe),
+                            text = "${doctor.speciality} • ${formatDistanceKm(doctor.distanceKm)}",
                             fontFamily = fontFamily,
                             fontSize = 12.sp,
-                            color = EmPalette.Muted
+                            color = EmPalette.Primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "📍 ${doctor.address}",
+                            fontFamily = fontFamily,
+                            fontSize = 11.sp,
+                            color = EmPalette.Muted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
@@ -1298,8 +1998,8 @@ private fun DoctorBookingDialog(
                             color = EmPalette.Deep
                         )
                         SummaryRow(
-                            label = locText(language, "Consultancy Fee", "కన్సల్టెన్సీ ఫీజు", "परामर्श शुल्क", "ஆலோசனைக் கட்டணம்", "ಸಮಾಲೋಚನೆ ಶುಲ್ಕ"),
-                            value = "₹$consultancyFee",
+                            label = locText(language, "Consultancy Fee (est.)", "కన్సల్టెన్సీ ఫీజు (అంచనా)", "परामर्श शुल्क (अनुमानित)", "ஆலோசனைக் கட்டணம்", "ಸಮಾಲೋಚನೆ ಶುಲ್ಕ"),
+                            value = if (doctor.isGovernment) locText(language, "Free", "ఉచితం", "निःशुल्क", "இலவசம்", "ಉಚಿತ") else "₹$consultancyFee",
                             fontFamily = fontFamily
                         )
                         SummaryRow(

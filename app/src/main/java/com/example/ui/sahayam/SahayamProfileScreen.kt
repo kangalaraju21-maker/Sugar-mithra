@@ -48,6 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import com.example.ui.components.HeaderBannerBackground
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -145,48 +146,79 @@ fun SahayamProfileScreen(
             .testTag("sahayam_profile_screen"),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Text(
-            text = s.profileTitle,
-            fontFamily = NotoTeluguFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
-            color = EmPalette.Deep
-        )
-
-        // User Hero Card
-        EmeraldCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+        // Compact Profile Banner Hero Card
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = EmPalette.Deep,
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            HeaderBannerBackground(
+                bannerRes = R.drawable.img_banner_home_1797987377264,
+                cornerShape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                ProfileAvatar(
-                    photoPath = profilePhotoPath,
-                    size = 72.dp,
-                    borderColor = EmPalette.Primary,
-                    borderWidth = 2.5.dp,
-                    showCameraBadge = true,
-                    contentDescription = user.name,
-                    onClick = openPhotoPicker,
-                    modifier = Modifier.testTag("profile_photo_button")
-                )
-                Text(
-                    text = user.name,
-                    fontFamily = NotoTeluguFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = EmPalette.Ink
-                )
-                Text(
-                    text = "${user.fullNumber}  •  ${user.role}",
-                    fontFamily = JakartaFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    color = EmPalette.Muted
-                )
-                EmeraldStatusPill(label = "${s.profileAgePrefix} ${user.age} ${s.yearsShort}")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ProfileAvatar(
+                        photoPath = profilePhotoPath,
+                        size = 64.dp,
+                        borderColor = EmPalette.Mint,
+                        borderWidth = 2.dp,
+                        showCameraBadge = true,
+                        contentDescription = user.name,
+                        onClick = openPhotoPicker,
+                        modifier = Modifier.testTag("profile_photo_button")
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = s.profileTitle,
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp,
+                            color = EmPalette.Mint
+                        )
+                        Text(
+                            text = user.name,
+                            fontFamily = NotoTeluguFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = EmPalette.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "${user.fullNumber}  •  ${user.role}",
+                            fontFamily = JakartaFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp,
+                            color = EmPalette.Mint,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(1.dp))
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = EmPalette.White.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, EmPalette.Mint.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = "${s.profileAgePrefix} ${user.age} ${s.yearsShort}",
+                                fontFamily = NotoTeluguFont,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp,
+                                color = EmPalette.White,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 

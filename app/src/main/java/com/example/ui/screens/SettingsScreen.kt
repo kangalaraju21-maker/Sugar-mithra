@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
@@ -63,9 +65,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.DisclaimerFooter
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import com.example.ui.components.ProfileAvatar
-import com.example.ui.components.SahayamTopBar
 import com.example.ui.components.rememberProfilePhotoPicker
+import com.example.ui.sahayam.EmPalette
 import com.example.ui.theme.BorderStone
 import com.example.ui.theme.BpBlue
 import com.example.ui.theme.BpBlueDark
@@ -171,12 +175,68 @@ fun SettingsScreen(
             .navigationBarsPadding()
             .testTag("settings_screen")
     ) {
-        SahayamTopBar(
-            titleTe = strings.settingsTitle,
-            titleEn = "Country, Language, PIN & Backup",
-            accentColor = CardTeal,
-            onBack = onBack
-        )
+        HeaderBannerBackground(
+            bannerRes = R.drawable.img_banner_home_1797987377264,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    onClick = onBack,
+                    shape = CircleShape,
+                    color = EmPalette.White,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("settings_back_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = EmPalette.Deep,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                PageHeaderIconBadge(
+                    iconRes = R.drawable.img_settings_gear_icon_1797933543238,
+                    contentDescription = null,
+                    size = 42.dp
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = strings.settingsTitle,
+                        fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp,
+                        color = EmPalette.White,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = locText(
+                            language,
+                            en = "Country, Language, PIN & Backup",
+                            te = "దేశం, భాష, PIN & బ్యాకప్",
+                            hi = "देश, भाषा, PIN और बैकअप",
+                            ta = "நாடு, மொழி, PIN & காப்புப்பிரதி",
+                            kn = "ದೇಶ, ಭಾಷೆ, PIN & ಬ್ಯಾಕಪ್"
+                        ),
+                        fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.5.sp,
+                        color = EmPalette.Mint,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
 
         LazyColumn(
             modifier = Modifier

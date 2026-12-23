@@ -29,6 +29,8 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -133,31 +135,49 @@ fun SahayamReportsScreen(
             .testTag("sahayam_reports_screen"),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = EmPalette.Deep,
+            shadowElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = EmPalette.White,
-                border = BorderStroke(1.dp, EmPalette.Border),
-                shadowElevation = 2.dp,
-                modifier = Modifier.size(38.dp)
+            HeaderBannerBackground(
+                bannerRes = R.drawable.img_banner_reports_1797987377462,
+                cornerShape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_graph_icon_1797827056585),
-                    contentDescription = s.reportsTitle,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PageHeaderIconBadge(
+                        iconRes = R.drawable.img_graph_icon_1797827056585,
+                        contentDescription = s.reportsTitle,
+                        size = 44.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = s.reportsTitle,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.5.sp,
+                            color = EmPalette.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = if (selectedDays == 7) s.reports7Days else s.reports30Days,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp,
+                            color = EmPalette.Mint,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
-            Text(
-                text = s.reportsTitle,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                color = EmPalette.Deep
-            )
         }
 
         // 7 Days / 30 Days Toggle

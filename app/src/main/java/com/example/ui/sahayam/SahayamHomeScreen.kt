@@ -53,6 +53,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import com.example.ui.components.HeaderBannerBackground
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -261,21 +262,22 @@ fun SahayamHomeScreen(
             color = EmPalette.Ink
         )
 
-        // 3. Deep Green Summary Card
+        // 3. Deep Green Summary Card with real photo banner
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = EmPalette.Deep,
             shadowElevation = 4.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(EmPalette.HeaderGradient)
-                    .padding(14.dp)
+            HeaderBannerBackground(
+                bannerRes = R.drawable.img_banner_home_1797987377264,
+                cornerShape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

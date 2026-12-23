@@ -90,6 +90,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
 import com.example.data.WalkLogEntity
 import com.example.sensors.WorkoutSensorTracker
 import com.example.ui.sahayam.BilingualLabel
@@ -286,21 +287,10 @@ fun WalkingScreen(
             // 1. Deep Emerald Header (content-sized so goal pill never overlaps) + Hero Progress Card
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(EmPalette.Deep)
+                    HeaderBannerBackground(
+                        bannerRes = R.drawable.img_banner_home_1797987377264,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Canvas(modifier = Modifier.matchParentSize()) {
-                            val w = size.width
-                            val h = size.height
-                            drawCircle(
-                                color = SoftHeaderTint.copy(alpha = 0.50f),
-                                radius = h * 0.90f,
-                                center = Offset(w * 0.92f, h * 0.15f)
-                            )
-                        }
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -2,10 +2,18 @@ package com.example.ui.sahayam
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,10 +44,14 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ShoppingCart
+import com.example.notifications.MedicineAlarmScheduler
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -50,6 +62,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -116,10 +129,98 @@ fun SahayamMedicineScreen(
     val speak = rememberLocalizedSpeaker(lang)
     var showAddDialog by remember { mutableStateOf(false) }
     var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Pending, 2=Taken
+    var pendingTestAfterPermission by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    fun checkNotifGranted(): Boolean {
+        val runtimeOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        return runtimeOk && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    var hasNotifPermission by remember { mutableStateOf(checkNotifGranted()) }
+    var hasExactAlarmPermission by remember { mutableStateOf(MedicineAlarmScheduler.canScheduleExactAlarms(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasNotifPermission = checkNotifGranted()
+                hasExactAlarmPermission = MedicineAlarmScheduler.canScheduleExactAlarms(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val notifPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        showAddDialog = true
+    ) { granted ->
+        hasNotifPermission = checkNotifGranted()
+        if (pendingTestAfterPermission) {
+            pendingTestAfterPermission = false
+            val targetMed = medicines.firstOrNull { it.lastTakenDate != HealthSafetyUtils.todayDateKey() } ?: medicines.firstOrNull()
+            MedicineAlarmScheduler.triggerTestReminder(context, targetMed)
+            Toast.makeText(
+                context,
+                if (granted) {
+                    locText(
+                        lang,
+                        en = "Test message & voice reminder sent! 🔔",
+                        te = "టెస్ట్ మెసేజ్ & వాయిస్ రిమైండర్ పంపబడింది! 🔔",
+                        hi = "टेस्ट मैसेज और वॉइस रिमाइंडर भेजा गया! 🔔",
+                        ta = "சோதனை செய்தி & குரல் நினைவூட்டல் அனுப்பப்பட்டது! 🔔",
+                        kn = "ಟೆಸ್ಟ್ ಮೆಸೇಜ್ & ವಾಯ್ಸ್ ರಿಮೈಂಡರ್ ಕಳುಹಿಸಲಾಗಿದೆ! 🔔"
+                    )
+                } else {
+                    locText(
+                        lang,
+                        en = "Allow notifications in App Settings to receive message reminders",
+                        te = "మెసేజ్ రిమైండర్ కోసం యాప్ సెట్టింగ్స్‌లో నోటిఫికేషన్లు ఆన్ చేయండి",
+                        hi = "मैसेज रिमाइंडर के लिए ऐप सेटिंग्स में नोटिफिकेशन चालू करें",
+                        ta = "செய்தி நினைவூட்டலுக்கு அறிவிப்புகளை இயக்கவும்",
+                        kn = "ಮೆಸೇಜ್ ರಿಮೈಂಡರ್‌ಗಾಗಿ ನೋಟಿಫಿಕೇಶನ್ ಆನ್ ಮಾಡಿ"
+                    )
+                },
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            showAddDialog = true
+        }
+    }
+
+    fun triggerTestNow() {
+        val runtimeDenied = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (runtimeDenied) {
+            pendingTestAfterPermission = true
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        val targetMed = medicines.firstOrNull { it.lastTakenDate != HealthSafetyUtils.todayDateKey() } ?: medicines.firstOrNull()
+        MedicineAlarmScheduler.triggerTestReminder(context, targetMed)
+        Toast.makeText(
+            context,
+            if (checkNotifGranted()) {
+                locText(
+                    lang,
+                    en = "Test message & voice reminder sent! 🔔",
+                    te = "టెస్ట్ మెసేజ్ & వాయిస్ రిమైండర్ పంపబడింది! 🔔",
+                    hi = "टेस्ट मैसेज और वॉइस रिमाइंडर भेजा गया! 🔔",
+                    ta = "சோதனை செய்தி & குரல் நினைவூட்டல் அனுப்பப்பட்டது! 🔔",
+                    kn = "ಟೆಸ್ಟ್ ಮೆಸೇಜ್ & ವಾಯ್ಸ್ ರಿಮೈಂಡರ್ ಕಳುಹಿಸಲಾಗಿದೆ! 🔔"
+                )
+            } else {
+                locText(
+                    lang,
+                    en = "Notifications are blocked — tap Enable to turn them on",
+                    te = "నోటిఫికేషన్లు ఆఫ్‌లో ఉన్నాయి — ఆన్ బటన్ నొక్కండి",
+                    hi = "नोटिफिकेशन बंद हैं — चालू करने के लिए बटन दबाएँ",
+                    ta = "அறிவிப்புகள் முடக்கப்பட்டுள்ளன — இயக்கவும்",
+                    kn = "ನೋಟಿಫಿಕೇಶನ್ ಆಫ್ ಆಗಿದೆ — ಆನ್ ಮಾಡಿ"
+                )
+            },
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     val todayKey = HealthSafetyUtils.todayDateKey()
@@ -142,119 +243,264 @@ fun SahayamMedicineScreen(
             .testTag("sahayam_medicine_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        // Single unified Medicines Header Banner Card (merged title, progress & voice reminder)
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = EmPalette.Deep,
+            shadowElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
+            HeaderBannerBackground(
+                bannerRes = R.drawable.img_banner_medicines_1797987377419,
+                cornerShape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = EmPalette.IconYellow,
-                    border = BorderStroke(1.dp, EmPalette.Border),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier.size(40.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.tablet_logo_png_1797915129421),
-                        contentDescription = "Tablet logo",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                    )
-                }
-                Column {
-                    Text(
-                        text = s.medsTitle,
-                        fontFamily = fontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = EmPalette.Deep
-                    )
-                    Text(
-                        text = "💊 $takenCount/${medicines.size} ${s.taken}",
-                        fontFamily = fontFamily,
-                        fontSize = 11.sp,
-                        color = EmPalette.Muted
-                    )
-                }
-            }
-            Surface(
-                onClick = {
-                    val needsNotifPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.POST_NOTIFICATIONS
-                        ) != PackageManager.PERMISSION_GRANTED
-                    if (needsNotifPermission) {
-                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        showAddDialog = true
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            PageHeaderIconBadge(
+                                iconRes = R.drawable.tablet_logo_png_1797915129421,
+                                contentDescription = "Tablet logo",
+                                size = 44.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = s.medsTitle,
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                    color = EmPalette.White,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "💊 $takenCount / ${medicines.size} ${s.medsCompletedOf}",
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 11.5.sp,
+                                    color = EmPalette.Mint,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            onClick = {
+                                val needsNotifPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) != PackageManager.PERMISSION_GRANTED
+                                if (needsNotifPermission) {
+                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    showAddDialog = true
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = EmPalette.Orange,
+                            shadowElevation = 2.dp,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("medicine_add_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.Add, null, tint = EmPalette.White, modifier = Modifier.size(18.dp))
+                                Text(s.add, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = EmPalette.White)
+                            }
+                        }
                     }
-                },
-                shape = RoundedCornerShape(12.dp),
-                color = EmPalette.Orange,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("medicine_add_button")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(Icons.Rounded.Add, null, tint = EmPalette.White, modifier = Modifier.size(18.dp))
-                    Text(s.add, fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = EmPalette.White)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (medicines.isNotEmpty() && takenCount == medicines.size) s.medsProgressAllDone else s.medsProgressKeepGoing,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.5.sp,
+                            color = EmPalette.Mint,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            onClick = {
+                                speak(
+                                    locText(
+                                        lang,
+                                        en = "It is time to take your tablet. $takenCount of ${medicines.size} completed.",
+                                        te = "టాబ్లెట్ వేసుకునే టైమ్ అయింది. ఈరోజు ${medicines.size} మందులలో $takenCount వేసుకున్నారు.",
+                                        hi = "दवा लेने का समय हो गया है। आज ${medicines.size} में से $takenCount ली हैं।",
+                                        ta = "மாத்திரை எடுத்துக்கொள்ளும் நேரம். இன்று ${medicines.size} இல் $takenCount எடுத்தீர்கள்.",
+                                        kn = "ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುವ ಸಮಯ. ಇಂದು ${medicines.size} ರಲ್ಲಿ $takenCount ತೆಗೆದುಕೊಂಡಿದ್ದೀರಿ."
+                                    ),
+                                    "It is time to take your tablet. $takenCount of ${medicines.size} completed.",
+                                    1
+                                )
+                            },
+                            shape = CircleShape,
+                            color = EmPalette.White,
+                            shadowElevation = 2.dp,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.AutoMirrored.Rounded.VolumeUp, s.medsTitle, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // Progress Banner
-        Surface(shape = RoundedCornerShape(14.dp), color = EmPalette.Deep, modifier = Modifier.fillMaxWidth()) {
+        // Compact Reminder Status & One-Tap Test Bar (cream/yellow, not a second dark header)
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = EmPalette.CardCream,
+            border = BorderStroke(1.dp, EmPalette.Border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Row(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (medicines.isNotEmpty() && takenCount == medicines.size) s.medsProgressAllDone else s.medsProgressKeepGoing,
-                        fontFamily = fontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.5.sp,
-                        color = EmPalette.White
-                    )
-                    Text(
-                        text = "$takenCount / ${medicines.size} ${s.medsCompletedOf}",
-                        fontFamily = fontFamily,
-                        fontSize = 11.sp,
-                        color = EmPalette.Mint
-                    )
-                }
-                Surface(
-                    onClick = {
-                        speak(
-                            locText(
-                                lang,
-                                en = "It is time to take your tablet. $takenCount of ${medicines.size} completed.",
-                                te = "టాబ్లెట్ వేసుకునే టైమ్ అయింది. ఈరోజు ${medicines.size} మందులలో $takenCount వేసుకున్నారు.",
-                                hi = "दवा लेने का समय हो गया है। आज ${medicines.size} में से $takenCount ली हैं।",
-                                ta = "மாத்திரை எடுத்துக்கொள்ளும் நேரம். இன்று ${medicines.size} இல் $takenCount எடுத்தீர்கள்.",
-                                kn = "ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುವ ಸಮಯ. ಇಂದು ${medicines.size} ರಲ್ಲಿ $takenCount ತೆಗೆದುಕೊಂಡಿದ್ದೀರಿ."
-                            ),
-                            "It is time to take your tablet. $takenCount of ${medicines.size} completed.",
-                            1
+                Icon(
+                    imageVector = Icons.Rounded.NotificationsActive,
+                    contentDescription = null,
+                    tint = if (hasNotifPermission && hasExactAlarmPermission) EmPalette.Primary else EmPalette.Orange,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = when {
+                        !hasNotifPermission -> locText(
+                            lang,
+                            en = "Enable message reminders",
+                            te = "మెసేజ్ రిమైండర్లు ఆన్ చేయండి",
+                            hi = "मैसेज रिमाइंडर चालू करें",
+                            ta = "செய்தி நினைவூட்டலை இயக்கவும்",
+                            kn = "ಮೆಸೇಜ್ ರಿಮೈಂಡರ್ ಆನ್ ಮಾಡಿ"
+                        )
+                        !hasExactAlarmPermission -> locText(
+                            lang,
+                            en = "Allow exact-time alarm",
+                            te = "కరెక్ట్ టైమ్ అలారం ఆన్ చేయండి",
+                            hi = "सटीक समय अलार्म चालू करें",
+                            ta = "துல்லிய அலாரம் இயக்கவும்",
+                            kn = "ನಿಖರ ಸಮಯ ಅಲಾರಂ ಆನ್ ಮಾಡಿ"
+                        )
+                        else -> locText(
+                            lang,
+                            en = "Message & Voice alerts ON",
+                            te = "మెసేజ్ & వాయిస్ అలర్ట్స్ ఆన్",
+                            hi = "मैसेज और वॉइस अलर्ट चालू",
+                            ta = "செய்தி & குரல் அலர்ட் ஆன்",
+                            kn = "ಮೆಸೇಜ್ & ವಾಯ್ಸ್ ಅಲರ್ಟ್ ಆನ್"
                         )
                     },
-                    shape = CircleShape,
-                    color = EmPalette.White,
-                    modifier = Modifier.size(48.dp)
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    color = EmPalette.Ink,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (!hasNotifPermission) {
+                    Surface(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                pendingTestAfterPermission = false
+                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        }
+                                    )
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = EmPalette.Orange,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                            Text(
+                                text = locText(lang, en = "Enable", te = "ఆన్", hi = "चालू", ta = "இயக்கு", kn = "ಆನ್"),
+                                fontFamily = fontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                color = EmPalette.White
+                            )
+                        }
+                    }
+                } else if (!hasExactAlarmPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Surface(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                        data = Uri.parse("package:${context.packageName}")
+                                    }
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = EmPalette.Orange,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                            Text(
+                                text = locText(lang, en = "Exact", te = "ఆన్", hi = "चालू", ta = "இயக்கு", kn = "ಆನ್"),
+                                fontFamily = fontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                color = EmPalette.White
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = { triggerTestNow() },
+                    shape = RoundedCornerShape(10.dp),
+                    color = EmPalette.Primary,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("medicine_test_reminder_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, s.medsTitle, tint = EmPalette.Primary, modifier = Modifier.size(20.dp))
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                        Text(
+                            text = locText(lang, en = "🔔 Test", te = "🔔 టెస్ట్", hi = "🔔 टेस्ट", ta = "🔔 சோதனை", kn = "🔔 ಟೆಸ್ಟ್"),
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            color = EmPalette.White
+                        )
                     }
                 }
             }

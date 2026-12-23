@@ -65,6 +65,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.PageHeaderIconBadge
 import com.example.data.FoodItem
 import com.example.data.FoodTrafficLight
 import com.example.data.IndianFoodCatalog
@@ -156,31 +158,12 @@ fun FoodScreen(
             // 1. Deep Emerald Curved Header (#0B4F4A) + Overlapping Light Mint Info Box
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    HeaderBannerBackground(
+                        bannerRes = R.drawable.img_banner_home_1797987377264,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)
-                            .background(EmPalette.Deep)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val h = size.height
-                            drawCircle(
-                                color = SoftHeaderWave.copy(alpha = 0.5f),
-                                radius = h * 0.95f,
-                                center = Offset(w * 0.92f, h * 0.1f)
-                            )
-                            val wavePath = Path().apply {
-                                moveTo(0f, h * 0.72f)
-                                quadraticTo(w * 0.4f, h * 0.48f, w * 0.78f, h * 0.78f)
-                                quadraticTo(w * 0.92f, h * 0.88f, w, h * 0.68f)
-                                lineTo(w, h)
-                                lineTo(0f, h)
-                                close()
-                            }
-                            drawPath(wavePath, color = EmPalette.Primary.copy(alpha = 0.35f))
-                        }
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -223,19 +206,11 @@ fun FoodScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = EmPalette.White,
-                                        border = BorderStroke(1.dp, EmPalette.Mint),
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Image(
-                                            painter = painterResource(id = R.drawable.img_nutrition_bowl_icon_1797933541062),
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize().clip(CircleShape)
-                                        )
-                                    }
+                                    PageHeaderIconBadge(
+                                        iconRes = R.drawable.img_nutrition_bowl_icon_1797933541062,
+                                        contentDescription = null,
+                                        size = 34.dp
+                                    )
                                 }
                                 Text(
                                     text = locText(lang, "Indian Food Guide", "ఆహార మార్గదర్శి", "भारतीय आहार गाइड", "உணவு வழிகாட்டி", "ಆಹಾರ ಮಾರ್ಗದರ್ಶಿ"),
