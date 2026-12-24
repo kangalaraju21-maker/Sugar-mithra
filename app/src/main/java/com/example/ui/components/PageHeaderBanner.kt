@@ -6,7 +6,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
@@ -26,8 +28,10 @@ import com.example.ui.sahayam.EmPalette
 
 /**
  * Renders a crisp photorealistic banner image blended smoothly into VelaCare dark green.
- * Uses a multi-stop horizontal gradient scrim so text on the left stays high-contrast
- * and any bright-photo edge or split transition blends seamlessly.
+ * - Full-bleed 16:9 banners: use default (`isSquareArt = false`). Set `gentleScrim = true`
+ *   for banners that already include a smooth dark-emerald fade on the left.
+ * - 1:1 square subject art: set `isSquareArt = true` so the subject stays sharp and
+ *   uncropped inside a right-anchored area with a seamless left-edge fade.
  */
 @Composable
 fun HeaderBannerBackground(
@@ -36,6 +40,8 @@ fun HeaderBannerBackground(
     cornerShape: Shape = RectangleShape,
     contentAlignment: Alignment = Alignment.TopStart,
     baseColor: Color = EmPalette.Deep,
+    isSquareArt: Boolean = false,
+    gentleScrim: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
@@ -44,37 +50,78 @@ fun HeaderBannerBackground(
             .background(baseColor),
         contentAlignment = contentAlignment
     ) {
-        Image(
-            painter = painterResource(id = bannerRes),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.CenterEnd,
-            modifier = Modifier.matchParentSize()
-        )
-        // Smooth horizontal emerald scrim hiding any vertical split seam & keeping left text crisp
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0.00f to baseColor.copy(alpha = 1.00f),
-                        0.48f to baseColor.copy(alpha = 0.99f),
-                        0.58f to baseColor.copy(alpha = 0.92f),
-                        0.70f to baseColor.copy(alpha = 0.68f),
-                        0.84f to baseColor.copy(alpha = 0.36f),
-                        1.00f to baseColor.copy(alpha = 0.16f)
-                    )
+        if (isSquareArt) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.50f)
+                    .align(Alignment.CenterEnd)
+            ) {
+                Image(
+                    painter = painterResource(id = bannerRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.Center,
+                    alpha = 0.88f,
+                    modifier = Modifier.matchParentSize()
                 )
-        )
+                // Smooth fade across the left edge of the right-anchored art into baseColor
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                0.00f to baseColor.copy(alpha = 1.00f),
+                                0.18f to baseColor.copy(alpha = 0.88f),
+                                0.44f to baseColor.copy(alpha = 0.36f),
+                                0.72f to baseColor.copy(alpha = 0.12f),
+                                1.00f to baseColor.copy(alpha = 0.08f)
+                            )
+                        )
+                )
+            }
+        } else {
+            Image(
+                painter = painterResource(id = bannerRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.CenterEnd,
+                modifier = Modifier.matchParentSize()
+            )
+            val scrimBrush = if (gentleScrim) {
+                Brush.horizontalGradient(
+                    0.00f to baseColor.copy(alpha = 0.94f),
+                    0.38f to baseColor.copy(alpha = 0.88f),
+                    0.55f to baseColor.copy(alpha = 0.44f),
+                    0.75f to baseColor.copy(alpha = 0.12f),
+                    1.00f to baseColor.copy(alpha = 0.04f)
+                )
+            } else {
+                // Stronger emerald scrim hiding any vertical split seam on earlier wide banners
+                Brush.horizontalGradient(
+                    0.00f to baseColor.copy(alpha = 1.00f),
+                    0.48f to baseColor.copy(alpha = 0.99f),
+                    0.58f to baseColor.copy(alpha = 0.92f),
+                    0.70f to baseColor.copy(alpha = 0.68f),
+                    0.84f to baseColor.copy(alpha = 0.36f),
+                    1.00f to baseColor.copy(alpha = 0.16f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(scrimBrush)
+            )
+        }
         // Subtle vertical bottom vignette for depth against overlapping cards
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        0.00f to baseColor.copy(alpha = 0.20f),
+                        0.00f to baseColor.copy(alpha = if (gentleScrim || isSquareArt) 0.16f else 0.20f),
                         0.55f to Color.Transparent,
-                        1.00f to baseColor.copy(alpha = 0.34f)
+                        1.00f to baseColor.copy(alpha = if (gentleScrim || isSquareArt) 0.26f else 0.34f)
                     )
                 )
         )

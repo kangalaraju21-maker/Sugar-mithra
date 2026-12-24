@@ -176,7 +176,8 @@ fun SettingsScreen(
             .testTag("settings_screen")
     ) {
         HeaderBannerBackground(
-            bannerRes = R.drawable.img_banner_home_1797987377264,
+            bannerRes = R.drawable.img_settings_gear_icon_1797933543238,
+            isSquareArt = true,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(

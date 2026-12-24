@@ -288,7 +288,8 @@ fun WalkingScreen(
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     HeaderBannerBackground(
-                        bannerRes = R.drawable.img_banner_home_1797987377264,
+                        bannerRes = R.drawable.img_banner_walking_1798116227776,
+                        gentleScrim = true,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(

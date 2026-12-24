@@ -167,7 +167,8 @@ fun ReferralScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     HeaderBannerBackground(
-                        bannerRes = R.drawable.img_banner_home_1797987377264,
+                        bannerRes = R.drawable.img_referral_gift_icon_1797933518467,
+                        isSquareArt = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)
@@ -450,11 +451,13 @@ fun ReferralScreen(
                                 )
                             }
 
-                            OutlinedButton(
+                            Button(
                                 onClick = { launchShare("WhatsApp") },
                                 shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = EmPalette.White),
-                                border = BorderStroke(1.5.dp, EmPalette.Deep),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF16A34A),
+                                    contentColor = EmPalette.White
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 50.dp)
@@ -463,7 +466,7 @@ fun ReferralScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.GroupAdd,
                                     contentDescription = null,
-                                    tint = EmPalette.Deep,
+                                    tint = EmPalette.White,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -472,7 +475,7 @@ fun ReferralScreen(
                                     fontFamily = JakartaFont,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.5.sp,
-                                    color = EmPalette.Deep
+                                    color = EmPalette.White
                                 )
                             }
                         }

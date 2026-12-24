@@ -154,7 +154,8 @@ fun SahayamProfileScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             HeaderBannerBackground(
-                bannerRes = R.drawable.img_banner_home_1797987377264,
+                bannerRes = R.drawable.img_elder_avatar_1797827054360,
+                isSquareArt = true,
                 cornerShape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {

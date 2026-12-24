@@ -157,7 +157,8 @@ fun FirstAidScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     HeaderBannerBackground(
-                        bannerRes = R.drawable.img_banner_clinics_1797987377867,
+                        bannerRes = R.drawable.img_banner_firstaid_1798116228065,
+                        gentleScrim = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)

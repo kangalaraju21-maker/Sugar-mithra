@@ -242,7 +242,8 @@ fun FamilyPlusScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     HeaderBannerBackground(
-                        bannerRes = R.drawable.img_banner_home_1797987377264,
+                        bannerRes = R.drawable.img_premium_crown_icon_1797933539328,
+                        isSquareArt = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)

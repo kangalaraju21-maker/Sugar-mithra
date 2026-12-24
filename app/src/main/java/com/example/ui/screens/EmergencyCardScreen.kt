@@ -1283,7 +1283,8 @@ fun EmergencyCardScreen(
 @Composable
 private fun EmergencyEmeraldHeader(onBack: () -> Unit) {
     HeaderBannerBackground(
-        bannerRes = R.drawable.img_banner_clinics_1797987377867,
+        bannerRes = R.drawable.img_emergency_ambulance_1797932589315,
+        isSquareArt = true,
         modifier = Modifier.fillMaxWidth()
     ) {
         // Curved bottom edge mask matching MintBg

@@ -238,7 +238,8 @@ fun FamilyScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     HeaderBannerBackground(
-                        bannerRes = R.drawable.img_banner_home_1797987377264,
+                        bannerRes = R.drawable.img_family_group_icon_1797933515877,
+                        isSquareArt = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(148.dp)

@@ -147,7 +147,8 @@ fun SymptomCheckerScreen(
             // 1. Deep Emerald Curved Header (#0B4F4A)
             item {
                 HeaderBannerBackground(
-                    bannerRes = R.drawable.img_banner_doctor_1797987377367,
+                    bannerRes = R.drawable.img_symptom_check_icon_1797933518201,
+                    isSquareArt = true,
                     cornerShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
                     modifier = Modifier
                         .fillMaxWidth()

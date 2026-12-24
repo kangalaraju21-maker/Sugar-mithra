@@ -147,7 +147,8 @@ fun TestsScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     HeaderBannerBackground(
-                        bannerRes = R.drawable.img_banner_reports_1797987377462,
+                        bannerRes = R.drawable.img_banner_tests_1798116228449,
+                        gentleScrim = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)

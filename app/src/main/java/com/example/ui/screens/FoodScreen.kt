@@ -159,7 +159,8 @@ fun FoodScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     HeaderBannerBackground(
-                        bannerRes = R.drawable.img_banner_home_1797987377264,
+                        bannerRes = R.drawable.img_banner_food_1798116228537,
+                        gentleScrim = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp)

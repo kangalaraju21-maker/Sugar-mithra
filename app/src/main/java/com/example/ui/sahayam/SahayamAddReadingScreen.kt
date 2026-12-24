@@ -142,7 +142,8 @@ fun SahayamAddReadingScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             HeaderBannerBackground(
-                bannerRes = R.drawable.img_banner_reports_1797987377462,
+                bannerRes = R.drawable.img_banner_vitals_1798116227530,
+                gentleScrim = true,
                 cornerShape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
