@@ -447,6 +447,10 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     defaultName = current.name,
                     defaultMobile = current.fullNumber,
                     onOpenAdminPanel = { overlay = SahayamOverlay.PARTNER_ADMIN },
+                    onGoHome = {
+                        overlay = SahayamOverlay.NONE
+                        activeTab = SahayamTab.HOME
+                    },
                     onBack = goBack
                 )
 

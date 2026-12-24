@@ -108,6 +108,12 @@ data class AdminPartnerItem(
     val tests: List<LabTestPrice> = emptyList(),
     val status: PartnerStatus,
     val profilePhotoUrl: String = "",
+    val applicationId: String = "",
+    val licenseDocumentUrl: String = "",
+    val documentsCount: Int = 0,
+    val mobileVerified: Boolean = false,
+    val emailVerified: Boolean = false,
+    val rejectionReason: String = "",
     val createdAt: Timestamp? = null,
     val appliedDateFormatted: String = formatAdminDate(createdAt)
 ) {
@@ -258,6 +264,12 @@ fun PartnerDoctor.toAdminItem(): AdminPartnerItem = AdminPartnerItem(
     ),
     status = statusEnum,
     profilePhotoUrl = profilePhotoUrl,
+    applicationId = applicationId,
+    licenseDocumentUrl = licenseDocumentUrl,
+    documentsCount = documentsCount,
+    mobileVerified = mobileVerified,
+    emailVerified = emailVerified,
+    rejectionReason = rejectionReason,
     createdAt = createdAt
 )
 
@@ -290,6 +302,12 @@ fun PartnerMedicalStore.toAdminItem(): AdminPartnerItem = AdminPartnerItem(
     ),
     status = statusEnum,
     profilePhotoUrl = profilePhotoUrl,
+    applicationId = applicationId,
+    licenseDocumentUrl = licenseDocumentUrl,
+    documentsCount = documentsCount,
+    mobileVerified = mobileVerified,
+    emailVerified = emailVerified,
+    rejectionReason = rejectionReason,
     createdAt = createdAt
 )
 
@@ -322,5 +340,11 @@ fun PartnerDiagnosticCenter.toAdminItem(): AdminPartnerItem = AdminPartnerItem(
     tests = tests,
     status = statusEnum,
     profilePhotoUrl = profilePhotoUrl,
+    applicationId = applicationId,
+    licenseDocumentUrl = licenseDocumentUrl,
+    documentsCount = documentsCount,
+    mobileVerified = mobileVerified,
+    emailVerified = emailVerified,
+    rejectionReason = rejectionReason,
     createdAt = createdAt
 )

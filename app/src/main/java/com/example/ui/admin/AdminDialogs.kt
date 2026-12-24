@@ -42,7 +42,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import com.example.firebase.AdminPartnerItem
+import com.example.firebase.PARTNER_REJECTION_REASONS
 import com.example.firebase.PartnerStatus
 import com.example.firebase.formatPartnerAmount
 import com.example.ui.partner.PartnerAvatarCircle
@@ -156,7 +172,69 @@ fun PartnerFullDetailsDialog(
                                 Icons.Rounded.LocationOn,
                                 "${partner.address.ifBlank { "—" }}, ${partner.city.ifBlank { "—" }} • ${partner.countryMode.labelPrimary}"
                             )
+                            if (partner.applicationId.isNotBlank()) {
+                                DetailKeyValue("Application ID", partner.applicationId)
+                            }
                             DetailKeyValue("Applied Date", partner.appliedDateFormatted)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AdminPillBadge(
+                                    text = if (partner.mobileVerified) "Mobile Verified ✓" else "Mobile Unverified",
+                                    containerColor = if (partner.mobileVerified) AdminPalette.DarkGreenSoft else AdminPalette.OrangeSoft,
+                                    contentColor = if (partner.mobileVerified) AdminPalette.DarkGreen else AdminPalette.Orange,
+                                    borderColor = AdminPalette.Border
+                                )
+                                AdminPillBadge(
+                                    text = if (partner.emailVerified) "Email Verified ✓" else "Email Unverified",
+                                    containerColor = if (partner.emailVerified) AdminPalette.DarkGreenSoft else AdminPalette.OrangeSoft,
+                                    contentColor = if (partner.emailVerified) AdminPalette.DarkGreen else AdminPalette.Orange,
+                                    borderColor = AdminPalette.Border
+                                )
+                            }
+                            if (partner.licenseDocumentUrl.startsWith("https://")) {
+                                val ctx = LocalContext.current
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(partner.licenseDocumentUrl)))
+                                        }
+                                    },
+                                    border = BorderStroke(1.2.dp, AdminPalette.DarkGreen),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("admin_view_license_doc_button")
+                                ) {
+                                    Icon(Icons.Rounded.Description, contentDescription = null, tint = AdminPalette.DarkGreen, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("View License Document", style = adminTextStyle(13.sp, FontWeight.Bold, AdminPalette.DarkGreen))
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = AdminPalette.DarkGreen, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                            if (partner.status == PartnerStatus.REJECTED && partner.rejectionReason.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = AdminPalette.OrangeSoft,
+                                    border = BorderStroke(1.dp, AdminPalette.Orange),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = AdminPalette.Orange, modifier = Modifier.size(18.dp))
+                                        Text(
+                                            text = "Rejected: ${partner.rejectionReason}",
+                                            style = adminTextStyle(12.5.sp, FontWeight.Bold, AdminPalette.DarkGreen)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -357,13 +435,113 @@ private fun DetailKeyValue(label: String, value: String) {
 }
 
 @Composable
+fun ApproveChecklistDialog(
+    partnerName: String,
+    partnerTypeLabel: String,
+    isBusy: Boolean,
+    onConfirmApprove: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var checkLicenseClear by remember { mutableStateOf(false) }
+    var checkLicenseMatches by remember { mutableStateOf(false) }
+    var checkPhotoMatches by remember { mutableStateOf(false) }
+    var checkNameMatches by remember { mutableStateOf(false) }
+    val allChecked = checkLicenseClear && checkLicenseMatches && checkPhotoMatches && checkNameMatches
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AdminPalette.White,
+        title = {
+            Text(
+                text = "Verify & Approve $partnerTypeLabel",
+                style = adminTextStyle(18.sp, FontWeight.Bold, AdminPalette.DarkGreen)
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Confirm all 4 security checks for $partnerName before approving:",
+                    style = adminTextStyle(13.sp, FontWeight.Medium, AdminPalette.DarkGreenMuted)
+                )
+                ChecklistRow("License photo is clear", checkLicenseClear, { checkLicenseClear = it }, "admin_check_license_clear")
+                ChecklistRow("License number matches document", checkLicenseMatches, { checkLicenseMatches = it }, "admin_check_license_match")
+                ChecklistRow("Profile photo matches document photo", checkPhotoMatches, { checkPhotoMatches = it }, "admin_check_photo_match")
+                ChecklistRow("Name is the same everywhere", checkNameMatches, { checkNameMatches = it }, "admin_check_name_match")
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmApprove,
+                enabled = !isBusy && allChecked,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AdminPalette.DarkGreen,
+                    contentColor = AdminPalette.White,
+                    disabledContainerColor = AdminPalette.DarkGreen.copy(alpha = 0.3f),
+                    disabledContentColor = AdminPalette.White.copy(alpha = 0.8f)
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("admin_confirm_approve_button")
+            ) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Approve", style = adminTextStyle(14.sp, FontWeight.Bold, AdminPalette.White))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancel", style = adminTextStyle(14.sp, FontWeight.SemiBold, AdminPalette.DarkGreen))
+            }
+        }
+    )
+}
+
+@Composable
+private fun ChecklistRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = CheckboxDefaults.colors(
+                checkedColor = AdminPalette.DarkGreen,
+                uncheckedColor = AdminPalette.Orange,
+                checkmarkColor = AdminPalette.White
+            ),
+            modifier = Modifier.testTag(testTag)
+        )
+        Text(
+            text = label,
+            style = adminTextStyle(13.sp, FontWeight.SemiBold, AdminPalette.DarkGreen),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
 fun RejectConfirmDialog(
     partnerName: String,
     partnerTypeLabel: String,
     isBusy: Boolean,
-    onConfirm: () -> Unit,
+    onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var selectedReason by remember { mutableStateOf("") }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = AdminPalette.White,
@@ -374,18 +552,49 @@ fun RejectConfirmDialog(
             )
         },
         text = {
-            Text(
-                text = "Are you sure you want to reject $partnerName? Their status will be set to Rejected and they will remain hidden from users.",
-                style = adminTextStyle(14.sp, FontWeight.Normal, AdminPalette.DarkGreenMuted)
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Select a compulsory reason for rejecting $partnerName:",
+                    style = adminTextStyle(13.sp, FontWeight.Medium, AdminPalette.DarkGreenMuted)
+                )
+                PARTNER_REJECTION_REASONS.forEach { reason ->
+                    val isSelected = selectedReason == reason
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { selectedReason = reason },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = { selectedReason = reason },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = AdminPalette.RejectRed,
+                                unselectedColor = AdminPalette.DarkGreenMuted
+                            )
+                        )
+                        Text(
+                            text = reason,
+                            style = adminTextStyle(
+                                13.5.sp,
+                                if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                AdminPalette.DarkGreen
+                            )
+                        )
+                    }
+                }
+            }
         },
         confirmButton = {
             Button(
-                onClick = onConfirm,
-                enabled = !isBusy,
+                onClick = { onConfirm(selectedReason) },
+                enabled = !isBusy && selectedReason.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AdminPalette.RejectRed,
-                    contentColor = AdminPalette.White
+                    contentColor = AdminPalette.White,
+                    disabledContainerColor = AdminPalette.RejectRed.copy(alpha = 0.3f),
+                    disabledContentColor = AdminPalette.White.copy(alpha = 0.8f)
                 ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
@@ -413,6 +622,7 @@ fun PendingNotificationsDialog(
     pendingDoctors: Int,
     pendingStores: Int,
     pendingLabs: Int,
+    openReports: Int = 0,
     onViewPartners: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -446,6 +656,10 @@ fun PendingNotificationsDialog(
                 DetailKeyValue("Doctors", "$pendingDoctors")
                 DetailKeyValue("Medical Stores", "$pendingStores")
                 DetailKeyValue("Diagnostic Centers", "$pendingLabs")
+                if (openReports > 0) {
+                    HorizontalDivider(color = AdminPalette.Border)
+                    DetailKeyValue("Open Doctor Reports", "$openReports")
+                }
             }
         },
         confirmButton = {

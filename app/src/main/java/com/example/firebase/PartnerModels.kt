@@ -15,11 +15,37 @@ const val COLLECTION_MEDICAL_STORES = "medicalStores"
 const val COLLECTION_DIAGNOSTIC_CENTERS = "diagnosticCenters"
 const val COLLECTION_BOOKINGS = "bookings"
 const val COLLECTION_USERS = "users"
+const val COLLECTION_PARTNER_UNIQUE_KEYS = "partnerUniqueKeys"
+const val COLLECTION_ADMIN_LOGS = "adminLogs"
+const val COLLECTION_DOCTOR_REPORTS = "doctorReports"
 
-enum class PartnerType(val collectionName: String) {
-    DOCTOR(COLLECTION_DOCTORS),
-    MEDICAL_STORE(COLLECTION_MEDICAL_STORES),
-    DIAGNOSTIC_CENTER(COLLECTION_DIAGNOSTIC_CENTERS)
+val PARTNER_REJECTION_REASONS = listOf(
+    "License is not clear",
+    "Details do not match",
+    "Fake document",
+    "Other"
+)
+
+val DOCTOR_REPORT_REASONS = listOf(
+    "Fake or invalid credentials",
+    "Incorrect fees or overcharging",
+    "Unprofessional behaviour",
+    "Clinic details do not match",
+    "Other"
+)
+
+class DuplicatePartnerFieldException(val fieldKey: String) : Exception("Already registered ($fieldKey)")
+
+enum class PartnerType(val collectionName: String, val appIdPrefix: String) {
+    DOCTOR(COLLECTION_DOCTORS, "DR"),
+    MEDICAL_STORE(COLLECTION_MEDICAL_STORES, "MS"),
+    DIAGNOSTIC_CENTER(COLLECTION_DIAGNOSTIC_CENTERS, "DC")
+}
+
+fun generateApplicationId(type: PartnerType): String {
+    val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val digits = (10000 + java.security.SecureRandom().nextInt(90000))
+    return "VC-${type.appIdPrefix}-$year-$digits"
 }
 
 enum class PartnerStatus(val rawValue: String) {
@@ -61,6 +87,53 @@ data class LabTestPrice(
     val price: Double = 0.0
 )
 
+data class PartnerSubmissionResult(
+    val docId: String,
+    val collectionName: String,
+    val applicationId: String,
+    val partnerType: PartnerType,
+    val displayName: String,
+    val subtitle: String,
+    val licenseNumber: String,
+    val documentsCount: Int,
+    val profilePhotoUrl: String,
+    val countryCode: String,
+    val status: PartnerStatus = PartnerStatus.PENDING,
+    val rejectionReason: String = ""
+)
+
+@Keep
+@IgnoreExtraProperties
+data class AdminLogRecord(
+    @DocumentId val id: String = "",
+    val adminUid: String = "",
+    val adminEmail: String = "",
+    val action: String = "",
+    val partnerId: String = "",
+    val partnerName: String = "",
+    val partnerCollection: String = "",
+    val applicationId: String = "",
+    val reason: String = "",
+    val dateLabel: String = "",
+    val timeLabel: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class DoctorReportRecord(
+    @DocumentId val id: String = "",
+    val doctorId: String = "",
+    val doctorName: String = "",
+    val doctorRegNo: String = "",
+    val reporterId: String = "",
+    val reporterName: String = "",
+    val reason: String = "",
+    val details: String = "",
+    val status: String = "Open",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
 @Keep
 @IgnoreExtraProperties
 data class PartnerDoctor(
@@ -85,6 +158,12 @@ data class PartnerDoctor(
     val availableDays: String = "",
     val timeSlots: String = "",
     val profilePhotoUrl: String = "",
+    val applicationId: String = "",
+    val licenseDocumentUrl: String = "",
+    val documentsCount: Int = 0,
+    val mobileVerified: Boolean = false,
+    val emailVerified: Boolean = false,
+    val rejectionReason: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -113,6 +192,12 @@ data class PartnerMedicalStore(
     val minOrderAmount: Double = 0.0,
     val acceptsPrescription: Boolean = false,
     val profilePhotoUrl: String = "",
+    val applicationId: String = "",
+    val licenseDocumentUrl: String = "",
+    val documentsCount: Int = 0,
+    val mobileVerified: Boolean = false,
+    val emailVerified: Boolean = false,
+    val rejectionReason: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -140,6 +225,12 @@ data class PartnerDiagnosticCenter(
     val collectionCharge: Double = 0.0,
     val tests: List<LabTestPrice> = emptyList(),
     val profilePhotoUrl: String = "",
+    val applicationId: String = "",
+    val licenseDocumentUrl: String = "",
+    val documentsCount: Int = 0,
+    val mobileVerified: Boolean = false,
+    val emailVerified: Boolean = false,
+    val rejectionReason: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {

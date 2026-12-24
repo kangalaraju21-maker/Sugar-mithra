@@ -48,6 +48,7 @@ import com.example.firebase.PartnerDoctor
 import com.example.firebase.PartnerMedicalStore
 import com.example.firebase.PartnerRepository
 import com.example.firebase.PartnerStatus
+import com.example.firebase.PartnerSubmissionResult
 import com.example.firebase.PartnerType
 import com.example.firebase.formatPartnerAmount
 import com.example.firebase.isCurrentUserVerifiedAdmin
@@ -72,7 +73,8 @@ fun PartnerHubScreen(
     defaultName: String,
     defaultMobile: String,
     onOpenAdminPanel: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onGoHome: () -> Unit = onBack
 ) {
     val context = LocalContext.current
     val repository = remember(context) { PartnerRepository(context) }
@@ -86,6 +88,8 @@ fun PartnerHubScreen(
     var editingDoctor by remember { mutableStateOf<PartnerDoctor?>(null) }
     var editingStore by remember { mutableStateOf<PartnerMedicalStore?>(null) }
     var editingLab by remember { mutableStateOf<PartnerDiagnosticCenter?>(null) }
+    var submittedApplication by remember { mutableStateOf<PartnerSubmissionResult?>(null) }
+    var submittedTrackMode by remember { mutableStateOf(false) }
 
     var showSignInDialog by remember { mutableStateOf(false) }
     var pendingPartnerTypeAfterSignIn by remember { mutableStateOf<PartnerType?>(null) }
@@ -115,6 +119,23 @@ fun PartnerHubScreen(
     }
 
     when {
+        submittedApplication != null -> {
+            ApplicationSubmittedScreen(
+                initialResult = submittedApplication!!,
+                repository = repository,
+                lang = lang,
+                startInTrackMode = submittedTrackMode,
+                onGoHome = {
+                    submittedApplication = null
+                    onGoHome()
+                },
+                onBack = {
+                    submittedApplication = null
+                    currentView = PartnerHubView.MY_LISTINGS
+                }
+            )
+            return
+        }
         editingDoctor != null -> {
             PartnerRegistrationFormScreen(
                 partnerType = PartnerType.DOCTOR,
@@ -170,9 +191,14 @@ fun PartnerHubScreen(
                 defaultMobile = defaultMobile,
                 repository = repository,
                 onBack = { selectedTypeForNew = null },
-                onSubmitted = {
+                onSubmitted = { result ->
                     selectedTypeForNew = null
-                    currentView = PartnerHubView.MY_LISTINGS
+                    if (result != null) {
+                        submittedTrackMode = false
+                        submittedApplication = result
+                    } else {
+                        currentView = PartnerHubView.MY_LISTINGS
+                    }
                 }
             )
             return
@@ -387,6 +413,24 @@ fun PartnerHubScreen(
                         timingLine = "${doc.openingTime} - ${doc.closingTime} • ${doc.availableDays}",
                         photoUrl = doc.profilePhotoUrl,
                         lang = lang,
+                        onTrackStatus = {
+                            val sub = listOf(doc.qualification, doc.speciality).filter { it.isNotBlank() }.joinToString(" — ")
+                            submittedTrackMode = true
+                            submittedApplication = PartnerSubmissionResult(
+                                docId = doc.id,
+                                collectionName = com.example.firebase.COLLECTION_DOCTORS,
+                                applicationId = doc.applicationId.ifBlank { "VC-DR-PENDING" },
+                                partnerType = PartnerType.DOCTOR,
+                                displayName = doc.ownerName,
+                                subtitle = sub.ifBlank { "Doctor" },
+                                licenseNumber = doc.registrationNumber,
+                                documentsCount = doc.documentsCount,
+                                profilePhotoUrl = doc.profilePhotoUrl,
+                                countryCode = doc.country,
+                                status = doc.statusEnum,
+                                rejectionReason = doc.rejectionReason
+                            )
+                        },
                         onEdit = { editingDoctor = doc }
                     )
                 }
@@ -408,6 +452,23 @@ fun PartnerHubScreen(
                         timingLine = "${store.openingTime} - ${store.closingTime}",
                         photoUrl = store.profilePhotoUrl,
                         lang = lang,
+                        onTrackStatus = {
+                            submittedTrackMode = true
+                            submittedApplication = PartnerSubmissionResult(
+                                docId = store.id,
+                                collectionName = com.example.firebase.COLLECTION_MEDICAL_STORES,
+                                applicationId = store.applicationId.ifBlank { "VC-MS-PENDING" },
+                                partnerType = PartnerType.MEDICAL_STORE,
+                                displayName = store.storeName.ifBlank { store.ownerName },
+                                subtitle = "Medical Store • ${store.city}",
+                                licenseNumber = store.drugLicenseNumber,
+                                documentsCount = store.documentsCount,
+                                profilePhotoUrl = store.profilePhotoUrl,
+                                countryCode = store.country,
+                                status = store.statusEnum,
+                                rejectionReason = store.rejectionReason
+                            )
+                        },
                         onEdit = { editingStore = store }
                     )
                 }
@@ -437,6 +498,23 @@ fun PartnerHubScreen(
                         timingLine = "${lab.openingTime} - ${lab.closingTime}",
                         photoUrl = lab.profilePhotoUrl,
                         lang = lang,
+                        onTrackStatus = {
+                            submittedTrackMode = true
+                            submittedApplication = PartnerSubmissionResult(
+                                docId = lab.id,
+                                collectionName = com.example.firebase.COLLECTION_DIAGNOSTIC_CENTERS,
+                                applicationId = lab.applicationId.ifBlank { "VC-DC-PENDING" },
+                                partnerType = PartnerType.DIAGNOSTIC_CENTER,
+                                displayName = lab.centerName.ifBlank { lab.ownerName },
+                                subtitle = "Diagnostic Center • ${lab.tests.size} tests",
+                                licenseNumber = lab.labRegistrationNumber,
+                                documentsCount = lab.documentsCount,
+                                profilePhotoUrl = lab.profilePhotoUrl,
+                                countryCode = lab.country,
+                                status = lab.statusEnum,
+                                rejectionReason = lab.rejectionReason
+                            )
+                        },
                         onEdit = { editingLab = lab }
                     )
                 }
@@ -489,6 +567,7 @@ private fun MyPartnerListingCard(
     timingLine: String,
     photoUrl: String,
     lang: AppLanguage,
+    onTrackStatus: () -> Unit,
     onEdit: () -> Unit
 ) {
     Surface(
@@ -561,37 +640,57 @@ private fun MyPartnerListingCard(
                 )
             )
 
-            Button(
-                onClick = onEdit,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = EmPalette.Deep,
-                    contentColor = EmPalette.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("partner_edit_listing_button")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = pt(
-                        lang,
-                        en = "Edit Prices & Timings",
-                        te = "ధరలు & సమయాలు మార్చండి",
-                        hi = "शुल्क और समय बदलें",
-                        ta = "கட்டணம் & நேரம் மாற்றவும்",
-                        kn = "ಬೆಲೆ ಮತ್ತು ಸಮಯ ಬದಲಾಯಿಸಿ",
-                        es = "Editar precios y horarios"
-                    ),
-                    style = partnerTextStyle(
-                        lang = lang,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = EmPalette.White
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onTrackStatus,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.2.dp, EmPalette.Deep),
+                    modifier = Modifier
+                        .weight(0.46f)
+                        .heightIn(min = 48.dp)
+                        .testTag("partner_track_status_button")
+                ) {
+                    Text(
+                        text = pt(lang, "Track Status", "స్థితి చూడండి", "स्थिति देखें", "நிலை பார்", "ಸ್ಥಿತಿ ನೋಡಿ", "Ver estado"),
+                        style = partnerTextStyle(lang, 12.5.sp, FontWeight.Bold, EmPalette.Deep),
+                        maxLines = 1
                     )
-                )
+                }
+                Button(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EmPalette.Deep,
+                        contentColor = EmPalette.White
+                    ),
+                    modifier = Modifier
+                        .weight(0.54f)
+                        .heightIn(min = 48.dp)
+                        .testTag("partner_edit_listing_button")
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = pt(
+                            lang,
+                            en = "Edit",
+                            te = "మార్చండి",
+                            hi = "बदलें",
+                            ta = "மாற்று",
+                            kn = "ಬದಲಿಸಿ",
+                            es = "Editar"
+                        ),
+                        style = partnerTextStyle(
+                            lang = lang,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EmPalette.White
+                        )
+                    )
+                }
             }
         }
     }

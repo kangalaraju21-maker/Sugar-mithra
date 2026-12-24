@@ -68,6 +68,16 @@ service cloud.firestore {
         (!('profilePhotoUrl' in data) || data.profilePhotoUrl == null ||
           (data.profilePhotoUrl is string && data.profilePhotoUrl.size() <= 1024 &&
             (data.profilePhotoUrl == '' || data.profilePhotoUrl.matches('^https://.*')))) &&
+        (!('applicationId' in data) ||
+          (data.applicationId is string && data.applicationId.matches('^VC-(DR|MS|DC)-[0-9]{4}-[0-9]{5}$'))) &&
+        (!('licenseDocumentUrl' in data) ||
+          (data.licenseDocumentUrl is string && data.licenseDocumentUrl.size() <= 1024 &&
+            (data.licenseDocumentUrl == '' || data.licenseDocumentUrl.matches('^https://.*')))) &&
+        (!('documentsCount' in data) ||
+          (data.documentsCount is int && data.documentsCount >= 0 && data.documentsCount <= 10)) &&
+        (!('mobileVerified' in data) || data.mobileVerified is bool) &&
+        (!('emailVerified' in data) || data.emailVerified is bool) &&
+        (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 200)) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -196,8 +206,13 @@ service cloud.firestore {
           'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
           'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
           'speciality', 'qualification', 'registrationNumber', 'clinicFee', 'videoFee',
-          'availableDays', 'timeSlots', 'profilePhotoUrl', 'createdAt', 'updatedAt'
+          'availableDays', 'timeSlots', 'profilePhotoUrl', 'applicationId',
+          'licenseDocumentUrl', 'documentsCount', 'mobileVerified', 'emailVerified',
+          'rejectionReason', 'createdAt', 'updatedAt'
         ]) &&
+        (!('mobileVerified' in incoming()) || incoming().mobileVerified == true) &&
+        (!('emailVerified' in incoming()) || incoming().emailVerified == true) &&
+        (!('licenseDocumentUrl' in incoming()) || incoming().licenseDocumentUrl.matches('^https://.*')) &&
         isValidPartnerDoctor(incoming());
 
       allow update: if isSignedIn() &&
@@ -206,8 +221,8 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().termsAccepted == existing().termsAccepted && (
-          // Action 1: Admin approves / rejects / disables partner
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 1: Admin approves / rejects (with reason) / disables partner
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'updatedAt'])) ||
           // Action 2: Partner edits own fees, timings, days/slots, home visit, profile photo
           (existing().ownerId == request.auth.uid &&
             incoming().status == existing().status &&
@@ -251,8 +266,13 @@ service cloud.firestore {
           'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
           'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
           'storeName', 'drugLicenseNumber', 'deliveryCharge', 'minOrderAmount',
-          'acceptsPrescription', 'profilePhotoUrl', 'createdAt', 'updatedAt'
+          'acceptsPrescription', 'profilePhotoUrl', 'applicationId',
+          'licenseDocumentUrl', 'documentsCount', 'mobileVerified', 'emailVerified',
+          'rejectionReason', 'createdAt', 'updatedAt'
         ]) &&
+        (!('mobileVerified' in incoming()) || incoming().mobileVerified == true) &&
+        (!('emailVerified' in incoming()) || incoming().emailVerified == true) &&
+        (!('licenseDocumentUrl' in incoming()) || incoming().licenseDocumentUrl.matches('^https://.*')) &&
         isValidPartnerMedicalStore(incoming());
 
       allow update: if isSignedIn() &&
@@ -261,8 +281,8 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().termsAccepted == existing().termsAccepted && (
-          // Action 1: Admin approves / rejects / disables partner
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 1: Admin approves / rejects (with reason) / disables partner
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'updatedAt'])) ||
           // Action 2: Partner edits own timings, delivery charge, min order, prescription option, profile photo
           (existing().ownerId == request.auth.uid &&
             incoming().status == existing().status &&
@@ -306,8 +326,12 @@ service cloud.firestore {
           'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
           'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
           'centerName', 'labRegistrationNumber', 'collectionCharge', 'tests',
-          'profilePhotoUrl', 'createdAt', 'updatedAt'
+          'profilePhotoUrl', 'applicationId', 'licenseDocumentUrl', 'documentsCount',
+          'mobileVerified', 'emailVerified', 'rejectionReason', 'createdAt', 'updatedAt'
         ]) &&
+        (!('mobileVerified' in incoming()) || incoming().mobileVerified == true) &&
+        (!('emailVerified' in incoming()) || incoming().emailVerified == true) &&
+        (!('licenseDocumentUrl' in incoming()) || incoming().licenseDocumentUrl.matches('^https://.*')) &&
         isValidPartnerDiagnosticCenter(incoming());
 
       allow update: if isSignedIn() &&
@@ -316,8 +340,8 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().termsAccepted == existing().termsAccepted && (
-          // Action 1: Admin approves / rejects / disables partner
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 1: Admin approves / rejects (with reason) / disables partner
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'updatedAt'])) ||
           // Action 2: Partner edits own timings, home collection, charge, tests list & prices, profile photo
           (existing().ownerId == request.auth.uid &&
             incoming().status == existing().status &&
@@ -494,6 +518,83 @@ service cloud.firestore {
       allow delete: if isSignedIn() &&
         isValidId(shareCode) &&
         existing().ownerId == request.auth.uid;
+    }
+
+    // Hashed uniqueness locks for duplicate license/mobile/email prevention (no PII stored, no listing)
+    match /partnerUniqueKeys/{keyHash} {
+      allow get: if isSignedIn() && isValidId(keyHash);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(keyHash) &&
+        !exists(/databases/$(database)/documents/partnerUniqueKeys/$(keyHash)) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'partnerType', 'createdAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'partnerType', 'createdAt']) &&
+        incoming().partnerType in ['DOCTOR', 'MEDICAL_STORE', 'DIAGNOSTIC_CENTER'] &&
+        isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(keyHash) && (
+        existing().ownerId == request.auth.uid || isVerifiedAdminEmail()
+      );
+    }
+
+    // Admin audit logs (append-only for verified admin)
+    match /adminLogs/{logId} {
+      allow get, list: if isVerifiedAdminEmail();
+      allow create: if isVerifiedAdminEmail() &&
+        isValidId(logId) &&
+        incoming().adminUid == request.auth.uid &&
+        incoming().keys().hasAll([
+          'adminUid', 'adminEmail', 'action', 'partnerId', 'partnerName',
+          'partnerCollection', 'applicationId', 'reason', 'dateLabel', 'timeLabel', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'adminUid', 'adminEmail', 'action', 'partnerId', 'partnerName',
+          'partnerCollection', 'applicationId', 'reason', 'dateLabel', 'timeLabel', 'createdAt'
+        ]) &&
+        incoming().adminEmail is string && incoming().adminEmail.size() >= 5 && incoming().adminEmail.size() <= 120 &&
+        incoming().action in ['Approved', 'Rejected', 'Disabled', 'Enabled', 'ReportReviewed'] &&
+        incoming().partnerId is string && incoming().partnerId.size() >= 1 && incoming().partnerId.size() <= 128 &&
+        incoming().partnerName is string && incoming().partnerName.size() <= 140 &&
+        incoming().partnerCollection is string && incoming().partnerCollection.size() <= 40 &&
+        incoming().applicationId is string && incoming().applicationId.size() <= 40 &&
+        incoming().reason is string && incoming().reason.size() <= 200 &&
+        incoming().dateLabel is string && incoming().dateLabel.size() <= 40 &&
+        incoming().timeLabel is string && incoming().timeLabel.size() <= 40 &&
+        isValidTimestamp(incoming().createdAt);
+      allow update, delete: if false;
+    }
+
+    // User-submitted Doctor Safety Reports (readable/manageable by verified admin only)
+    match /doctorReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (
+        existing().reporterId == request.auth.uid || isVerifiedAdminEmail()
+      );
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'Open' &&
+        incoming().keys().hasAll([
+          'doctorId', 'doctorName', 'doctorRegNo', 'reporterId', 'reporterName',
+          'reason', 'details', 'status', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'doctorId', 'doctorName', 'doctorRegNo', 'reporterId', 'reporterName',
+          'reason', 'details', 'status', 'createdAt'
+        ]) &&
+        incoming().doctorId is string && incoming().doctorId.size() >= 1 && incoming().doctorId.size() <= 128 &&
+        incoming().doctorName is string && incoming().doctorName.size() >= 1 && incoming().doctorName.size() <= 120 &&
+        incoming().doctorRegNo is string && incoming().doctorRegNo.size() <= 80 &&
+        incoming().reporterName is string && incoming().reporterName.size() <= 100 &&
+        incoming().reason is string && incoming().reason.size() >= 2 && incoming().reason.size() <= 120 &&
+        incoming().details is string && incoming().details.size() <= 500 &&
+        isValidTimestamp(incoming().createdAt);
+      allow update: if isVerifiedAdminEmail() &&
+        isValidId(reportId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        incoming().status in ['Open', 'Reviewed', 'Resolved'];
+      allow delete: if isVerifiedAdminEmail() && isValidId(reportId);
     }
   }
 }

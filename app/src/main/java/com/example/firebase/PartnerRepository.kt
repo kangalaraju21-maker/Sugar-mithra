@@ -56,6 +56,12 @@ class PartnerRepository(context: Context) {
             availableDays = data["availableDays"] as? String ?: "",
             timeSlots = data["timeSlots"] as? String ?: "",
             profilePhotoUrl = data["profilePhotoUrl"] as? String ?: "",
+            applicationId = data["applicationId"] as? String ?: "",
+            licenseDocumentUrl = data["licenseDocumentUrl"] as? String ?: "",
+            documentsCount = (data["documentsCount"] as? Number)?.toInt() ?: 0,
+            mobileVerified = data["mobileVerified"] as? Boolean ?: false,
+            emailVerified = data["emailVerified"] as? Boolean ?: false,
+            rejectionReason = data["rejectionReason"] as? String ?: "",
             createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
             updatedAt = getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
         )
@@ -83,6 +89,12 @@ class PartnerRepository(context: Context) {
             minOrderAmount = (data["minOrderAmount"] as? Number)?.toDouble() ?: 0.0,
             acceptsPrescription = data["acceptsPrescription"] as? Boolean ?: false,
             profilePhotoUrl = data["profilePhotoUrl"] as? String ?: "",
+            applicationId = data["applicationId"] as? String ?: "",
+            licenseDocumentUrl = data["licenseDocumentUrl"] as? String ?: "",
+            documentsCount = (data["documentsCount"] as? Number)?.toInt() ?: 0,
+            mobileVerified = data["mobileVerified"] as? Boolean ?: false,
+            emailVerified = data["emailVerified"] as? Boolean ?: false,
+            rejectionReason = data["rejectionReason"] as? String ?: "",
             createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
             updatedAt = getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
         )
@@ -116,6 +128,12 @@ class PartnerRepository(context: Context) {
             collectionCharge = (data["collectionCharge"] as? Number)?.toDouble() ?: 0.0,
             tests = parsedTests,
             profilePhotoUrl = data["profilePhotoUrl"] as? String ?: "",
+            applicationId = data["applicationId"] as? String ?: "",
+            licenseDocumentUrl = data["licenseDocumentUrl"] as? String ?: "",
+            documentsCount = (data["documentsCount"] as? Number)?.toInt() ?: 0,
+            mobileVerified = data["mobileVerified"] as? Boolean ?: false,
+            emailVerified = data["emailVerified"] as? Boolean ?: false,
+            rejectionReason = data["rejectionReason"] as? String ?: "",
             createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
             updatedAt = getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
         )
@@ -207,7 +225,106 @@ class PartnerRepository(context: Context) {
             }
     }
 
-    // --- Create (always Pending + termsAccepted = true) ---
+    // --- Real-time status tracking for Application Submitted / Track Status ---
+
+    fun observePartnerSubmission(
+        collectionName: String,
+        docId: String
+    ): Flow<PartnerSubmissionResult?> {
+        if (currentUserIdOrNull() == null || docId.isBlank()) return emptyFlow()
+        return db.collection(collectionName).document(docId)
+            .snapshots()
+            .map { snap ->
+                if (!snap.exists()) return@map null
+                when (collectionName) {
+                    COLLECTION_DOCTORS -> snap.toDoctorSafe()?.let { d ->
+                        val sub = listOf(d.qualification, d.speciality).filter { it.isNotBlank() }.joinToString(" — ")
+                        PartnerSubmissionResult(
+                            docId = d.id,
+                            collectionName = COLLECTION_DOCTORS,
+                            applicationId = d.applicationId.ifBlank { "VC-DR-PENDING" },
+                            partnerType = PartnerType.DOCTOR,
+                            displayName = d.ownerName,
+                            subtitle = sub.ifBlank { "Doctor" },
+                            licenseNumber = d.registrationNumber,
+                            documentsCount = d.documentsCount,
+                            profilePhotoUrl = d.profilePhotoUrl,
+                            countryCode = d.country,
+                            status = d.statusEnum,
+                            rejectionReason = d.rejectionReason
+                        )
+                    }
+                    COLLECTION_MEDICAL_STORES -> snap.toMedicalStoreSafe()?.let { s ->
+                        PartnerSubmissionResult(
+                            docId = s.id,
+                            collectionName = COLLECTION_MEDICAL_STORES,
+                            applicationId = s.applicationId.ifBlank { "VC-MS-PENDING" },
+                            partnerType = PartnerType.MEDICAL_STORE,
+                            displayName = s.storeName.ifBlank { s.ownerName },
+                            subtitle = "Medical Store • ${s.city}",
+                            licenseNumber = s.drugLicenseNumber,
+                            documentsCount = s.documentsCount,
+                            profilePhotoUrl = s.profilePhotoUrl,
+                            countryCode = s.country,
+                            status = s.statusEnum,
+                            rejectionReason = s.rejectionReason
+                        )
+                    }
+                    COLLECTION_DIAGNOSTIC_CENTERS -> snap.toDiagnosticCenterSafe()?.let { c ->
+                        PartnerSubmissionResult(
+                            docId = c.id,
+                            collectionName = COLLECTION_DIAGNOSTIC_CENTERS,
+                            applicationId = c.applicationId.ifBlank { "VC-DC-PENDING" },
+                            partnerType = PartnerType.DIAGNOSTIC_CENTER,
+                            displayName = c.centerName.ifBlank { c.ownerName },
+                            subtitle = "Diagnostic Center • ${c.tests.size} tests",
+                            licenseNumber = c.labRegistrationNumber,
+                            documentsCount = c.documentsCount,
+                            profilePhotoUrl = c.profilePhotoUrl,
+                            countryCode = c.country,
+                            status = c.statusEnum,
+                            rejectionReason = c.rejectionReason
+                        )
+                    }
+                    else -> null
+                }
+            }
+            .catch { error ->
+                handleFirestoreError(error, OperationType.GET, "$collectionName/$docId")
+                throw error
+            }
+    }
+
+    // --- Duplicate key check (license, mobile, email) via non-PII SHA-256 lock docs ---
+
+    suspend fun checkDuplicatePartnerKeys(
+        licenseNumber: String,
+        mobile: String,
+        email: String
+    ): Result<Unit> = try {
+        requireUserId()
+        val licKey = PartnerSecurityHelper.sha256Key("lic", PartnerSecurityHelper.normalizeLicense(licenseNumber))
+        val mobKey = PartnerSecurityHelper.sha256Key("mob", PartnerSecurityHelper.normalizeMobile(mobile))
+        val emlKey = PartnerSecurityHelper.sha256Key("eml", PartnerSecurityHelper.normalizeEmail(email))
+
+        val col = db.collection(COLLECTION_PARTNER_UNIQUE_KEYS)
+        if (col.document(licKey).get().await().exists()) {
+            return Result.failure(DuplicatePartnerFieldException("license"))
+        }
+        if (col.document(mobKey).get().await().exists()) {
+            return Result.failure(DuplicatePartnerFieldException("mobile"))
+        }
+        if (col.document(emlKey).get().await().exists()) {
+            return Result.failure(DuplicatePartnerFieldException("email"))
+        }
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    // --- Create (always Pending + termsAccepted + mobileVerified + emailVerified + license doc + unique keys) ---
 
     suspend fun registerDoctor(
         ownerName: String,
@@ -227,18 +344,42 @@ class PartnerRepository(context: Context) {
         videoFee: Double,
         availableDays: String,
         timeSlots: String,
-        localPhotoUri: Uri? = null
-    ): Result<String> = try {
+        localPhotoUri: Uri? = null,
+        localLicenseDocUri: Uri? = null,
+        licenseDocMimeType: String = "image/jpeg",
+        mobileVerified: Boolean = false,
+        emailVerified: Boolean = false
+    ): Result<PartnerSubmissionResult> = try {
         val uid = requireUserId()
         if (!termsAccepted) {
             return Result.failure(IllegalArgumentException("Terms checkbox is compulsory."))
         }
+        if (!mobileVerified) {
+            return Result.failure(IllegalArgumentException("Please verify your mobile number via OTP."))
+        }
+        if (!emailVerified) {
+            return Result.failure(IllegalArgumentException("Please verify your email address."))
+        }
+        if (localLicenseDocUri == null) {
+            return Result.failure(IllegalArgumentException("License document upload is compulsory."))
+        }
+        checkDuplicatePartnerKeys(registrationNumber, mobile, email)
+            .getOrElse { return Result.failure(it) }
+
         val cleanCountry = country.code.takeIf { it in VALID_COUNTRIES } ?: "INDIA"
         val docRef = db.collection(COLLECTION_DOCTORS).document()
+        val applicationId = generateApplicationId(PartnerType.DOCTOR)
+
+        val licenseUrl = PartnerSecurityHelper.uploadPartnerLicenseDocument(
+            uid, COLLECTION_DOCTORS, docRef.id, localLicenseDocUri, licenseDocMimeType
+        ).getOrElse { return Result.failure(it) }
+
         val photoUrl = if (localPhotoUri != null) {
             PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_DOCTORS, docRef.id, localPhotoUri)
                 .getOrElse { return Result.failure(it) }
         } else ""
+
+        val docsCount = if (photoUrl.isNotBlank()) 2 else 1
         val payload = hashMapOf<String, Any>(
             "ownerId" to uid,
             "ownerName" to ownerName.trim().take(100),
@@ -260,11 +401,31 @@ class PartnerRepository(context: Context) {
             "availableDays" to availableDays.trim().take(120),
             "timeSlots" to timeSlots.trim().take(200),
             "profilePhotoUrl" to photoUrl,
+            "applicationId" to applicationId,
+            "licenseDocumentUrl" to licenseUrl,
+            "documentsCount" to docsCount,
+            "mobileVerified" to true,
+            "emailVerified" to true,
+            "rejectionReason" to "",
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        docRef.set(payload).await()
-        Result.success(docRef.id)
+        commitPartnerWithUniqueKeys(docRef, payload, PartnerType.DOCTOR, uid, registrationNumber, mobile, email)
+        val subtitle = listOf(qualification.trim(), speciality.trim()).filter { it.isNotBlank() }.joinToString(" — ")
+        Result.success(
+            PartnerSubmissionResult(
+                docId = docRef.id,
+                collectionName = COLLECTION_DOCTORS,
+                applicationId = applicationId,
+                partnerType = PartnerType.DOCTOR,
+                displayName = ownerName.trim(),
+                subtitle = subtitle.ifBlank { "Doctor" },
+                licenseNumber = registrationNumber.trim(),
+                documentsCount = docsCount,
+                profilePhotoUrl = photoUrl,
+                countryCode = cleanCountry
+            )
+        )
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -288,18 +449,42 @@ class PartnerRepository(context: Context) {
         deliveryCharge: Double,
         minOrderAmount: Double,
         acceptsPrescription: Boolean,
-        localPhotoUri: Uri? = null
-    ): Result<String> = try {
+        localPhotoUri: Uri? = null,
+        localLicenseDocUri: Uri? = null,
+        licenseDocMimeType: String = "image/jpeg",
+        mobileVerified: Boolean = false,
+        emailVerified: Boolean = false
+    ): Result<PartnerSubmissionResult> = try {
         val uid = requireUserId()
         if (!termsAccepted) {
             return Result.failure(IllegalArgumentException("Terms checkbox is compulsory."))
         }
+        if (!mobileVerified) {
+            return Result.failure(IllegalArgumentException("Please verify your mobile number via OTP."))
+        }
+        if (!emailVerified) {
+            return Result.failure(IllegalArgumentException("Please verify your email address."))
+        }
+        if (localLicenseDocUri == null) {
+            return Result.failure(IllegalArgumentException("Drug license document upload is compulsory."))
+        }
+        checkDuplicatePartnerKeys(drugLicenseNumber, mobile, email)
+            .getOrElse { return Result.failure(it) }
+
         val cleanCountry = country.code.takeIf { it in VALID_COUNTRIES } ?: "INDIA"
         val docRef = db.collection(COLLECTION_MEDICAL_STORES).document()
+        val applicationId = generateApplicationId(PartnerType.MEDICAL_STORE)
+
+        val licenseUrl = PartnerSecurityHelper.uploadPartnerLicenseDocument(
+            uid, COLLECTION_MEDICAL_STORES, docRef.id, localLicenseDocUri, licenseDocMimeType
+        ).getOrElse { return Result.failure(it) }
+
         val photoUrl = if (localPhotoUri != null) {
             PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_MEDICAL_STORES, docRef.id, localPhotoUri)
                 .getOrElse { return Result.failure(it) }
         } else ""
+
+        val docsCount = if (photoUrl.isNotBlank()) 2 else 1
         val payload = hashMapOf<String, Any>(
             "ownerId" to uid,
             "ownerName" to ownerName.trim().take(100),
@@ -319,11 +504,30 @@ class PartnerRepository(context: Context) {
             "minOrderAmount" to minOrderAmount.coerceIn(0.0, 100000.0),
             "acceptsPrescription" to acceptsPrescription,
             "profilePhotoUrl" to photoUrl,
+            "applicationId" to applicationId,
+            "licenseDocumentUrl" to licenseUrl,
+            "documentsCount" to docsCount,
+            "mobileVerified" to true,
+            "emailVerified" to true,
+            "rejectionReason" to "",
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        docRef.set(payload).await()
-        Result.success(docRef.id)
+        commitPartnerWithUniqueKeys(docRef, payload, PartnerType.MEDICAL_STORE, uid, drugLicenseNumber, mobile, email)
+        Result.success(
+            PartnerSubmissionResult(
+                docId = docRef.id,
+                collectionName = COLLECTION_MEDICAL_STORES,
+                applicationId = applicationId,
+                partnerType = PartnerType.MEDICAL_STORE,
+                displayName = storeName.trim().ifBlank { ownerName.trim() },
+                subtitle = "Medical Store • ${city.trim()}",
+                licenseNumber = drugLicenseNumber.trim(),
+                documentsCount = docsCount,
+                profilePhotoUrl = photoUrl,
+                countryCode = cleanCountry
+            )
+        )
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -346,11 +550,24 @@ class PartnerRepository(context: Context) {
         labRegistrationNumber: String,
         collectionCharge: Double,
         tests: List<LabTestPrice>,
-        localPhotoUri: Uri? = null
-    ): Result<String> = try {
+        localPhotoUri: Uri? = null,
+        localLicenseDocUri: Uri? = null,
+        licenseDocMimeType: String = "image/jpeg",
+        mobileVerified: Boolean = false,
+        emailVerified: Boolean = false
+    ): Result<PartnerSubmissionResult> = try {
         val uid = requireUserId()
         if (!termsAccepted) {
             return Result.failure(IllegalArgumentException("Terms checkbox is compulsory."))
+        }
+        if (!mobileVerified) {
+            return Result.failure(IllegalArgumentException("Please verify your mobile number via OTP."))
+        }
+        if (!emailVerified) {
+            return Result.failure(IllegalArgumentException("Please verify your email address."))
+        }
+        if (localLicenseDocUri == null) {
+            return Result.failure(IllegalArgumentException("Lab registration document upload is compulsory."))
         }
         val cleanTests = tests
             .mapNotNull { t ->
@@ -365,12 +582,23 @@ class PartnerRepository(context: Context) {
         if (cleanTests.isEmpty()) {
             return Result.failure(IllegalArgumentException("Add at least 1 test with price."))
         }
+        checkDuplicatePartnerKeys(labRegistrationNumber, mobile, email)
+            .getOrElse { return Result.failure(it) }
+
         val cleanCountry = country.code.takeIf { it in VALID_COUNTRIES } ?: "INDIA"
         val docRef = db.collection(COLLECTION_DIAGNOSTIC_CENTERS).document()
+        val applicationId = generateApplicationId(PartnerType.DIAGNOSTIC_CENTER)
+
+        val licenseUrl = PartnerSecurityHelper.uploadPartnerLicenseDocument(
+            uid, COLLECTION_DIAGNOSTIC_CENTERS, docRef.id, localLicenseDocUri, licenseDocMimeType
+        ).getOrElse { return Result.failure(it) }
+
         val photoUrl = if (localPhotoUri != null) {
             PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_DIAGNOSTIC_CENTERS, docRef.id, localPhotoUri)
                 .getOrElse { return Result.failure(it) }
         } else ""
+
+        val docsCount = if (photoUrl.isNotBlank()) 2 else 1
         val payload = hashMapOf<String, Any>(
             "ownerId" to uid,
             "ownerName" to ownerName.trim().take(100),
@@ -389,15 +617,97 @@ class PartnerRepository(context: Context) {
             "collectionCharge" to collectionCharge.coerceIn(0.0, 10000.0),
             "tests" to cleanTests,
             "profilePhotoUrl" to photoUrl,
+            "applicationId" to applicationId,
+            "licenseDocumentUrl" to licenseUrl,
+            "documentsCount" to docsCount,
+            "mobileVerified" to true,
+            "emailVerified" to true,
+            "rejectionReason" to "",
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        docRef.set(payload).await()
-        Result.success(docRef.id)
+        commitPartnerWithUniqueKeys(docRef, payload, PartnerType.DIAGNOSTIC_CENTER, uid, labRegistrationNumber, mobile, email)
+        Result.success(
+            PartnerSubmissionResult(
+                docId = docRef.id,
+                collectionName = COLLECTION_DIAGNOSTIC_CENTERS,
+                applicationId = applicationId,
+                partnerType = PartnerType.DIAGNOSTIC_CENTER,
+                displayName = centerName.trim().ifBlank { ownerName.trim() },
+                subtitle = "Diagnostic Center • ${cleanTests.size} tests",
+                licenseNumber = labRegistrationNumber.trim(),
+                documentsCount = docsCount,
+                profilePhotoUrl = photoUrl,
+                countryCode = cleanCountry
+            )
+        )
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         handleFirestoreError(e, OperationType.CREATE, COLLECTION_DIAGNOSTIC_CENTERS)
+        Result.failure(e)
+    }
+
+    private suspend fun commitPartnerWithUniqueKeys(
+        partnerDocRef: com.google.firebase.firestore.DocumentReference,
+        payload: HashMap<String, Any>,
+        partnerType: PartnerType,
+        uid: String,
+        licenseNumber: String,
+        mobile: String,
+        email: String
+    ) {
+        val batch = db.batch()
+        batch.set(partnerDocRef, payload)
+        val lockPayload = hashMapOf<String, Any>(
+            "ownerId" to uid,
+            "partnerType" to partnerType.name,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        val col = db.collection(COLLECTION_PARTNER_UNIQUE_KEYS)
+        batch.set(
+            col.document(PartnerSecurityHelper.sha256Key("lic", PartnerSecurityHelper.normalizeLicense(licenseNumber))),
+            lockPayload
+        )
+        batch.set(
+            col.document(PartnerSecurityHelper.sha256Key("mob", PartnerSecurityHelper.normalizeMobile(mobile))),
+            lockPayload
+        )
+        batch.set(
+            col.document(PartnerSecurityHelper.sha256Key("eml", PartnerSecurityHelper.normalizeEmail(email))),
+            lockPayload
+        )
+        batch.commit().await()
+    }
+
+    // --- User Safety Reporting for Doctors ---
+
+    suspend fun submitDoctorReport(
+        doctor: PartnerDoctor,
+        reason: String,
+        details: String
+    ): Result<Unit> = try {
+        val uid = requireUserId()
+        val reporterName = runCatching {
+            Firebase.auth.currentUser?.displayName?.trim().orEmpty()
+        }.getOrDefault("").ifBlank { "Patient" }.take(100)
+        val reportPayload = hashMapOf<String, Any>(
+            "doctorId" to doctor.id.take(128),
+            "doctorName" to doctor.ownerName.trim().take(120),
+            "doctorRegNo" to doctor.registrationNumber.trim().take(80),
+            "reporterId" to uid,
+            "reporterName" to reporterName,
+            "reason" to reason.trim().take(120),
+            "details" to details.trim().take(500),
+            "status" to "Open",
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        db.collection(COLLECTION_DOCTOR_REPORTS).document().set(reportPayload).await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.CREATE, COLLECTION_DOCTOR_REPORTS)
         Result.failure(e)
     }
 

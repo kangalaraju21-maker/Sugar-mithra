@@ -31,13 +31,31 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import com.example.firebase.DOCTOR_REPORT_REASONS
 import com.example.firebase.PartnerDiagnosticCenter
 import com.example.firebase.PartnerDoctor
 import com.example.firebase.PartnerMedicalStore
+import com.example.firebase.PartnerRepository
 import com.example.firebase.formatPartnerAmount
 import com.example.ui.sahayam.EmPalette
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
+import kotlinx.coroutines.launch
 
 private fun dialPartner(context: android.content.Context, phone: String) {
     val clean = phone.filter { it.isDigit() || it == '+' }
@@ -61,6 +79,11 @@ fun ApprovedDoctorPartnerCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showReportDialog by remember { mutableStateOf(false) }
+    var selectedReason by remember { mutableStateOf(DOCTOR_REPORT_REASONS.first()) }
+    var reportDetails by remember { mutableStateOf("") }
+    var isReporting by remember { mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = EmPalette.White,
@@ -147,7 +170,119 @@ fun ApprovedDoctorPartnerCard(
                     Text(pt(lang, "Book / Chat", "బుక్ / చాట్", "बुक / चैट", "முன்பதிவு", "ಬುಕ್ / ಚಾಟ್", "Reservar"), style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange))
                 }
             }
+
+            OutlinedButton(
+                onClick = { showReportDialog = true },
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, EmPalette.Border),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("report_doctor_button_${doctor.id}")
+            ) {
+                Icon(Icons.Rounded.Flag, contentDescription = null, tint = EmPalette.Orange, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = pt(lang, "Report Doctor", "డాక్టర్‌ను రిపోర్ట్ చేయండి", "डॉक्टर की रिपोर्ट करें", "மருத்துவரைப் புகாரளி", "ವೈದ್ಯರನ್ನು ವರದಿ ಮಾಡಿ", "Reportar médico"),
+                    style = partnerTextStyle(lang, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
+                )
+            }
         }
+    }
+
+    if (showReportDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isReporting) showReportDialog = false },
+            containerColor = EmPalette.White,
+            title = {
+                Text(
+                    text = pt(lang, "Report Doctor", "డాక్టర్‌ను రిపోర్ట్ చేయండి", "डॉक्टर की रिपोर्ट करें", "மருத்துவரைப் புகாரளி", "ವೈದ್ಯರನ್ನು ವರದಿ ಮಾಡಿ", "Reportar médico"),
+                    style = partnerTextStyle(lang, 17.sp, FontWeight.Bold, EmPalette.Deep)
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "${doctor.ownerName} • ${doctor.registrationNumber.ifBlank { "—" }}",
+                        style = partnerTextStyle(lang, 12.5.sp, FontWeight.SemiBold, EmPalette.Muted)
+                    )
+                    DOCTOR_REPORT_REASONS.forEach { reason ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { selectedReason = reason },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedReason == reason,
+                                onClick = { selectedReason = reason },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = EmPalette.Orange,
+                                    unselectedColor = EmPalette.Muted
+                                )
+                            )
+                            Text(
+                                text = reason,
+                                style = partnerTextStyle(lang, 13.sp, FontWeight.Medium, EmPalette.Deep)
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = reportDetails,
+                        onValueChange = { reportDetails = it.take(400) },
+                        label = { Text(pt(lang, "Additional details (optional)", "అదనపు వివరాలు (ఐచ్ఛికం)", "अतिरिक्त विवरण (वैकल्पिक)", "கூடுதல் விவரம்", "ಹೆಚ್ಚುವರಿ ವಿವರ", "Detalles adicionales")) },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        isReporting = true
+                        scope.launch {
+                            val res = PartnerRepository(context).submitDoctorReport(doctor, selectedReason, reportDetails)
+                            isReporting = false
+                            res.onSuccess {
+                                showReportDialog = false
+                                reportDetails = ""
+                                Toast.makeText(
+                                    context,
+                                    pt(lang, "Report submitted for Admin review.", "రిపోర్ట్ అడ్మిన్ సమీక్షకు పంపబడింది.", "रिपोर्ट एडमिन समीक्षा के लिए भेजी गई।", "புகார் நிர்வாக ஆய்வுக்கு அனுப்பப்பட்டது.", "ವರದಿ ಆಡ್ಮಿನ್ ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.", "Reporte enviado al administrador."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    context,
+                                    err.localizedMessage ?: "Failed to submit report.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    },
+                    enabled = !isReporting,
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange, contentColor = EmPalette.White),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    if (isReporting) {
+                        CircularProgressIndicator(color = EmPalette.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(pt(lang, "Submit Report", "రిపోర్ట్ పంపండి", "रिपोर्ट जमा करें", "புகார் சமர்ப்பி", "ವರದಿ ಸಲ್ಲಿಸಿ", "Enviar reporte"), style = partnerTextStyle(lang, 13.sp, FontWeight.Bold, EmPalette.White))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showReportDialog = false },
+                    enabled = !isReporting,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(pt(lang, "Cancel", "రద్దు", "रद्द करें", "ரத்து செய்", "ರದ್ದುಮಾಡಿ", "Cancelar"), style = partnerTextStyle(lang, 13.sp, FontWeight.Bold, EmPalette.Deep))
+                }
+            }
+        )
     }
 }
 

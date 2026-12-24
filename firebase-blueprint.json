@@ -277,6 +277,53 @@
         "uid": { "type": "string" }
       },
       "required": ["uid"]
+    },
+    "PartnerUniqueKey": {
+      "title": "PartnerUniqueKey",
+      "description": "SHA-256 hashed uniqueness lock preventing duplicate license, mobile, or email registrations without exposing PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "partnerType": { "type": "string", "enum": ["DOCTOR", "MEDICAL_STORE", "DIAGNOSTIC_CENTER"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "partnerType", "createdAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Append-only audit log recording admin email, action, partner, reason, date, and time.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "action": { "type": "string", "enum": ["Approved", "Rejected", "Disabled", "Enabled", "ReportReviewed"] },
+        "partnerId": { "type": "string" },
+        "partnerName": { "type": "string" },
+        "partnerCollection": { "type": "string" },
+        "applicationId": { "type": "string" },
+        "reason": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "timeLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminEmail", "action", "partnerId", "partnerName", "partnerCollection", "applicationId", "reason", "dateLabel", "timeLabel", "createdAt"]
+    },
+    "DoctorReport": {
+      "title": "DoctorReport",
+      "description": "Safety report submitted by a user from an approved doctor card for Admin Panel review.",
+      "type": "object",
+      "properties": {
+        "doctorId": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "doctorRegNo": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["Open", "Reviewed", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["doctorId", "doctorName", "doctorRegNo", "reporterId", "reporterName", "reason", "details", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -311,6 +358,18 @@
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Read-only self-check admin records; server-managed only."
+    },
+    "/partnerUniqueKeys/{keyHash}": {
+      "schema": { "$ref": "#/entities/PartnerUniqueKey" },
+      "description": "Hashed uniqueness locks for duplicate license/mobile/email checks."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Append-only admin audit logs for approvals and rejections."
+    },
+    "/doctorReports/{reportId}": {
+      "schema": { "$ref": "#/entities/DoctorReport" },
+      "description": "User-reported doctor safety concerns reviewed by verified admins."
     }
   }
 }

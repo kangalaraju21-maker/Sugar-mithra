@@ -61,10 +61,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.firebase.AdminBookingRecord
+import com.example.firebase.AdminLogRecord
 import com.example.firebase.AdminPartnerItem
 import com.example.firebase.AdminRepository
 import com.example.firebase.AdminUserRecord
 import com.example.firebase.BookingStatus
+import com.example.firebase.DoctorReportRecord
 import com.example.firebase.PartnerDiagnosticCenter
 import com.example.firebase.PartnerDoctor
 import com.example.firebase.PartnerMedicalStore
@@ -120,9 +122,12 @@ fun AdminPanelScreen(
     var rawLabs by remember { mutableStateOf<List<PartnerDiagnosticCenter>>(emptyList()) }
     var rawUsers by remember { mutableStateOf<List<AdminUserRecord>>(emptyList()) }
     var rawBookings by remember { mutableStateOf<List<AdminBookingRecord>>(emptyList()) }
+    var rawLogs by remember { mutableStateOf<List<AdminLogRecord>>(emptyList()) }
+    var rawReports by remember { mutableStateOf<List<DoctorReportRecord>>(emptyList()) }
 
     var isBusy by remember { mutableStateOf(false) }
     var detailsPartner by remember { mutableStateOf<AdminPartnerItem?>(null) }
+    var approveTarget by remember { mutableStateOf<AdminPartnerItem?>(null) }
     var rejectTarget by remember { mutableStateOf<AdminPartnerItem?>(null) }
     var showNotifications by remember { mutableStateOf(false) }
     var showProfileDialog by remember { mutableStateOf(false) }
@@ -168,6 +173,20 @@ fun AdminPanelScreen(
                 }
                 .collect { rawBookings = it }
         }
+        launch {
+            repo.observeAdminLogs()
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                }
+                .collect { rawLogs = it }
+        }
+        launch {
+            repo.observeDoctorReports()
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                }
+                .collect { rawReports = it }
+        }
     }
 
     val allDoctorItems = remember(rawDoctors) { rawDoctors.map { it.toAdminItem() } }
@@ -209,6 +228,10 @@ fun AdminPanelScreen(
         allPartnerItems.count { it.status == PartnerStatus.PENDING }
     }
 
+    val openReportsGlobal = remember(rawReports) {
+        rawReports.count { it.status.equals("Open", ignoreCase = true) }
+    }
+
     val bookingStats = remember(filteredBookings) { computeBookingStats(filteredBookings) }
     val monthlyRevenue = remember(filteredBookings) { computeMonthlyRevenueByCountry(filteredBookings) }
 
@@ -216,14 +239,15 @@ fun AdminPanelScreen(
         selectedCountryCode?.let { CountryMode.fromCode(it).labelPrimary } ?: "All Countries"
     }
 
-    fun updatePartnerStatus(item: AdminPartnerItem, newStatus: PartnerStatus) {
+    fun updatePartnerStatus(item: AdminPartnerItem, newStatus: PartnerStatus, rejectionReason: String = "") {
         if (isBusy) return
         isBusy = true
         scope.launch {
-            val res = repo.setPartnerStatus(item.collectionName, item.docId, newStatus)
+            val res = repo.setPartnerStatusWithLog(item, newStatus, rejectionReason)
             isBusy = false
             res.onSuccess {
                 detailsPartner = null
+                approveTarget = null
                 rejectTarget = null
                 val verb = when (newStatus) {
                     PartnerStatus.APPROVED -> "approved & visible to users"
@@ -270,7 +294,7 @@ fun AdminPanelScreen(
         },
         topBar = {
             AdminTopHeader(
-                pendingCount = totalPendingGlobal,
+                pendingCount = totalPendingGlobal + openReportsGlobal,
                 onOpenNotifications = { showNotifications = true },
                 onOpenProfile = { showProfileDialog = true }
             )
@@ -314,7 +338,7 @@ fun AdminPanelScreen(
                         }
                         activeTab = AdminNavTab.PARTNERS
                     },
-                    onApprove = { updatePartnerStatus(it, PartnerStatus.APPROVED) },
+                    onApprove = { approveTarget = it },
                     onRequestReject = { rejectTarget = it },
                     onViewDetails = { detailsPartner = it }
                 )
@@ -326,7 +350,7 @@ fun AdminPanelScreen(
                     stores = filteredStores,
                     labs = filteredLabs,
                     isBusy = isBusy,
-                    onApprove = { updatePartnerStatus(it, PartnerStatus.APPROVED) },
+                    onApprove = { approveTarget = it },
                     onRequestReject = { rejectTarget = it },
                     onToggleEnabled = { item, enable ->
                         updatePartnerStatus(
@@ -353,6 +377,33 @@ fun AdminPanelScreen(
                     allPartners = allPartnerItems,
                     allUsers = rawUsers,
                     allBookings = rawBookings,
+                    doctorReports = rawReports,
+                    adminLogs = rawLogs,
+                    isBusy = isBusy,
+                    onMarkReportReviewed = { report ->
+                        if (!isBusy) {
+                            isBusy = true
+                            scope.launch {
+                                val res = repo.updateDoctorReportStatus(report, "Reviewed")
+                                isBusy = false
+                                res.onSuccess {
+                                    snackbarHostState.showSnackbar("Report marked as Reviewed.")
+                                }.onFailure { err ->
+                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "Failed to update report.")
+                                }
+                            }
+                        }
+                    },
+                    onDisableReportedDoctor = { report ->
+                        val docItem = allDoctorItems.firstOrNull { it.docId == report.doctorId }
+                        if (docItem != null) {
+                            updatePartnerStatus(docItem, PartnerStatus.DISABLED)
+                        } else {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Doctor listing not found.")
+                            }
+                        }
+                    },
                     onExitPanel = onBack,
                     onSignOut = { signOutAdmin() }
                 )
@@ -366,7 +417,10 @@ fun AdminPanelScreen(
         PartnerFullDetailsDialog(
             partner = partner,
             isBusy = isBusy,
-            onApprove = { updatePartnerStatus(partner, PartnerStatus.APPROVED) },
+            onApprove = {
+                detailsPartner = null
+                approveTarget = partner
+            },
             onRequestReject = {
                 detailsPartner = null
                 rejectTarget = partner
@@ -381,12 +435,22 @@ fun AdminPanelScreen(
         )
     }
 
+    approveTarget?.let { partner ->
+        ApproveChecklistDialog(
+            partnerName = partner.displayName,
+            partnerTypeLabel = partner.typeLabel,
+            isBusy = isBusy,
+            onConfirmApprove = { updatePartnerStatus(partner, PartnerStatus.APPROVED) },
+            onDismiss = { approveTarget = null }
+        )
+    }
+
     rejectTarget?.let { partner ->
         RejectConfirmDialog(
             partnerName = partner.displayName,
             partnerTypeLabel = partner.typeLabel,
             isBusy = isBusy,
-            onConfirm = { updatePartnerStatus(partner, PartnerStatus.REJECTED) },
+            onConfirm = { reason -> updatePartnerStatus(partner, PartnerStatus.REJECTED, reason) },
             onDismiss = { rejectTarget = null }
         )
     }
@@ -396,6 +460,7 @@ fun AdminPanelScreen(
             pendingDoctors = allDoctorItems.count { it.status == PartnerStatus.PENDING },
             pendingStores = allStoreItems.count { it.status == PartnerStatus.PENDING },
             pendingLabs = allLabItems.count { it.status == PartnerStatus.PENDING },
+            openReports = openReportsGlobal,
             onViewPartners = {
                 selectedCountryCode = null
                 activeTab = AdminNavTab.PARTNERS

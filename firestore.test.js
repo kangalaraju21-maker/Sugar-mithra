@@ -535,3 +535,70 @@ test("Partner profilePhotoUrl allows empty or https URL and rejects non-https UR
     })
   );
 });
+
+test("Security checks: unique keys block duplicates, adminLogs append-only, doctorReports admin-reviewed", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const now = new Date(Date.now() - 2000);
+
+  // Duplicate lock create allowed once, second create blocked, listing blocked
+  await assertSucceeds(
+    aliceDb.collection("partnerUniqueKeys").doc("lic_abc123").set({
+      ownerId: ALICE_UID,
+      partnerType: "DOCTOR",
+      createdAt: now,
+    })
+  );
+  await assertFails(
+    bobDb.collection("partnerUniqueKeys").doc("lic_abc123").set({
+      ownerId: BOB_UID,
+      partnerType: "DOCTOR",
+      createdAt: now,
+    })
+  );
+  await assertFails(bobDb.collection("partnerUniqueKeys").get());
+  await assertSucceeds(bobDb.collection("partnerUniqueKeys").doc("lic_abc123").get());
+
+  // adminLogs: normal user denied, admin can append & read, cannot delete/update
+  const logData = {
+    adminUid: ADMIN_UID,
+    adminEmail: ADMIN_EMAIL,
+    action: "Rejected",
+    partnerId: "doc_1",
+    partnerName: "Dr. Test",
+    partnerCollection: "doctors",
+    applicationId: "VC-DR-2026-12345",
+    reason: "License is not clear",
+    dateLabel: "24 Dec 2026",
+    timeLabel: "03:15 PM",
+    createdAt: now,
+  };
+  await assertFails(aliceDb.collection("adminLogs").doc("log_1").set(logData));
+  await assertSucceeds(adminDb.collection("adminLogs").doc("log_1").set(logData));
+  await assertFails(aliceDb.collection("adminLogs").get());
+  await assertSucceeds(adminDb.collection("adminLogs").get());
+  await assertFails(adminDb.collection("adminLogs").doc("log_1").delete());
+
+  // doctorReports: user creates Open report, cannot list all reports, admin can list & review
+  const reportData = {
+    doctorId: "doc_1",
+    doctorName: "Dr. Test",
+    doctorRegNo: "MCI-99881",
+    reporterId: BOB_UID,
+    reporterName: "Bob",
+    reason: "Suspicious license",
+    details: "License number could not be verified.",
+    status: "Open",
+    createdAt: now,
+  };
+  await assertSucceeds(bobDb.collection("doctorReports").doc("rep_1").set(reportData));
+  await assertFails(bobDb.collection("doctorReports").get());
+  await assertSucceeds(adminDb.collection("doctorReports").get());
+  await assertSucceeds(
+    adminDb.collection("doctorReports").doc("rep_1").update({ status: "Reviewed" })
+  );
+});
+

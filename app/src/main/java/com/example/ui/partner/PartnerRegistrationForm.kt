@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
@@ -49,11 +52,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.firebase.DuplicatePartnerFieldException
 import com.example.firebase.LabTestPrice
 import com.example.firebase.PartnerDiagnosticCenter
 import com.example.firebase.PartnerDoctor
 import com.example.firebase.PartnerMedicalStore
 import com.example.firebase.PartnerRepository
+import com.example.firebase.PartnerSecurityHelper
+import com.example.firebase.PartnerSubmissionResult
 import com.example.firebase.PartnerType
 import com.example.firebase.partnerCurrencySymbol
 import com.example.ui.sahayam.EmPalette
@@ -74,7 +80,7 @@ fun PartnerRegistrationFormScreen(
     editingLab: PartnerDiagnosticCenter? = null,
     repository: PartnerRepository,
     onBack: () -> Unit,
-    onSubmitted: () -> Unit
+    onSubmitted: (PartnerSubmissionResult?) -> Unit
 ) {
     BackHandler { onBack() }
 
@@ -160,6 +166,16 @@ fun PartnerRegistrationFormScreen(
         )
     }
     var photoError by remember { mutableStateOf<String?>(null) }
+    var mobileVerified by remember {
+        mutableStateOf(isEditMode || PartnerSecurityHelper.isPhoneCurrentlyVerified(mobile))
+    }
+    var emailVerified by remember {
+        mutableStateOf(isEditMode || PartnerSecurityHelper.isEmailCurrentlyVerified(email))
+    }
+    var localLicenseDocUri by remember { mutableStateOf<Uri?>(null) }
+    var licenseDocName by remember { mutableStateOf<String?>(null) }
+    var licenseDocMimeType by remember { mutableStateOf("image/jpeg") }
+    var licenseDocError by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
 
@@ -214,6 +230,18 @@ fun PartnerRegistrationFormScreen(
                 errorMsg = pt(lang, "Enter full address.", "పూర్తి చిరునామా నమోదు చేయండి.", "पूरा पता दर्ज करें।", "முழு முகவரியை உள்ளிடவும்.", "ಪೂರ್ಣ ವಿಳಾಸ ನಮೂದಿಸಿ.", "Ingresa la dirección completa.")
                 return
             }
+            if (!mobileVerified) {
+                errorMsg = pt(lang, "Please verify your mobile number with OTP before submitting.", "సబ్మిట్ చేయడానికి ముందు మొబైల్ నంబర్‌ను OTP తో ధృవీకరించండి.", "जमा करने से पहले OTP से मोबाइल नंबर सत्यापित करें।", "சமர்ப்பிக்கும் முன் OTP மூலம் மொபைல் எண்ணைச் சரிபார்க்கவும்.", "ಸಲ್ಲಿಸುವ ಮೊದಲು OTP ಮೂಲಕ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಪರಿಶೀಲಿಸಿ.", "Verifica tu número móvil con OTP antes de enviar.")
+                return
+            }
+            if (!emailVerified) {
+                errorMsg = pt(lang, "Please verify your email address before submitting.", "సబ్మిట్ చేయడానికి ముందు మీ ఇమెయిల్‌ను ధృవీకరించండి.", "जमा करने से पहले अपना ईमेल सत्यापित करें।", "சமர்ப்பிக்கும் முன் உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும்.", "ಸಲ್ಲಿಸುವ ಮೊದಲು ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ.", "Verifica tu correo electrónico antes de enviar.")
+                return
+            }
+            if (localLicenseDocUri == null) {
+                errorMsg = pt(lang, "Please upload your license / registration document.", "దయచేసి మీ లైసెన్స్ / రిజిస్ట్రేషన్ డాక్యుమెంట్ అప్‌లోడ్ చేయండి.", "कृपया अपना लाइसेंस / पंजीकरण दस्तावेज़ अपलोड करें।", "உங்கள் உரிம / பதிவு ஆவணத்தைப் பதிவேற்றவும்.", "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪರವಾನಗಿ ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.", "Sube tu documento de licencia o registro.")
+                return
+            }
             if (!termsAccepted) {
                 errorMsg = pt(lang, "Please tick the terms checkbox before submitting.", "సబ్మిట్ చేయడానికి ముందు నిబంధనల చెక్‌బాక్స్ టిక్ చేయండి.", "जमा करने से पहले कृपया नियमों के बॉक्स को चुनें।", "சமர்ப்பிக்கும் முன் விதிமுறைகளைத் தேர்வு செய்யவும்.", "ಸಲ್ಲಿಸುವ ಮೊದಲು ನಿಯಮಗಳ ಚೆಕ್‌ಬಾಕ್ಸ್ ಆಯ್ಕೆಮಾಡಿ.", "Marca la casilla de términos antes de enviar.")
                 return
@@ -266,7 +294,11 @@ fun PartnerRegistrationFormScreen(
                             homeService = homeService, termsAccepted = termsAccepted, speciality = speciality,
                             qualification = qualification, registrationNumber = registrationNumber,
                             clinicFee = cFee, videoFee = vFee, availableDays = availableDays, timeSlots = timeSlots,
-                            localPhotoUri = localPhotoUri
+                            localPhotoUri = localPhotoUri,
+                            localLicenseDocUri = localLicenseDocUri,
+                            licenseDocMimeType = licenseDocMimeType,
+                            mobileVerified = mobileVerified,
+                            emailVerified = emailVerified
                         )
                     }
                 }
@@ -299,7 +331,11 @@ fun PartnerRegistrationFormScreen(
                             homeService = homeService, termsAccepted = termsAccepted, storeName = storeName,
                             drugLicenseNumber = drugLicenseNumber, deliveryCharge = dCharge,
                             minOrderAmount = minOrder, acceptsPrescription = acceptsPrescription,
-                            localPhotoUri = localPhotoUri
+                            localPhotoUri = localPhotoUri,
+                            localLicenseDocUri = localLicenseDocUri,
+                            licenseDocMimeType = licenseDocMimeType,
+                            mobileVerified = mobileVerified,
+                            emailVerified = emailVerified
                         )
                     }
                 }
@@ -334,25 +370,46 @@ fun PartnerRegistrationFormScreen(
                             city = city, address = address, openingTime = openingTime, closingTime = closingTime,
                             homeService = homeService, termsAccepted = termsAccepted, centerName = centerName,
                             labRegistrationNumber = labRegNumber, collectionCharge = cCharge, tests = testsList.toList(),
-                            localPhotoUri = localPhotoUri
+                            localPhotoUri = localPhotoUri,
+                            localLicenseDocUri = localLicenseDocUri,
+                            licenseDocMimeType = licenseDocMimeType,
+                            mobileVerified = mobileVerified,
+                            emailVerified = emailVerified
                         )
                     }
                 }
             }
             isSubmitting = false
-            result.onSuccess {
-                Toast.makeText(
-                    context,
-                    if (isEditMode) {
-                        pt(lang, "Updated successfully!", "విజయవంతంగా అప్‌డేట్ చేయబడింది!", "सफलतापूर्वक अपडेट हुआ!", "வெற்றிகரமாக புதுப்பிக்கப்பட்டது!", "ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ!", "¡Actualizado correctamente!")
-                    } else {
-                        pt(lang, "Submitted! Status: Pending admin approval.", "సబ్మిట్ చేయబడింది! స్థితి: అడ్మిన్ ఆమోదం పెండింగ్‌లో ఉంది.", "जमा हो गया! स्थिति: एडमिन स्वीकृति लंबित है।", "சமர்ப்பிக்கப்பட்டது! நிலை: நிர்வாக ஒப்புதல் நிலுவையில்.", "ಸಲ್ಲಿಸಲಾಗಿದೆ! ಸ್ಥಿತಿ: ಆಡ್ಮಿನ್ ಅನುಮೋದನೆ ಬಾಕಿ.", "¡Enviado! Pendiente de aprobación.")
-                    },
-                    Toast.LENGTH_LONG
-                ).show()
-                onSubmitted()
+            result.onSuccess { value ->
+                if (isEditMode) {
+                    Toast.makeText(
+                        context,
+                        pt(lang, "Updated successfully!", "విజయవంతంగా అప్‌డేట్ చేయబడింది!", "सफलतापूर्वक अपडेट हुआ!", "வெற்றிகரமாக புதுப்பிக்கப்பட்டது!", "ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ!", "¡Actualizado correctamente!"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    onSubmitted(null)
+                } else {
+                    onSubmitted(value as? PartnerSubmissionResult)
+                }
             }.onFailure { err ->
-                errorMsg = err.message ?: pt(lang, "Save failed. Try again.", "సేవ్ విఫలమైంది. మళ్లీ ప్రయత్నించండి.", "सहेजा नहीं जा सका। पुनः प्रयास करें।", "சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.", "ಉಳಿಸಲು ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "Error al guardar. Inténtalo de nuevo.")
+                errorMsg = if (err is DuplicatePartnerFieldException) {
+                    val fieldText = when (err.fieldKey) {
+                        "license" -> pt(lang, "license/registration number", "లైసెన్స్/రిజిస్ట్రేషన్ నంబర్", "लाइसेंस/पंजीकरण संख्या", "உரிம/பதிவு எண்", "ಪರವಾನಗಿ ಸಂಖ್ಯೆ", "número de licencia")
+                        "mobile" -> pt(lang, "mobile number", "మొబైల్ నంబర్", "मोबाइल नंबर", "மொபைல் எண்", "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "número móvil")
+                        else -> pt(lang, "email address", "ఇమెయిల్", "ईमेल पता", "மின்னஞ்சல்", "ಇಮೇಲ್", "correo electrónico")
+                    }
+                    pt(
+                        lang,
+                        "Already registered with this $fieldText.",
+                        "ఈ $fieldText తో ఇప్పటికే నమోదు అయింది.",
+                        "इस $fieldText से पहले ही पंजीकरण हो चुका है।",
+                        "இந்த $fieldText உடன் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது.",
+                        "ಈ $fieldText ನೊಂದಿಗೆ ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ.",
+                        "Ya está registrado con este $fieldText."
+                    )
+                } else {
+                    err.message ?: pt(lang, "Save failed. Try again.", "సేవ్ విఫలమైంది. మళ్లీ ప్రయత్నించండి.", "सहेजा नहीं जा सका। पुनः प्रयास करें।", "சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.", "ಉಳಿಸಲು ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "Error al guardar. Inténtalo de nuevo.")
+                }
             }
         }
     }
@@ -391,10 +448,42 @@ fun PartnerRegistrationFormScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = pt(lang, "Personal & Professional Details", "వ్యక్తిగత & వృత్తిపరమైన వివరాలు", "व्यक्तिगत और व्यावसायिक विवरण", "தனிப்பட்ட & தொழில்முறை விவரங்கள்", "ವೈಯಕ್ತಿಕ ಮತ್ತು ವೃತ್ತಿಪರ ವಿವರಗಳು", "Datos personales y profesionales"),
-                            style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = EmPalette.Deep.copy(alpha = 0.09f),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Person,
+                                        contentDescription = null,
+                                        tint = EmPalette.Deep,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = pt(lang, "Personal & Professional Details", "వ్యక్తిగత & వృత్తిపరమైన వివరాలు", "व्यक्तिगत और व्यावसायिक विवरण", "தனிப்பட்ட & தொழில்முறை விவரங்கள்", "ವೈಯಕ್ತಿಕ ಮತ್ತು ವೃತ್ತಿಪರ ವಿವರಗಳು", "Datos personales y profesionales"),
+                                style = partnerTextStyle(lang, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = EmPalette.Orange.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = pt(lang, "Step 1 of 1", "దశ 1 / 1", "चरण 1 / 1", "படி 1 / 1", "ಹಂತ 1 / 1", "Paso 1 de 1"),
+                                    style = partnerTextStyle(lang, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange, lineHeight = 14.sp),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                         PartnerProfilePhotoCard(
                             localPhotoUri = localPhotoUri,
                             existingPhotoUrl = existingPhotoUrl,
@@ -405,8 +494,41 @@ fun PartnerRegistrationFormScreen(
                             onPhotoError = { photoError = it }
                         )
                         PartnerTextField(ownerName, { ownerName = it }, pt(lang, "Owner / Contact Person Name *", "యజమాని / కాంటాక్ట్ పేరు *", "मालिक / संपर्क व्यक्ति का नाम *", "உரிமையாளர் / தொடர்பு பெயர் *", "ಮಾಲೀಕರು / ಸಂಪರ್ಕ ಹೆಸರು *", "Nombre del responsable *"), lang, testTag = "partner_owner_name_input")
-                        PartnerTextField(mobile, { mobile = it }, pt(lang, "Mobile Number *", "మొబైల్ నంబర్ *", "मोबाइल नंबर *", "மொபைல் எண் *", "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ *", "Número móvil *"), lang, keyboardType = KeyboardType.Phone, testTag = "partner_mobile_input")
-                        PartnerTextField(email, { email = it }, pt(lang, "Email *", "ఇమెయిల్ *", "ईमेल *", "மின்னஞ்சல் *", "ಇಮೇಲ್ *", "Correo electrónico *"), lang, keyboardType = KeyboardType.Email, testTag = "partner_email_input")
+                        PartnerTextField(
+                            value = mobile,
+                            onValueChange = {
+                                mobile = it
+                                mobileVerified = PartnerSecurityHelper.isPhoneCurrentlyVerified(it)
+                            },
+                            label = pt(lang, "Mobile Number *", "మొబైల్ నంబర్ *", "मोबाइल नंबर *", "மொபைல் எண் *", "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ *", "Número móvil *"),
+                            lang = lang,
+                            keyboardType = KeyboardType.Phone,
+                            testTag = "partner_mobile_input"
+                        )
+                        PartnerMobileOtpSection(
+                            mobile = mobile,
+                            country = country,
+                            isVerified = mobileVerified,
+                            lang = lang,
+                            onVerifiedChanged = { mobileVerified = it }
+                        )
+                        PartnerTextField(
+                            value = email,
+                            onValueChange = {
+                                email = it
+                                emailVerified = PartnerSecurityHelper.isEmailCurrentlyVerified(it)
+                            },
+                            label = pt(lang, "Email *", "ఇమెయిల్ *", "ईमेल *", "மின்னஞ்சல் *", "ಇಮೇಲ್ *", "Correo electrónico *"),
+                            lang = lang,
+                            keyboardType = KeyboardType.Email,
+                            testTag = "partner_email_input"
+                        )
+                        PartnerEmailVerifySection(
+                            email = email,
+                            isVerified = emailVerified,
+                            lang = lang,
+                            onVerifiedChanged = { emailVerified = it }
+                        )
                         PartnerCountryDropdown(country, { country = it }, lang)
                         PartnerTextField(city, { city = it }, pt(lang, "City *", "నగరం *", "शहर *", "நகரம் *", "ನಗರ *", "Ciudad *"), lang, testTag = "partner_city_input")
                         PartnerTextField(address, { address = it }, pt(lang, "Full Address *", "పూర్తి చిరునామా *", "पूरा पता *", "முழு முகவரி *", "ಪೂರ್ಣ ವಿಳಾಸ *", "Dirección completa *"), lang, singleLine = false, maxLines = 3, testTag = "partner_address_input")
@@ -570,6 +692,30 @@ fun PartnerRegistrationFormScreen(
             }
 
             if (!isEditMode) {
+                val docHeading = when (partnerType) {
+                    PartnerType.DOCTOR -> pt(lang, "Medical Registration Document *", "మెడికల్ రిజిస్ట్రేషన్ డాక్యుమెంట్ *", "मेडिकल पंजीकरण दस्तावेज़ *", "மருத்துவப் பதிவு ஆவணம் *", "ವೈದ್ಯಕೀಯ ನೋಂದಣಿ ದಾಖಲೆ *", "Documento de registro médico *")
+                    PartnerType.MEDICAL_STORE -> pt(lang, "Drug License Document *", "డ్రగ్ లైసెన్స్ డాక్యుమెంట్ *", "ड्रग लाइसेंस दस्तावेज़ *", "மருந்து உரிம ஆவணம் *", "ಡ್ರಗ್ ಲೈಸೆನ್ಸ್ ದಾಖಲೆ *", "Documento de licencia de farmacia *")
+                    PartnerType.DIAGNOSTIC_CENTER -> pt(lang, "Lab Registration Document *", "ల్యాబ్ రిజిస్ట్రేషన్ డాక్యుమెంట్ *", "लैब पंजीकरण दस्तावेज़ *", "ஆய்வக பதிவு ஆவணம் *", "ಲ್ಯಾಬ್ ನೋಂದಣಿ ದಾಖಲೆ *", "Documento de registro del lab *")
+                }
+                PartnerLicenseDocumentCard(
+                    heading = docHeading,
+                    selectedFileName = licenseDocName,
+                    docError = licenseDocError,
+                    lang = lang,
+                    onDocumentSelected = { uri, displayName, mimeType ->
+                        localLicenseDocUri = uri
+                        licenseDocName = displayName
+                        licenseDocMimeType = mimeType
+                        licenseDocError = null
+                    },
+                    onClearDocument = {
+                        localLicenseDocUri = null
+                        licenseDocName = null
+                        licenseDocError = null
+                    },
+                    onError = { licenseDocError = it }
+                )
+
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = EmPalette.White,
@@ -643,7 +789,7 @@ fun PartnerRegistrationFormScreen(
                     text = if (isEditMode) {
                         pt(lang, "Save Changes", "మార్పులు సేవ్ చేయండి", "बदलाव सहेजें", "மாற்றங்களைச் சேமி", "ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ", "Guardar cambios")
                     } else {
-                        pt(lang, "Submit Registration", "నమోదు సబ్మిట్ చేయండి", "पंजीकरण जमा करें", "பதிவைச் சமர்ப்பிக்கவும்", "ನೋಂದಣಿ ಸಲ್ಲಿಸಿ", "Enviar registro")
+                        pt(lang, "Submit for Approval", "ఆమోదం కోసం సమర్పించండి", "स्वीकृति के लिए जमा करें", "ஒப்புதலுக்குச் சமர்ப்பிக்கவும்", "ಅನುಮೋದನೆಗಾಗಿ ಸಲ್ಲಿಸಿ", "Enviar para aprobación")
                     },
                     style = partnerTextStyle(lang, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.White)
                 )

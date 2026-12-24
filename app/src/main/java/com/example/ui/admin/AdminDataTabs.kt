@@ -38,10 +38,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.ReportProblem
 import com.example.firebase.AdminBookingRecord
+import com.example.firebase.AdminLogRecord
 import com.example.firebase.AdminPartnerItem
 import com.example.firebase.AdminUserRecord
 import com.example.firebase.BookingStatus
+import com.example.firebase.DoctorReportRecord
 import com.example.firebase.PartnerStatus
 import com.example.utils.CountryMode
 
@@ -306,6 +310,11 @@ fun AdminMoreTab(
     allPartners: List<AdminPartnerItem>,
     allUsers: List<AdminUserRecord>,
     allBookings: List<AdminBookingRecord>,
+    doctorReports: List<DoctorReportRecord> = emptyList(),
+    adminLogs: List<AdminLogRecord> = emptyList(),
+    isBusy: Boolean = false,
+    onMarkReportReviewed: (DoctorReportRecord) -> Unit = {},
+    onDisableReportedDoctor: (DoctorReportRecord) -> Unit = {},
     onExitPanel: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
@@ -316,6 +325,199 @@ fun AdminMoreTab(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Doctor Reports section
+        val openReportsCount = doctorReports.count { it.status.equals("Open", ignoreCase = true) }
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = AdminPalette.White,
+            border = BorderStroke(1.dp, if (openReportsCount > 0) AdminPalette.Orange else AdminPalette.Border),
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ReportProblem,
+                            contentDescription = null,
+                            tint = AdminPalette.Orange
+                        )
+                        Text(
+                            text = "Doctor Reports (${doctorReports.size})",
+                            style = adminTextStyle(15.sp, FontWeight.Bold, AdminPalette.DarkGreen)
+                        )
+                    }
+                    if (openReportsCount > 0) {
+                        AdminPillBadge(
+                            text = "$openReportsCount Open",
+                            containerColor = AdminPalette.Orange,
+                            contentColor = AdminPalette.White
+                        )
+                    }
+                }
+
+                if (doctorReports.isEmpty()) {
+                    Text(
+                        text = "No doctor safety reports submitted by users.",
+                        style = adminTextStyle(12.5.sp, FontWeight.Normal, AdminPalette.DarkGreenMuted)
+                    )
+                } else {
+                    doctorReports.forEachIndexed { idx, report ->
+                        val isOpen = report.status.equals("Open", ignoreCase = true)
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = report.doctorName.ifBlank { "Doctor" },
+                                    style = adminTextStyle(14.sp, FontWeight.Bold, AdminPalette.DarkGreen),
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                AdminPillBadge(
+                                    text = report.status,
+                                    containerColor = if (isOpen) AdminPalette.OrangeSoft else AdminPalette.DarkGreenSoft,
+                                    contentColor = if (isOpen) AdminPalette.Orange else AdminPalette.DarkGreen
+                                )
+                            }
+                            Text(
+                                text = "Reason: ${report.reason}",
+                                style = adminTextStyle(12.5.sp, FontWeight.SemiBold, AdminPalette.DarkGreen)
+                            )
+                            if (report.details.isNotBlank()) {
+                                Text(
+                                    text = report.details,
+                                    style = adminTextStyle(12.sp, FontWeight.Normal, AdminPalette.DarkGreenMuted)
+                                )
+                            }
+                            Text(
+                                text = "Reported by: ${report.reporterName.ifBlank { "Patient" }} • Reg: ${report.doctorRegNo.ifBlank { "—" }}",
+                                style = adminTextStyle(11.sp, FontWeight.Medium, AdminPalette.DarkGreenMuted)
+                            )
+                            if (isOpen) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onDisableReportedDoctor(report) },
+                                        enabled = !isBusy,
+                                        border = BorderStroke(1.dp, AdminPalette.RejectRed),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Disable Doctor", style = adminTextStyle(12.sp, FontWeight.Bold, AdminPalette.RejectRed))
+                                    }
+                                    Button(
+                                        onClick = { onMarkReportReviewed(report) },
+                                        enabled = !isBusy,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AdminPalette.DarkGreen,
+                                            contentColor = AdminPalette.White
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Mark Reviewed", style = adminTextStyle(12.sp, FontWeight.Bold, AdminPalette.White))
+                                    }
+                                }
+                            }
+                        }
+                        if (idx < doctorReports.lastIndex) {
+                            HorizontalDivider(color = AdminPalette.Border, thickness = 0.8.dp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Admin Audit Logs section
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = AdminPalette.White,
+            border = BorderStroke(1.dp, AdminPalette.Border),
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.History,
+                        contentDescription = null,
+                        tint = AdminPalette.DarkGreen
+                    )
+                    Text(
+                        text = "Admin Audit Log (${adminLogs.size})",
+                        style = adminTextStyle(15.sp, FontWeight.Bold, AdminPalette.DarkGreen)
+                    )
+                }
+
+                if (adminLogs.isEmpty()) {
+                    Text(
+                        text = "Every approval, rejection, and moderation action is recorded here automatically.",
+                        style = adminTextStyle(12.5.sp, FontWeight.Normal, AdminPalette.DarkGreenMuted)
+                    )
+                } else {
+                    adminLogs.take(20).forEachIndexed { idx, log ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${log.action} • ${log.partnerName.ifBlank { "Partner" }}",
+                                    style = adminTextStyle(13.sp, FontWeight.Bold, AdminPalette.DarkGreen),
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${log.dateLabel} ${log.timeLabel}".trim(),
+                                    style = adminTextStyle(10.5.sp, FontWeight.Medium, AdminPalette.DarkGreenMuted)
+                                )
+                            }
+                            Text(
+                                text = "By: ${log.adminEmail.ifBlank { "Admin" }}",
+                                style = adminTextStyle(11.5.sp, FontWeight.Medium, AdminPalette.DarkGreenMuted)
+                            )
+                            if (log.reason.isNotBlank()) {
+                                Text(
+                                    text = "Reason: ${log.reason}",
+                                    style = adminTextStyle(11.5.sp, FontWeight.SemiBold, AdminPalette.Orange)
+                                )
+                            }
+                        }
+                        if (idx < adminLogs.take(20).lastIndex) {
+                            HorizontalDivider(color = AdminPalette.Border, thickness = 0.8.dp)
+                        }
+                    }
+                }
+            }
+        }
         // Regional Footprint (existing 6 countries only)
         Surface(
             shape = RoundedCornerShape(18.dp),

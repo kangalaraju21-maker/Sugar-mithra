@@ -26,16 +26,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,7 +75,9 @@ import kotlinx.coroutines.launch
 private object PhotoCardColors {
     val DarkGreen = Color(0xFF0B4D2E)
     val LightGreenBg = Color(0xFF0B4D2E).copy(alpha = 0.06f)
-    val Border = Color(0xFF0B4D2E).copy(alpha = 0.20f)
+    val InnerCircleBg = Color(0xFF0B4D2E).copy(alpha = 0.09f)
+    val Border = Color(0xFF0B4D2E).copy(alpha = 0.16f)
+    val DashedRing = Color(0xFF0B4D2E).copy(alpha = 0.42f)
     val Muted = Color(0xFF0B4D2E).copy(alpha = 0.72f)
     val Orange = Color(0xFFF97316)
     val Cream = Color(0xFFFFFDF0)
@@ -167,10 +170,12 @@ private fun InitialAvatarContent(
 }
 
 /**
- * Light-green profile photo upload card placed at the top of the Partner Registration form.
- * Supports Camera capture (with runtime CAMERA permission) and Gallery selection
- * (via zero-permission Android Photo Picker), 5 MB validation, EXIF-aware square crop,
- * preview, Change Photo label, and optional removal.
+ * Light-green profile photo upload card placed at the top of the
+ * "Personal & Professional Details" section, matching the attached layout:
+ * dashed circular avatar with person icon + dark green camera badge,
+ * "Add Profile Photo" heading, "Shown to patients after approval",
+ * image icon + "JPG, PNG up to 5 MB", and right-side pill outline
+ * "Add Photo" / "Change Photo" button with remove X when selected.
  */
 @Composable
 fun PartnerProfilePhotoCard(
@@ -291,7 +296,7 @@ fun PartnerProfilePhotoCard(
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             color = PhotoCardColors.LightGreenBg,
             border = BorderStroke(1.dp, PhotoCardColors.Border),
             modifier = Modifier.fillMaxWidth()
@@ -299,85 +304,113 @@ fun PartnerProfilePhotoCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Round profile photo circle with dashed border + camera badge + remove X
-                Box(modifier = Modifier.size(72.dp)) {
+                // Round profile photo circle with outer dashed ring + inner tinted circle + camera badge + X
+                Box(modifier = Modifier.size(78.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(68.dp)
+                            .size(74.dp)
                             .align(Alignment.Center)
                             .clip(CircleShape)
-                            .background(PhotoCardColors.White)
+                            .background(PhotoCardColors.White.copy(alpha = 0.85f))
                             .clickable(enabled = !isProcessing) { showSourceDialog = true }
                             .testTag("partner_photo_avatar_picker"),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isProcessing) {
-                            CircularProgressIndicator(
-                                color = PhotoCardColors.DarkGreen,
-                                strokeWidth = 2.5.dp,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        } else if (localPhotoUri != null) {
-                            SubcomposeAsyncImage(
-                                model = localPhotoUri,
-                                contentDescription = pt(lang, "Selected profile photo", "ఎంచుకున్న ప్రొఫైల్ ఫోటో", "चयनित प्रोफ़ाइल फ़ोटो", "தேர்ந்தெடுத்த புகைப்படம்", "ಆಯ್ಕೆ ಮಾಡಿದ ಫೋಟೋ", "Foto seleccionada"),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                            )
-                        } else if (existingPhotoUrl.startsWith("https://")) {
-                            SubcomposeAsyncImage(
-                                model = existingPhotoUrl,
-                                contentDescription = pt(lang, "Profile photo", "ప్రొఫైల్ ఫోటో", "प्रोफ़ाइल फ़ोटो", "சுயவிவரப் படம்", "ಪ್ರೊಫೈಲ್ ಫೋಟೋ", "Foto de perfil"),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = null,
-                                tint = PhotoCardColors.Muted,
-                                modifier = Modifier.size(34.dp)
-                            )
+                        // Inner circle / preview
+                        Box(
+                            modifier = Modifier
+                                .size(if (hasPhoto) 68.dp else 62.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (hasPhoto) PhotoCardColors.White else PhotoCardColors.InnerCircleBg
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isProcessing) {
+                                CircularProgressIndicator(
+                                    color = PhotoCardColors.DarkGreen,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            } else if (localPhotoUri != null) {
+                                SubcomposeAsyncImage(
+                                    model = localPhotoUri,
+                                    contentDescription = pt(
+                                        lang,
+                                        "Selected profile photo",
+                                        "ఎంచుకున్న ప్రొఫైల్ ఫోటో",
+                                        "चयनित प्रोफ़ाइल फ़ोटो",
+                                        "தேர்ந்தெடுத்த புகைப்படம்",
+                                        "ಆಯ್ಕೆ ಮಾಡಿದ ಫೋಟೋ",
+                                        "Foto seleccionada"
+                                    ),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
+                            } else if (existingPhotoUrl.startsWith("https://")) {
+                                SubcomposeAsyncImage(
+                                    model = existingPhotoUrl,
+                                    contentDescription = pt(
+                                        lang,
+                                        "Profile photo",
+                                        "ప్రొఫైల్ ఫోటో",
+                                        "प्रोफ़ाइल फ़ोटो",
+                                        "சுயவிவரப் படம்",
+                                        "ಪ್ರೊಫೈಲ್ ಫೋಟೋ",
+                                        "Foto de perfil"
+                                    ),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = null,
+                                    tint = PhotoCardColors.DarkGreen.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
                         }
 
-                        // Dashed border around the circle
+                        // Outer dashed ring (solid dark green once photo is picked)
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokePx = 1.6.dp.toPx()
+                            val strokePx = 1.5.dp.toPx()
                             drawCircle(
-                                color = if (hasPhoto) PhotoCardColors.DarkGreen else PhotoCardColors.DarkGreen.copy(alpha = 0.55f),
+                                color = if (hasPhoto) PhotoCardColors.DarkGreen else PhotoCardColors.DashedRing,
                                 radius = (size.minDimension - strokePx) / 2f,
                                 style = Stroke(
                                     width = strokePx,
-                                    pathEffect = if (hasPhoto) null else PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                                    pathEffect = if (hasPhoto) null else PathEffect.dashPathEffect(floatArrayOf(9f, 7f), 0f)
                                 )
                             )
                         }
                     }
 
-                    // Bottom-right dark green camera icon badge
+                    // Small dark green camera icon badge circle at bottom-right
                     Surface(
                         shape = CircleShape,
                         color = PhotoCardColors.DarkGreen,
-                        border = BorderStroke(1.5.dp, PhotoCardColors.White),
+                        border = BorderStroke(2.dp, PhotoCardColors.White),
+                        shadowElevation = 2.dp,
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(26.dp)
                             .align(Alignment.BottomEnd)
                             .offset(x = (-1).dp, y = (-1).dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.CameraAlt,
+                                imageVector = Icons.Outlined.PhotoCamera,
                                 contentDescription = null,
                                 tint = PhotoCardColors.White,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -410,10 +443,10 @@ fun PartnerProfilePhotoCard(
                     }
                 }
 
-                // Middle text stack
+                // Middle text stack + small image icon beside "JPG, PNG up to 5 MB"
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
                         text = pt(
@@ -427,7 +460,7 @@ fun PartnerProfilePhotoCard(
                         ),
                         style = partnerTextStyle(
                             lang = lang,
-                            fontSize = 14.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = PhotoCardColors.DarkGreen,
                             lineHeight = 19.sp
@@ -455,45 +488,56 @@ fun PartnerProfilePhotoCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = pt(
-                            lang = lang,
-                            en = "JPG, PNG up to 5 MB",
-                            te = "JPG, PNG గరిష్టంగా 5 MB",
-                            hi = "JPG, PNG अधिकतम 5 MB",
-                            ta = "JPG, PNG அதிகபட்சம் 5 MB",
-                            kn = "JPG, PNG ಗರಿಷ್ಠ 5 MB",
-                            es = "JPG, PNG hasta 5 MB"
-                        ),
-                        style = partnerTextStyle(
-                            lang = lang,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = PhotoCardColors.Muted,
-                            lineHeight = 14.sp
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Image,
+                            contentDescription = null,
+                            tint = PhotoCardColors.Muted,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = pt(
+                                lang = lang,
+                                en = "JPG, PNG up to 5 MB",
+                                te = "JPG, PNG గరిష్టంగా 5 MB",
+                                hi = "JPG, PNG अधिकतम 5 MB",
+                                ta = "JPG, PNG அதிகபட்சம் 5 MB",
+                                kn = "JPG, PNG ಗರಿಷ್ಠ 5 MB",
+                                es = "JPG, PNG hasta 5 MB"
+                            ),
+                            style = partnerTextStyle(
+                                lang = lang,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = PhotoCardColors.Muted,
+                                lineHeight = 14.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
-                // Right-side outline button ("Add Photo" / "Change Photo")
+                // Right-side pill outline button ("Add Photo" / "Change Photo")
                 OutlinedButton(
                     onClick = { showSourceDialog = true },
                     enabled = !isProcessing,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(999.dp),
                     border = BorderStroke(1.2.dp, PhotoCardColors.DarkGreen),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = PhotoCardColors.White,
                         contentColor = PhotoCardColors.DarkGreen
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("partner_add_photo_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.CameraAlt,
+                        imageVector = Icons.Outlined.PhotoCamera,
                         contentDescription = null,
                         tint = PhotoCardColors.DarkGreen,
                         modifier = Modifier.size(15.dp)
@@ -507,12 +551,13 @@ fun PartnerProfilePhotoCard(
                         },
                         style = partnerTextStyle(
                             lang = lang,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = PhotoCardColors.DarkGreen,
-                            lineHeight = 15.sp
+                            lineHeight = 14.sp
                         ),
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
