@@ -181,6 +181,20 @@ fun PartnerHubScreen(
             )
             return
         }
+        selectedTypeForNew == PartnerType.DOCTOR -> {
+            DoctorPartnerRegistrationScreen(
+                lang = lang,
+                defaultCountry = defaultCountry,
+                repository = repository,
+                onBack = { selectedTypeForNew = null },
+                onSubmitted = { result ->
+                    selectedTypeForNew = null
+                    submittedTrackMode = false
+                    submittedApplication = result
+                }
+            )
+            return
+        }
         selectedTypeForNew != null -> {
             PartnerRegistrationFormScreen(
                 partnerType = selectedTypeForNew!!,

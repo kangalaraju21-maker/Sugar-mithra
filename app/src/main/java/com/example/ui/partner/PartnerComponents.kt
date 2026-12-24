@@ -238,17 +238,21 @@ fun PartnerTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
     maxLines: Int = if (singleLine) 1 else 3,
+    trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     testTag: String = ""
 ) {
+    val darkGreen = Color(0xFF0B4D2E)
+    val orange = Color(0xFFF97316)
+    val border = darkGreen.copy(alpha = 0.16f)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = label,
             style = partnerTextStyle(
                 lang = lang,
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = EmPalette.Deep,
-                lineHeight = 19.sp
+                color = darkGreen,
+                lineHeight = 18.sp
             )
         )
         OutlinedTextField(
@@ -258,7 +262,7 @@ fun PartnerTextField(
                 lang = lang,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Medium,
-                color = EmPalette.Ink,
+                color = darkGreen,
                 lineHeight = 20.sp
             ),
             placeholder = if (placeholder.isNotBlank()) {
@@ -268,9 +272,19 @@ fun PartnerTextField(
                         style = partnerTextStyle(
                             lang = lang,
                             fontSize = 13.5.sp,
-                            color = EmPalette.Muted,
+                            color = darkGreen.copy(alpha = 0.45f),
                             lineHeight = 19.sp
                         )
+                    )
+                }
+            } else null,
+            trailingIcon = if (trailingIcon != null) {
+                {
+                    Icon(
+                        imageVector = trailingIcon,
+                        contentDescription = null,
+                        tint = darkGreen.copy(alpha = 0.55f),
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             } else null,
@@ -279,13 +293,13 @@ fun PartnerTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = EmPalette.Deep,
-                unfocusedBorderColor = EmPalette.Border,
-                focusedContainerColor = EmPalette.White,
-                unfocusedContainerColor = EmPalette.White,
-                focusedTextColor = EmPalette.Ink,
-                unfocusedTextColor = EmPalette.Ink,
-                cursorColor = EmPalette.Orange
+                focusedBorderColor = darkGreen,
+                unfocusedBorderColor = border,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White,
+                focusedTextColor = darkGreen,
+                unfocusedTextColor = darkGreen,
+                cursorColor = orange
             ),
             modifier = Modifier
                 .fillMaxWidth()

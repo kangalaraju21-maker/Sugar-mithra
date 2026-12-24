@@ -24,9 +24,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -50,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.firebase.DuplicatePartnerFieldException
@@ -62,7 +77,6 @@ import com.example.firebase.PartnerSecurityHelper
 import com.example.firebase.PartnerSubmissionResult
 import com.example.firebase.PartnerType
 import com.example.firebase.partnerCurrencySymbol
-import com.example.ui.sahayam.EmPalette
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
 import kotlinx.coroutines.launch
@@ -87,6 +101,7 @@ fun PartnerRegistrationFormScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isEditMode = editingDoctor != null || editingStore != null || editingLab != null
+    var showHelpDialog by remember { mutableStateOf(false) }
 
     var ownerName by remember {
         mutableStateOf(editingDoctor?.ownerName ?: editingStore?.ownerName ?: editingLab?.ownerName ?: defaultName)
@@ -181,22 +196,10 @@ fun PartnerRegistrationFormScreen(
 
     val currSym = partnerCurrencySymbol(country.code)
 
-    val titleText = when (partnerType) {
-        PartnerType.DOCTOR -> if (isEditMode) {
-            pt(lang, "Edit Doctor Fees & Timings", "డాక్టర్ ఫీజులు & సమయాలు మార్చండి", "डॉक्टर शुल्क और समय बदलें", "மருத்துவர் கட்டணம் & நேரம்", "ವೈದ್ಯರ ಶುಲ್ಕ ಮತ್ತು ಸಮಯ", "Editar tarifas y horarios")
-        } else {
-            pt(lang, "Doctor Registration", "డాక్టర్ నమోదు", "डॉक्टर पंजीकरण", "மருத்துவர் பதிவு", "ವೈದ್ಯರ ನೋಂದಣಿ", "Registro de médico")
-        }
-        PartnerType.MEDICAL_STORE -> if (isEditMode) {
-            pt(lang, "Edit Store Charges & Timings", "స్టోర్ ఛార్జీలు & సమయాలు మార్చండి", "स्टोर शुल्क और समय बदलें", "மருந்தகக் கட்டணம் & நேரம்", "ಸ್ಟೋರ್ ಶುಲ್ಕ ಮತ್ತು ಸಮಯ", "Editar farmacia y horarios")
-        } else {
-            pt(lang, "Medical Store Registration", "మెడికల్ స్టోర్ నమోదు", "मेडिकल स्टोर पंजीकरण", "மருந்தகப் பதிவு", "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ನೋಂದಣಿ", "Registro de farmacia")
-        }
-        PartnerType.DIAGNOSTIC_CENTER -> if (isEditMode) {
-            pt(lang, "Edit Lab Tests & Prices", "ల్యాబ్ పరీక్షలు & ధరలు మార్చండి", "लैब जांच और शुल्क बदलें", "ஆய்வக சோதனை & கட்டணம்", "ಲ್ಯಾಬ್ ಪರೀಕ್ಷೆ ಮತ್ತು ಬೆಲೆ", "Editar pruebas y precios")
-        } else {
-            pt(lang, "Diagnostic Center Registration", "డయాగ్నస్టిక్ సెంటర్ నమోదు", "डायग्नोस्टिक सेंटर पंजीकरण", "பரிசோதனை மையப் பதிவு", "ಲ್ಯಾಬ್ ಕೇಂದ್ರ ನೋಂದಣಿ", "Registro de laboratorio")
-        }
+    val editTitleText = when (partnerType) {
+        PartnerType.DOCTOR -> pt(lang, "Edit Doctor Fees & Timings", "డాక్టర్ ఫీజులు & సమయాలు మార్చండి", "डॉक्टर शुल्क और समय बदलें", "மருத்துவர் கட்டணம் & நேரம்", "ವೈದ್ಯರ ಶುಲ್ಕ ಮತ್ತು ಸಮಯ", "Editar tarifas y horarios")
+        PartnerType.MEDICAL_STORE -> pt(lang, "Edit Store Charges & Timings", "స్టోర్ ఛార్జీలు & సమయాలు మార్చండి", "स्टोर शुल्क और समय बदलें", "மருந்தகக் கட்டணம் & நேரம்", "ಸ್ಟೋರ್ ಶುಲ್ಕ ಮತ್ತು ಸಮಯ", "Editar farmacia y horarios")
+        PartnerType.DIAGNOSTIC_CENTER -> pt(lang, "Edit Lab Tests & Prices", "ల్యాబ్ పరీక్షలు & ధరలు మార్చండి", "लैब जांच और शुल्क बदलें", "ஆய்வக சோதனை & கட்டணம்", "ಲ್ಯಾಬ್ ಪರೀಕ್ಷೆ ಮತ್ತು ಬೆಲೆ", "Editar pruebas y precios")
     }
 
     val homeServiceLabel = when (partnerType) {
@@ -414,76 +417,65 @@ fun PartnerRegistrationFormScreen(
         }
     }
 
+    val licenseCardTitle = when (partnerType) {
+        PartnerType.DOCTOR -> pt(lang, "Clinic & License Information", "క్లినిక్ & లైసెన్స్ వివరాలు", "क्लिनिक और लाइसेंस जानकारी", "கிளினிக் & உரிம விவரம்", "ಕ್ಲಿನಿಕ್ & ಪರವಾನಗಿ ಮಾಹಿತಿ", "Clínica y licencia")
+        PartnerType.MEDICAL_STORE -> pt(lang, "Store & License Information", "స్టోర్ & లైసెన్స్ వివరాలు", "स्टोर और लाइसेंस जानकारी", "மருந்தகம் & உரிம விவரம்", "ಸ್ಟೋರ್ & ಪರವಾನಗಿ ಮಾಹಿತಿ", "Farmacia y licencia")
+        PartnerType.DIAGNOSTIC_CENTER -> pt(lang, "Lab & License Information", "ల్యాబ్ & లైసెన్స్ వివరాలు", "लैब और लाइसेंस जानकारी", "ஆய்வகம் & உரிம விவரம்", "ಲ್ಯಾಬ್ & ಪರವಾನಗಿ ಮಾಹಿತಿ", "Laboratorio y licencia")
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(EmPalette.MintBg)
+            .background(RegColors.Cream)
             .navigationBarsPadding()
             .testTag("partner_registration_form")
     ) {
-        PartnerTopHeader(
-            title = titleText,
-            subtitle = if (isEditMode) {
-                pt(lang, "Update your prices, timings & availability", "మీ ధరలు, సమయాలు & అందుబాటు మార్చుకోండి", "अपने शुल्क, समय और उपलब्धता बदलें", "கட்டணம், நேரம் & கிடைப்பைப் புதுப்பிக்கவும்", "ಬೆಲೆ, ಸಮಯ & ಲಭ್ಯತೆ ನವೀಕರಿಸಿ", "Actualiza tus precios y horarios")
-            } else {
-                pt(lang, "Saved as Pending until Admin approves", "అడ్మిన్ ఆమోదించే వరకు పెండింగ్‌గా ఉంటుంది", "एडमिन स्वीकृति तक लंबित रहेगा", "நிர்வாக ஒப்புதல் வரை நிலுவையில் இருக்கும்", "ಆಡ್ಮಿನ್ ಅನುಮೋದನೆಯವರೆಗೆ ಬಾಕಿಯಿರುತ್ತದೆ", "Queda pendiente hasta su aprobación")
-            },
-            lang = lang,
-            onBack = onBack
-        )
+        if (isEditMode) {
+            PartnerTopHeader(
+                title = editTitleText,
+                subtitle = pt(lang, "Update your prices, timings & availability", "మీ ధరలు, సమయాలు & అందుబాటు మార్చుకోండి", "अपने शुल्क, समय और उपलब्धता बदलें", "கட்டணம், நேரம் & கிடைப்பைப் புதுப்பிக்கவும்", "ಬೆಲೆ, ಸಮಯ & ಲಭ್ಯತೆ ನವೀಕರಿಸಿ", "Actualiza tus precios y horarios"),
+                lang = lang,
+                onBack = onBack
+            )
+        } else {
+            PartnerRegistrationTopBar(
+                lang = lang,
+                onBack = onBack,
+                onHelp = { showHelpDialog = true }
+            )
+        }
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (!isEditMode) {
+                PartnerRegistrationHeadingRow(lang = lang)
+                SelectedPartnerTypeCard(partnerType = partnerType, lang = lang)
+                PartnerRegistrationStepper(lang = lang)
+
+                // Card 1: Personal & Professional Details
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = EmPalette.White,
-                    border = BorderStroke(1.dp, EmPalette.Border),
+                    shape = RoundedCornerShape(18.dp),
+                    color = RegColors.White,
+                    border = BorderStroke(1.dp, RegColors.Border),
                     shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = EmPalette.Deep.copy(alpha = 0.09f),
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Person,
-                                        contentDescription = null,
-                                        tint = EmPalette.Deep,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = pt(lang, "Personal & Professional Details", "వ్యక్తిగత & వృత్తిపరమైన వివరాలు", "व्यक्तिगत और व्यावसायिक विवरण", "தனிப்பட்ட & தொழில்முறை விவரங்கள்", "ವೈಯಕ್ತಿಕ ಮತ್ತು ವೃತ್ತಿಪರ ವಿವರಗಳು", "Datos personales y profesionales"),
-                                style = partnerTextStyle(lang, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = EmPalette.Orange.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = pt(lang, "Step 1 of 1", "దశ 1 / 1", "चरण 1 / 1", "படி 1 / 1", "ಹಂತ 1 / 1", "Paso 1 de 1"),
-                                    style = partnerTextStyle(lang, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange, lineHeight = 14.sp),
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        PartnerSectionHeaderRow(
+                            icon = Icons.Outlined.Person,
+                            title = pt(lang, "Personal & Professional Details", "వ్యక్తిగత & వృత్తిపరమైన వివరాలు", "व्यक्तिगत और व्यावसायिक विवरण", "தனிப்பட்ட & தொழில்முறை விவரங்கள்", "ವೈಯಕ್ತಿಕ ಮತ್ತು ವೃತ್ತಿಪರ ವಿವರಗಳು", "Datos personales y profesionales"),
+                            lang = lang,
+                            badgeText = pt(lang, "Step 1 of 1", "దశ 1 / 1", "चरण 1 / 1", "படி 1 / 1", "ಹಂತ 1 / 1", "Paso 1 de 1")
+                        )
+
                         PartnerProfilePhotoCard(
                             localPhotoUri = localPhotoUri,
                             existingPhotoUrl = existingPhotoUrl,
@@ -493,7 +485,16 @@ fun PartnerRegistrationFormScreen(
                             onClearExistingPhoto = { existingPhotoUrl = "" },
                             onPhotoError = { photoError = it }
                         )
-                        PartnerTextField(ownerName, { ownerName = it }, pt(lang, "Owner / Contact Person Name *", "యజమాని / కాంటాక్ట్ పేరు *", "मालिक / संपर्क व्यक्ति का नाम *", "உரிமையாளர் / தொடர்பு பெயர் *", "ಮಾಲೀಕರು / ಸಂಪರ್ಕ ಹೆಸರು *", "Nombre del responsable *"), lang, testTag = "partner_owner_name_input")
+
+                        PartnerTextField(
+                            value = ownerName,
+                            onValueChange = { ownerName = it },
+                            label = pt(lang, "Full Name *", "పూర్తి పేరు *", "पूरा नाम *", "முழுப் பெயர் *", "ಪೂರ್ಣ ಹೆಸರು *", "Nombre completo *"),
+                            lang = lang,
+                            trailingIcon = Icons.Outlined.Person,
+                            testTag = "partner_owner_name_input"
+                        )
+
                         PartnerTextField(
                             value = mobile,
                             onValueChange = {
@@ -503,8 +504,10 @@ fun PartnerRegistrationFormScreen(
                             label = pt(lang, "Mobile Number *", "మొబైల్ నంబర్ *", "मोबाइल नंबर *", "மொபைல் எண் *", "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ *", "Número móvil *"),
                             lang = lang,
                             keyboardType = KeyboardType.Phone,
+                            trailingIcon = Icons.Outlined.Phone,
                             testTag = "partner_mobile_input"
                         )
+
                         PartnerMobileOtpSection(
                             mobile = mobile,
                             country = country,
@@ -512,89 +515,239 @@ fun PartnerRegistrationFormScreen(
                             lang = lang,
                             onVerifiedChanged = { mobileVerified = it }
                         )
+
                         PartnerTextField(
                             value = email,
                             onValueChange = {
                                 email = it
                                 emailVerified = PartnerSecurityHelper.isEmailCurrentlyVerified(it)
                             },
-                            label = pt(lang, "Email *", "ఇమెయిల్ *", "ईमेल *", "மின்னஞ்சல் *", "ಇಮೇಲ್ *", "Correo electrónico *"),
+                            label = pt(lang, "Email Address *", "ఇమెయిల్ చిరునామా *", "ईमेल पता *", "மின்னஞ்சல் முகவரி *", "ಇಮೇಲ್ ವಿಳಾಸ *", "Correo electrónico *"),
                             lang = lang,
                             keyboardType = KeyboardType.Email,
+                            trailingIcon = Icons.Outlined.Email,
                             testTag = "partner_email_input"
                         )
+
                         PartnerEmailVerifySection(
                             email = email,
                             isVerified = emailVerified,
                             lang = lang,
                             onVerifiedChanged = { emailVerified = it }
                         )
-                        PartnerCountryDropdown(country, { country = it }, lang)
-                        PartnerTextField(city, { city = it }, pt(lang, "City *", "నగరం *", "शहर *", "நகரம் *", "ನಗರ *", "Ciudad *"), lang, testTag = "partner_city_input")
-                        PartnerTextField(address, { address = it }, pt(lang, "Full Address *", "పూర్తి చిరునామా *", "पूरा पता *", "முழு முகவரி *", "ಪೂರ್ಣ ವಿಳಾಸ *", "Dirección completa *"), lang, singleLine = false, maxLines = 3, testTag = "partner_address_input")
+
+                        if (partnerType == PartnerType.DOCTOR) {
+                            PartnerTextField(
+                                value = qualification,
+                                onValueChange = { qualification = it },
+                                label = pt(lang, "Qualification *", "అర్హత *", "योग्यता *", "தகுதி *", "ವಿದ್ಯಾರ್ಹತೆ *", "Título *"),
+                                lang = lang,
+                                placeholder = "MBBS, MD",
+                                trailingIcon = Icons.Outlined.School,
+                                testTag = "doctor_qualification_input"
+                            )
+                            PartnerTextField(
+                                value = speciality,
+                                onValueChange = { speciality = it },
+                                label = pt(lang, "Specialization *", "స్పెషలైజేషన్ *", "विशेषज्ञता *", "சிறப்பு *", "ವಿಶೇಷತೆ *", "Especialidad *"),
+                                lang = lang,
+                                placeholder = pt(lang, "Diabetologist, Cardiologist", "డయాబెటాలజిస్ట్", "मधुमेह विशेषज्ञ", "சர்க்கரை நோய் நிபுணர்", "ಮಧುಮೇಹ ತಜ್ಞರು", "Diabetólogo, Cardiólogo"),
+                                trailingIcon = Icons.Outlined.MedicalServices,
+                                testTag = "doctor_speciality_input"
+                            )
+                        }
                     }
                 }
             }
 
+            // Card 2: Clinic / Store / Lab & License Information (always shown; condensed in edit mode)
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = EmPalette.White,
-                border = BorderStroke(1.dp, EmPalette.Border),
+                shape = RoundedCornerShape(18.dp),
+                color = RegColors.White,
+                border = BorderStroke(1.dp, RegColors.Border),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = pt(lang, "Timings & Home Service", "సమయాలు & హోమ్ సర్వీస్", "समय और होम सेवा", "நேரம் & வீட்டுச் சேவை", "ಸಮಯ & ಮನೆ ಸೇವೆ", "Horarios y domicilio"),
-                        style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    PartnerSectionHeaderRow(
+                        icon = Icons.Outlined.VerifiedUser,
+                        title = licenseCardTitle,
+                        lang = lang,
+                        showTrailingCheck = !isEditMode
                     )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PartnerTextField(openingTime, { openingTime = it }, pt(lang, "Opening Time *", "తెరిచే సమయం *", "खुलने का समय *", "திறக்கும் நேரம் *", "ತೆರೆಯುವ ಸಮಯ *", "Apertura *"), lang, placeholder = "09:00 AM", modifier = Modifier.weight(1f), testTag = "partner_open_time_input")
-                        PartnerTextField(closingTime, { closingTime = it }, pt(lang, "Closing Time *", "మూసే సమయం *", "बंद होने का समय *", "மூடும் நேரம் *", "ಮುಚ್ಚುವ ಸಮಯ *", "Cierre *"), lang, placeholder = "08:00 PM", modifier = Modifier.weight(1f), testTag = "partner_close_time_input")
-                    }
-                    PartnerYesNoToggle(homeServiceLabel, homeService, { homeService = it }, lang, testTagPrefix = "partner_home_service")
-                }
-            }
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = EmPalette.White,
-                border = BorderStroke(1.dp, EmPalette.Border),
-                shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!isEditMode) {
+                        when (partnerType) {
+                            PartnerType.DOCTOR -> {
+                                PartnerTextField(
+                                    value = registrationNumber,
+                                    onValueChange = { registrationNumber = it },
+                                    label = pt(lang, "Registration / License No. *", "మెడికల్ రిజిస్ట్రేషన్ నంబర్ *", "मेडिकल पंजीकरण संख्या *", "மருத்துவப் பதிவு எண் *", "ವೈದ್ಯಕೀಯ ನೋಂದಣಿ ಸಂಖ್ಯೆ *", "N.º de registro médico *"),
+                                    lang = lang,
+                                    trailingIcon = Icons.Outlined.Description,
+                                    testTag = "doctor_reg_no_input"
+                                )
+                            }
+                            PartnerType.MEDICAL_STORE -> {
+                                PartnerTextField(
+                                    value = storeName,
+                                    onValueChange = { storeName = it },
+                                    label = pt(lang, "Store Name *", "స్టోర్ పేరు *", "स्टोर का नाम *", "மருந்தகப் பெயர் *", "ಸ್ಟೋರ್ ಹೆಸರು *", "Nombre de la farmacia *"),
+                                    lang = lang,
+                                    trailingIcon = Icons.Outlined.Storefront,
+                                    testTag = "store_name_input"
+                                )
+                                PartnerTextField(
+                                    value = drugLicenseNumber,
+                                    onValueChange = { drugLicenseNumber = it },
+                                    label = pt(lang, "Drug License Number *", "డ్రగ్ లైసెన్స్ నంబర్ *", "ड्रग लाइसेंस नंबर *", "மருந்து உரிம எண் *", "ಡ್ರಗ್ ಲೈಸೆನ್ಸ್ ಸಂಖ್ಯೆ *", "N.º de licencia *"),
+                                    lang = lang,
+                                    trailingIcon = Icons.Outlined.Description,
+                                    testTag = "store_license_input"
+                                )
+                            }
+                            PartnerType.DIAGNOSTIC_CENTER -> {
+                                PartnerTextField(
+                                    value = centerName,
+                                    onValueChange = { centerName = it },
+                                    label = pt(lang, "Center Name *", "సెంటర్ పేరు *", "केंद्र का नाम *", "மையத்தின் பெயர் *", "ಕೇಂದ್ರದ ಹೆಸರು *", "Nombre del centro *"),
+                                    lang = lang,
+                                    trailingIcon = Icons.Outlined.Science,
+                                    testTag = "lab_name_input"
+                                )
+                                PartnerTextField(
+                                    value = labRegNumber,
+                                    onValueChange = { labRegNumber = it },
+                                    label = pt(lang, "Lab Registration Number *", "ల్యాబ్ రిజిస్ట్రేషన్ నంబర్ *", "लैब पंजीकरण संख्या *", "ஆய்வக பதிவு எண் *", "ಲ್ಯಾಬ್ ನೋಂದಣಿ ಸಂಖ್ಯೆ *", "N.º de registro *"),
+                                    lang = lang,
+                                    trailingIcon = Icons.Outlined.Description,
+                                    testTag = "lab_reg_no_input"
+                                )
+                            }
+                        }
+
+                        PartnerCountryDropdown(country, { country = it }, lang)
+
+                        PartnerTextField(
+                            value = city,
+                            onValueChange = { city = it },
+                            label = pt(lang, "City *", "నగరం *", "शहर *", "நகரம் *", "ನಗರ *", "Ciudad *"),
+                            lang = lang,
+                            trailingIcon = Icons.Outlined.LocationOn,
+                            testTag = "partner_city_input"
+                        )
+
+                        PartnerTextField(
+                            value = address,
+                            onValueChange = { address = it },
+                            label = pt(lang, "Full Address *", "పూర్తి చిరునామా *", "पूरा पता *", "முழு முகவரி *", "ಪೂರ್ಣ ವಿಳಾಸ *", "Dirección completa *"),
+                            lang = lang,
+                            singleLine = false,
+                            maxLines = 3,
+                            trailingIcon = Icons.Outlined.LocationOn,
+                            testTag = "partner_address_input"
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        PartnerTextField(
+                            value = openingTime,
+                            onValueChange = { openingTime = it },
+                            label = pt(lang, "Opening Time *", "తెరిచే సమయం *", "खुलने का समय *", "திறக்கும் நேரம் *", "ತೆರೆಯುವ ಸಮಯ *", "Apertura *"),
+                            lang = lang,
+                            placeholder = "09:00 AM",
+                            trailingIcon = Icons.Outlined.Schedule,
+                            modifier = Modifier.weight(1f),
+                            testTag = "partner_open_time_input"
+                        )
+                        PartnerTextField(
+                            value = closingTime,
+                            onValueChange = { closingTime = it },
+                            label = pt(lang, "Closing Time *", "మూసే సమయం *", "बंद होने का समय *", "மூடும் நேரம் *", "ಮುಚ್ಚುವ ಸಮಯ *", "Cierre *"),
+                            lang = lang,
+                            placeholder = "08:00 PM",
+                            trailingIcon = Icons.Outlined.Schedule,
+                            modifier = Modifier.weight(1f),
+                            testTag = "partner_close_time_input"
+                        )
+                    }
+
+                    PartnerYesNoToggle(homeServiceLabel, homeService, { homeService = it }, lang, testTagPrefix = "partner_home_service")
+
                     when (partnerType) {
                         PartnerType.DOCTOR -> {
-                            Text(
-                                text = pt(lang, "Doctor Details & Fees", "డాక్టర్ వివరాలు & ఫీజులు", "डॉक्टर विवरण और शुल्क", "மருத்துவர் விவரம் & கட்டணம்", "ವೈದ್ಯರ ವಿವರ ಮತ್ತು ಶುಲ್ಕ", "Datos y tarifas médicas"),
-                                style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
-                            )
-                            if (!isEditMode) {
-                                PartnerTextField(speciality, { speciality = it }, pt(lang, "Speciality *", "స్పెషాలిటీ *", "विशेषज्ञता *", "சிறப்பு *", "ವಿಶೇಷತೆ *", "Especialidad *"), lang, placeholder = pt(lang, "Diabetologist, Cardiologist", "డయాబెటాలజిస్ట్", "मधुमेह विशेषज्ञ", "சர்க்கரை நோய் நிபுணர்", "ಮಧುಮೇಹ ತಜ್ಞರು", "Diabetólogo, Cardiólogo"), testTag = "doctor_speciality_input")
-                                PartnerTextField(qualification, { qualification = it }, pt(lang, "Qualification *", "అర్హత *", "योग्यता *", "தகுதி *", "ವಿದ್ಯಾರ್ಹತೆ *", "Título *"), lang, placeholder = "MBBS, MD", testTag = "doctor_qualification_input")
-                                PartnerTextField(registrationNumber, { registrationNumber = it }, pt(lang, "Medical Registration Number *", "మెడికల్ రిజిస్ట్రేషన్ నంబర్ *", "मेडिकल पंजीकरण संख्या *", "மருத்துவப் பதிவு எண் *", "ವೈದ್ಯಕೀಯ ನೋಂದಣಿ ಸಂಖ್ಯೆ *", "N.º de registro médico *"), lang, testTag = "doctor_reg_no_input")
-                            }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PartnerTextField(clinicFeeText, { clinicFeeText = it.filter { ch -> ch.isDigit() || ch == '.' } }, pt(lang, "Clinic Fee ($currSym) *", "క్లినిక్ ఫీజు ($currSym) *", "क्लिनिक शुल्क ($currSym) *", "நேரடி கட்டணம் ($currSym) *", "ಕ್ಲಿನಿಕ್ ಶುಲ್ಕ ($currSym) *", "Clínica ($currSym) *"), lang, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f), testTag = "doctor_clinic_fee_input")
-                                PartnerTextField(videoFeeText, { videoFeeText = it.filter { ch -> ch.isDigit() || ch == '.' } }, pt(lang, "Video Fee ($currSym) *", "వీడియో ఫీజు ($currSym) *", "वीडियो शुल्क ($currSym) *", "வீடியோ கட்டணம் ($currSym) *", "ವೀಡಿಯೊ ಶುಲ್ಕ ($currSym) *", "Video ($currSym) *"), lang, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f), testTag = "doctor_video_fee_input")
+                                PartnerTextField(
+                                    value = clinicFeeText,
+                                    onValueChange = { clinicFeeText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                    label = pt(lang, "Clinic Fee ($currSym) *", "క్లినిక్ ఫీజు ($currSym) *", "क्लिनिक शुल्क ($currSym) *", "நேரடி கட்டணம் ($currSym) *", "ಕ್ಲಿನಿಕ್ ಶುಲ್ಕ ($currSym) *", "Clínica ($currSym) *"),
+                                    lang = lang,
+                                    keyboardType = KeyboardType.Decimal,
+                                    trailingIcon = Icons.Outlined.Payments,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "doctor_clinic_fee_input"
+                                )
+                                PartnerTextField(
+                                    value = videoFeeText,
+                                    onValueChange = { videoFeeText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                    label = pt(lang, "Video Fee ($currSym) *", "వీడియో ఫీజు ($currSym) *", "वीडियो शुल्क ($currSym) *", "வீடியோ கட்டணம் ($currSym) *", "ವೀಡಿಯೊ ಶುಲ್ಕ ($currSym) *", "Video ($currSym) *"),
+                                    lang = lang,
+                                    keyboardType = KeyboardType.Decimal,
+                                    trailingIcon = Icons.Outlined.Payments,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "doctor_video_fee_input"
+                                )
                             }
-                            PartnerTextField(availableDays, { availableDays = it }, pt(lang, "Available Days *", "అందుబాటులో ఉండే రోజులు *", "उपलब्ध दिन *", "கிடைக்கும் நாட்கள் *", "ಲಭ್ಯವಿರುವ ದಿನಗಳು *", "Días disponibles *"), lang, placeholder = "Mon - Sat", testTag = "doctor_days_input")
-                            PartnerTextField(timeSlots, { timeSlots = it }, pt(lang, "Time Slots *", "టైమ్ స్లాట్లు *", "समय स्लॉट *", "நேரங்கள் *", "ಸಮಯ ಸ್ಲಾಟ್‌ಗಳು *", "Horarios *"), lang, placeholder = "09:30 AM, 11:30 AM, 05:00 PM", singleLine = false, maxLines = 2, testTag = "doctor_slots_input")
+                            PartnerTextField(
+                                value = availableDays,
+                                onValueChange = { availableDays = it },
+                                label = pt(lang, "Available Days *", "అందుబాటులో ఉండే రోజులు *", "उपलब्ध दिन *", "கிடைக்கும் நாட்கள் *", "ಲಭ್ಯವಿರುವ ದಿನಗಳು *", "Días disponibles *"),
+                                lang = lang,
+                                placeholder = "Mon - Sat",
+                                trailingIcon = Icons.Outlined.CalendarMonth,
+                                testTag = "doctor_days_input"
+                            )
+                            PartnerTextField(
+                                value = timeSlots,
+                                onValueChange = { timeSlots = it },
+                                label = pt(lang, "Time Slots *", "టైమ్ స్లాట్లు *", "समय स्लॉट *", "நேரங்கள் *", "ಸಮಯ ಸ್ಲಾಟ್‌ಗಳು *", "Horarios *"),
+                                lang = lang,
+                                placeholder = "09:30 AM, 11:30 AM, 05:00 PM",
+                                singleLine = false,
+                                maxLines = 2,
+                                trailingIcon = Icons.Outlined.Schedule,
+                                testTag = "doctor_slots_input"
+                            )
                         }
 
                         PartnerType.MEDICAL_STORE -> {
-                            Text(
-                                text = pt(lang, "Medical Store Details", "మెడికల్ స్టోర్ వివరాలు", "मेडिकल स्टोर विवरण", "மருந்தக விவரங்கள்", "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ವಿವರಗಳು", "Datos de la farmacia"),
-                                style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
-                            )
-                            if (!isEditMode) {
-                                PartnerTextField(storeName, { storeName = it }, pt(lang, "Store Name *", "స్టోర్ పేరు *", "स्टोर का नाम *", "மருந்தகப் பெயர் *", "ಸ್ಟೋರ್ ಹೆಸರು *", "Nombre de la farmacia *"), lang, testTag = "store_name_input")
-                                PartnerTextField(drugLicenseNumber, { drugLicenseNumber = it }, pt(lang, "Drug License Number *", "డ్రగ్ లైసెన్స్ నంబర్ *", "ड्रग लाइसेंस नंबर *", "மருந்து உரிம எண் *", "ಡ್ರಗ್ ಲೈಸೆನ್ಸ್ ಸಂಖ್ಯೆ *", "N.º de licencia *"), lang, testTag = "store_license_input")
-                            }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PartnerTextField(deliveryChargeText, { deliveryChargeText = it.filter { ch -> ch.isDigit() || ch == '.' } }, pt(lang, "Delivery Charge ($currSym)", "డెలివరీ ఛార్జ్ ($currSym)", "डिलीवरी शुल्क ($currSym)", "டெலிவரி கட்டணம் ($currSym)", "ಡೆಲಿವರಿ ಶುಲ್ಕ ($currSym)", "Envío ($currSym)"), lang, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f), testTag = "store_delivery_charge_input")
-                                PartnerTextField(minOrderAmountText, { minOrderAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } }, pt(lang, "Min Order ($currSym)", "కనీస ఆర్డర్ ($currSym)", "न्यूनतम ऑर्डर ($currSym)", "குறைந்தபட்சம் ($currSym)", "ಕನಿಷ್ಠ ಆರ್ಡರ್ ($currSym)", "Pedido mín. ($currSym)"), lang, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f), testTag = "store_min_order_input")
+                                PartnerTextField(
+                                    value = deliveryChargeText,
+                                    onValueChange = { deliveryChargeText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                    label = pt(lang, "Delivery Charge ($currSym)", "డెలివరీ ఛార్జ్ ($currSym)", "डिलीवरी शुल्क ($currSym)", "டெலிவரி கட்டணம் ($currSym)", "ಡೆಲಿವರಿ ಶುಲ್ಕ ($currSym)", "Envío ($currSym)"),
+                                    lang = lang,
+                                    keyboardType = KeyboardType.Decimal,
+                                    trailingIcon = Icons.Outlined.Payments,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "store_delivery_charge_input"
+                                )
+                                PartnerTextField(
+                                    value = minOrderAmountText,
+                                    onValueChange = { minOrderAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                    label = pt(lang, "Min Order ($currSym)", "కనీస ఆర్డర్ ($currSym)", "न्यूनतम ऑर्डर ($currSym)", "குறைந்தபட்சம் ($currSym)", "ಕನಿಷ್ಠ ಆರ್ಡರ್ ($currSym)", "Pedido mín. ($currSym)"),
+                                    lang = lang,
+                                    keyboardType = KeyboardType.Decimal,
+                                    trailingIcon = Icons.Outlined.Payments,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "store_min_order_input"
+                                )
                             }
                             PartnerYesNoToggle(
                                 label = pt(lang, "Accept Prescription Upload Orders?", "ప్రిస్క్రిప్షన్ అప్‌లోడ్ ఆర్డర్లు తీసుకుంటారా?", "क्या पर्चे वाले ऑर्डर स्वीकार करते हैं?", "மருந்துச் சீட்டு ஆர்டர்களை ஏற்பீர்களா?", "ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್ ಆರ್ಡರ್ ಸ್ವೀಕರಿಸುತ್ತೀರಾ?", "¿Aceptas pedidos con receta?"),
@@ -606,21 +759,19 @@ fun PartnerRegistrationFormScreen(
                         }
 
                         PartnerType.DIAGNOSTIC_CENTER -> {
-                            Text(
-                                text = pt(lang, "Diagnostic Center & Tests", "డయాగ్నస్టిక్ సెంటర్ & పరీక్షలు", "डायग्नोस्टिक सेंटर और जांच", "பரிசோதனை மையம் & சோதனைகள்", "ಲ್ಯಾಬ್ ಕೇಂದ್ರ & ಪರೀಕ್ಷೆಗಳು", "Centro y pruebas"),
-                                style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
+                            PartnerTextField(
+                                value = collectionChargeText,
+                                onValueChange = { collectionChargeText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                label = pt(lang, "Home Collection Charge ($currSym)", "హోమ్ కలెక్షన్ ఛార్జ్ ($currSym)", "होम संग्रह शुल्क ($currSym)", "வீட்டு சேகரிப்புக் கட்டணம் ($currSym)", "ಮನೆ ಸಂಗ್ರಹ ಶುಲ್ಕ ($currSym)", "Toma a domicilio ($currSym)"),
+                                lang = lang,
+                                keyboardType = KeyboardType.Decimal,
+                                trailingIcon = Icons.Outlined.Payments,
+                                testTag = "lab_collection_charge_input"
                             )
-                            if (!isEditMode) {
-                                PartnerTextField(centerName, { centerName = it }, pt(lang, "Center Name *", "సెంటర్ పేరు *", "केंद्र का नाम *", "மையத்தின் பெயர் *", "ಕೇಂದ್ರದ ಹೆಸರು *", "Nombre del centro *"), lang, testTag = "lab_name_input")
-                                PartnerTextField(labRegNumber, { labRegNumber = it }, pt(lang, "Lab Registration Number *", "ల్యాబ్ రిజిస్ట్రేషన్ నంబర్ *", "लैब पंजीकरण संख्या *", "ஆய்வக பதிவு எண் *", "ಲ್ಯಾಬ್ ನೋಂದಣಿ ಸಂಖ್ಯೆ *", "N.º de registro *"), lang, testTag = "lab_reg_no_input")
-                            }
-                            PartnerTextField(collectionChargeText, { collectionChargeText = it.filter { ch -> ch.isDigit() || ch == '.' } }, pt(lang, "Home Collection Charge ($currSym)", "హోమ్ కలెక్షన్ ఛార్జ్ ($currSym)", "होम संग्रह शुल्क ($currSym)", "வீட்டு சேகரிப்புக் கட்டணம் ($currSym)", "ಮನೆ ಸಂಗ್ರಹ ಶುಲ್ಕ ($currSym)", "Toma a domicilio ($currSym)"), lang, keyboardType = KeyboardType.Decimal, testTag = "lab_collection_charge_input")
-
-                            HorizontalDivider(color = EmPalette.Border)
-
+                            HorizontalDivider(color = RegColors.Border)
                             Text(
                                 text = pt(lang, "Tests List with Prices", "పరీక్షలు & ధరల జాబితా", "जांच और शुल्क सूची", "சோதனைகள் & கட்டணப் பட்டியல்", "ಪರೀಕ್ಷೆಗಳು ಮತ್ತು ಬೆಲೆ ಪಟ್ಟಿ", "Lista de pruebas y precios"),
-                                style = partnerTextStyle(lang, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep)
+                                style = partnerTextStyle(lang, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = RegColors.DarkGreen)
                             )
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                                 PartnerTextField(newTestName, { newTestName = it }, pt(lang, "Test Name", "పరీక్ష పేరు", "जांच का नाम", "சோதனைப் பெயர்", "ಪರೀಕ್ಷೆ ಹೆಸರು", "Prueba"), lang, placeholder = "HbA1c", modifier = Modifier.weight(1.4f), testTag = "lab_new_test_name_input")
@@ -640,14 +791,14 @@ fun PartnerRegistrationFormScreen(
                                     }
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Orange, contentColor = EmPalette.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = RegColors.Orange, contentColor = RegColors.White),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("lab_add_test_button")
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = pt(lang, "Add Test", "పరీక్ష జోడించండి", "जांच जोड़ें", "சோதனை சேர்", "ಪರೀಕ್ಷೆ ಸೇರಿಸಿ", "Agregar prueba"),
-                                    style = partnerTextStyle(lang, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = EmPalette.White)
+                                    style = partnerTextStyle(lang, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = RegColors.White)
                                 )
                             }
 
@@ -656,8 +807,8 @@ fun PartnerRegistrationFormScreen(
                                     testsList.forEachIndexed { idx, test ->
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = EmPalette.MintBg,
-                                            border = BorderStroke(1.dp, EmPalette.Border),
+                                            color = RegColors.Cream,
+                                            border = BorderStroke(1.dp, RegColors.Border),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
@@ -667,18 +818,18 @@ fun PartnerRegistrationFormScreen(
                                             ) {
                                                 Text(
                                                     text = test.name,
-                                                    style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = EmPalette.Deep),
+                                                    style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = RegColors.DarkGreen),
                                                     modifier = Modifier.weight(1f)
                                                 )
                                                 Text(
                                                     text = "$currSym${if (test.price % 1.0 == 0.0) test.price.toLong() else test.price}",
-                                                    style = partnerTextStyle(AppLanguage.EN, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange)
+                                                    style = partnerTextStyle(AppLanguage.EN, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = RegColors.Orange)
                                                 )
                                                 IconButton(onClick = { if (idx in testsList.indices) testsList.removeAt(idx) }) {
                                                     Icon(
                                                         imageVector = Icons.Rounded.DeleteOutline,
                                                         contentDescription = pt(lang, "Remove", "తొలగించు", "हटाएं", "நீக்கு", "ತೆಗೆದುಹಾಕಿ", "Eliminar"),
-                                                        tint = EmPalette.Deep
+                                                        tint = RegColors.DarkGreen
                                                     )
                                                 }
                                             }
@@ -688,14 +839,18 @@ fun PartnerRegistrationFormScreen(
                             }
                         }
                     }
+
+                    if (!isEditMode) {
+                        PartnerLicenseVerificationBanner(lang = lang)
+                    }
                 }
             }
 
             if (!isEditMode) {
                 val docHeading = when (partnerType) {
-                    PartnerType.DOCTOR -> pt(lang, "Medical Registration Document *", "మెడికల్ రిజిస్ట్రేషన్ డాక్యుమెంట్ *", "मेडिकल पंजीकरण दस्तावेज़ *", "மருத்துவப் பதிவு ஆவணம் *", "ವೈದ್ಯಕೀಯ ನೋಂದಣಿ ದಾಖಲೆ *", "Documento de registro médico *")
-                    PartnerType.MEDICAL_STORE -> pt(lang, "Drug License Document *", "డ్రగ్ లైసెన్స్ డాక్యుమెంట్ *", "ड्रग लाइसेंस दस्तावेज़ *", "மருந்து உரிம ஆவணம் *", "ಡ್ರಗ್ ಲೈಸೆನ್ಸ್ ದಾಖಲೆ *", "Documento de licencia de farmacia *")
-                    PartnerType.DIAGNOSTIC_CENTER -> pt(lang, "Lab Registration Document *", "ల్యాబ్ రిజిస్ట్రేషన్ డాక్యుమెంట్ *", "लैब पंजीकरण दस्तावेज़ *", "ஆய்வக பதிவு ஆவணம் *", "ಲ್ಯಾಬ್ ನೋಂದಣಿ ದಾಖಲೆ *", "Documento de registro del lab *")
+                    PartnerType.DOCTOR -> pt(lang, "Upload Documents", "డాక్యుమెంట్లు అప్‌లోడ్", "दस्तावेज़ अपलोड करें", "ஆவணங்களைப் பதிவேற்றவும்", "ದಾಖಲೆಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ", "Subir documentos")
+                    PartnerType.MEDICAL_STORE -> pt(lang, "Upload Drug License", "డ్రగ్ లైసెన్స్ అప్‌లోడ్", "ड्रग लाइसेंस अपलोड करें", "மருந்து உரிமம் பதிவேற்று", "ಡ್ರಗ್ ಲೈಸೆನ್ಸ್ ಅಪ್‌ಲೋಡ್", "Subir licencia")
+                    PartnerType.DIAGNOSTIC_CENTER -> pt(lang, "Upload Lab License", "ల్యాబ్ లైసెన్స్ అప్‌లోడ్", "लैब लाइसेंस अपलोड करें", "ஆய்வக உரிமம் பதிவேற்று", "ಲ್ಯಾಬ್ ಲೈಸೆನ್ಸ್ ಅಪ್‌ಲೋಡ್", "Subir registro lab")
                 }
                 PartnerLicenseDocumentCard(
                     heading = docHeading,
@@ -718,24 +873,24 @@ fun PartnerRegistrationFormScreen(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = EmPalette.White,
+                    color = RegColors.White,
                     border = BorderStroke(
-                        width = if (termsAccepted) 1.5.dp else 1.2.dp,
-                        color = if (termsAccepted) EmPalette.Deep else EmPalette.Orange
+                        width = if (termsAccepted) 1.4.dp else 1.2.dp,
+                        color = if (termsAccepted) RegColors.DarkGreen else RegColors.Orange
                     ),
                     modifier = Modifier.fillMaxWidth().clickable { termsAccepted = !termsAccepted }
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Checkbox(
                             checked = termsAccepted,
                             onCheckedChange = { termsAccepted = it },
                             colors = CheckboxDefaults.colors(
-                                checkedColor = EmPalette.Deep,
-                                uncheckedColor = EmPalette.Orange,
-                                checkmarkColor = EmPalette.White
+                                checkedColor = RegColors.DarkGreen,
+                                uncheckedColor = RegColors.Orange,
+                                checkmarkColor = RegColors.White
                             ),
                             modifier = Modifier.testTag("partner_terms_checkbox")
                         )
@@ -743,12 +898,12 @@ fun PartnerRegistrationFormScreen(
                             text = partnerTermsText(lang),
                             style = partnerTextStyle(
                                 lang = lang,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = EmPalette.Ink,
-                                lineHeight = 20.sp
+                                color = RegColors.DarkGreen,
+                                lineHeight = 19.sp
                             ),
-                            modifier = Modifier.padding(top = 10.dp, end = 8.dp)
+                            modifier = Modifier.padding(top = 10.dp, end = 10.dp)
                         )
                     }
                 }
@@ -757,13 +912,13 @@ fun PartnerRegistrationFormScreen(
             if (!errorMsg.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = EmPalette.CardPeach,
-                    border = BorderStroke(1.dp, EmPalette.Orange),
+                    color = RegColors.SoftOrange,
+                    border = BorderStroke(1.dp, RegColors.Orange),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = errorMsg.orEmpty(),
-                        style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Ink, lineHeight = 19.sp),
+                        style = partnerTextStyle(lang, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = RegColors.DarkGreen, lineHeight = 19.sp),
                         modifier = Modifier.padding(12.dp)
                     )
                 }
@@ -772,17 +927,21 @@ fun PartnerRegistrationFormScreen(
             Button(
                 onClick = { submit() },
                 enabled = !isSubmitting && (isEditMode || termsAccepted),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = EmPalette.Deep,
-                    contentColor = EmPalette.White,
-                    disabledContainerColor = EmPalette.Deep.copy(alpha = 0.35f),
-                    disabledContentColor = EmPalette.White.copy(alpha = 0.9f)
+                    containerColor = if (isEditMode) RegColors.DarkGreen else RegColors.Orange,
+                    contentColor = RegColors.White,
+                    disabledContainerColor = (if (isEditMode) RegColors.DarkGreen else RegColors.Orange).copy(alpha = 0.42f),
+                    disabledContentColor = RegColors.White.copy(alpha = 0.92f)
                 ),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("partner_submit_button")
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 54.dp)
+                    .testTag("partner_submit_button")
             ) {
                 if (isSubmitting) {
-                    CircularProgressIndicator(color = EmPalette.White, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
+                    CircularProgressIndicator(color = RegColors.White, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
@@ -791,11 +950,70 @@ fun PartnerRegistrationFormScreen(
                     } else {
                         pt(lang, "Submit for Approval", "ఆమోదం కోసం సమర్పించండి", "स्वीकृति के लिए जमा करें", "ஒப்புதலுக்குச் சமர்ப்பிக்கவும்", "ಅನುಮೋದನೆಗಾಗಿ ಸಲ್ಲಿಸಿ", "Enviar para aprobación")
                     },
-                    style = partnerTextStyle(lang, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.White)
+                    style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RegColors.White)
                 )
+                if (!isEditMode && !isSubmitting) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .background(RegColors.White.copy(alpha = 0.24f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = RegColors.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            if (!isEditMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VerifiedUser,
+                        contentDescription = null,
+                        tint = RegColors.DarkGreen,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = pt(
+                            lang,
+                            en = "Admin approval required • Usually within 24–48 hours",
+                            te = "అడ్మిన్ ఆమోదం అవసరం • సాధారణంగా 24–48 గంటల్లో",
+                            hi = "एडमिन स्वीकृति आवश्यक • आमतौर पर 24–48 घंटे में",
+                            ta = "நிர்வாக ஒப்புதல் தேவை • பொதுவாக 24–48 மணி நேரத்தில்",
+                            kn = "ಆಡ್ಮಿನ್ ಅನುಮೋದನೆ ಅಗತ್ಯ • ಸಾಮಾನ್ಯವಾಗಿ 24–48 ಗಂಟೆಗಳಲ್ಲಿ",
+                            es = "Aprobación admin requerida • Normalmente en 24–48 horas"
+                        ),
+                        style = partnerTextStyle(
+                            lang = lang,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = RegColors.Muted,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+
+    if (showHelpDialog) {
+        PartnerRegistrationHelpDialog(
+            lang = lang,
+            onDismiss = { showHelpDialog = false }
+        )
     }
 }
