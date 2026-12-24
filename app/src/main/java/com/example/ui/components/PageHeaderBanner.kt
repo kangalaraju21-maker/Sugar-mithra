@@ -51,34 +51,36 @@ fun HeaderBannerBackground(
         contentAlignment = contentAlignment
     ) {
         if (isSquareArt) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.50f)
-                    .align(Alignment.CenterEnd)
-            ) {
-                Image(
-                    painter = painterResource(id = bannerRes),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.Center,
-                    alpha = 0.88f,
-                    modifier = Modifier.matchParentSize()
-                )
-                // Smooth fade across the left edge of the right-anchored art into baseColor
+            Box(modifier = Modifier.matchParentSize()) {
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                0.00f to baseColor.copy(alpha = 1.00f),
-                                0.18f to baseColor.copy(alpha = 0.88f),
-                                0.44f to baseColor.copy(alpha = 0.36f),
-                                0.72f to baseColor.copy(alpha = 0.12f),
-                                1.00f to baseColor.copy(alpha = 0.08f)
+                        .fillMaxHeight()
+                        .fillMaxWidth(0.50f)
+                        .align(Alignment.CenterEnd)
+                ) {
+                    Image(
+                        painter = painterResource(id = bannerRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.Center,
+                        alpha = 0.88f,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    // Smooth fade across the left edge of the right-anchored art into baseColor
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0.00f to baseColor.copy(alpha = 1.00f),
+                                    0.18f to baseColor.copy(alpha = 0.88f),
+                                    0.44f to baseColor.copy(alpha = 0.36f),
+                                    0.72f to baseColor.copy(alpha = 0.12f),
+                                    1.00f to baseColor.copy(alpha = 0.08f)
+                                )
                             )
-                        )
-                )
+                    )
+                }
             }
         } else {
             Image(

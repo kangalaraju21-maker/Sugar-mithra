@@ -57,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +92,14 @@ import com.example.utils.LocalSahayamLang
 import com.example.utils.NetworkUtils
 import com.example.utils.locText
 import com.example.utils.pickLangPair
+import com.example.firebase.PartnerDiagnosticCenter
+import com.example.firebase.PartnerRepository
+import com.example.ui.partner.ApprovedDiagnosticPartnerCard
+import com.example.ui.partner.pt
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
 import java.util.Calendar
 
 private val SoftHeaderWave = EmPalette.Primary
@@ -113,6 +122,16 @@ fun TestsScreen(
         TestType.entries.map { type ->
             byCode[type.code] ?: TestReminderEntity(testType = type.code)
         }
+    }
+
+    val partnerRepository = remember(context) { PartnerRepository(context) }
+    var approvedLabs by remember { mutableStateOf<List<PartnerDiagnosticCenter>>(emptyList()) }
+    val firebaseUid = remember { runCatching { Firebase.auth.currentUser?.uid }.getOrNull() }
+    LaunchedEffect(firebaseUid) {
+        if (firebaseUid.isNullOrBlank()) return@LaunchedEffect
+        partnerRepository.observeApprovedDiagnosticCenters()
+            .catch { e -> if (e is CancellationException) throw e }
+            .collect { approvedLabs = it }
     }
 
     val openNearbyLabs: () -> Unit = {
@@ -304,6 +323,26 @@ fun TestsScreen(
                     onSave = onSaveReminder,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
+            }
+
+            if (approvedLabs.isNotEmpty()) {
+                item {
+                    Text(
+                        text = pt(lang, "Verified Diagnostic Centers", "ధృవీకరించబడిన డయాగ్నస్టిక్ సెంటర్లు"),
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.5.sp,
+                        color = com.example.firebase.PartnerColors.DarkGreen,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+                items(approvedLabs, key = { "partner_lab_${it.id}" }) { lab ->
+                    ApprovedDiagnosticPartnerCard(
+                        lab = lab,
+                        lang = lang,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
         }
 

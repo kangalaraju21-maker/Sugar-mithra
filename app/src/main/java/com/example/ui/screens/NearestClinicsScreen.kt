@@ -108,6 +108,14 @@ import com.example.utils.NetworkUtils
 import com.example.utils.ResolvedClinic
 import com.example.utils.locText
 import com.example.utils.pickLangPair
+import com.example.firebase.PartnerMedicalStore
+import com.example.firebase.PartnerRepository
+import com.example.ui.partner.ApprovedMedicalStorePartnerCard
+import com.example.ui.partner.pt
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -169,6 +177,18 @@ fun NearestClinicsScreen(
     var isLocating by remember { mutableStateOf(false) }
     var isFetchingLivePlaces by remember { mutableStateOf(false) }
     var locationStatusMsg by remember { mutableStateOf<String?>(null) }
+
+    val partnerRepository = remember(context) { PartnerRepository(context) }
+    var approvedPartnerStores by remember { mutableStateOf<List<PartnerMedicalStore>>(emptyList()) }
+    val firebaseUid = remember(currentUserUid) {
+        currentUserUid ?: runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
+    }
+    LaunchedEffect(firebaseUid) {
+        if (firebaseUid.isNullOrBlank()) return@LaunchedEffect
+        partnerRepository.observeApprovedMedicalStores()
+            .catch { e -> if (e is CancellationException) throw e }
+            .collect { approvedPartnerStores = it }
+    }
 
     // Registration form state
     var nameInput by remember { mutableStateOf("") }
@@ -520,6 +540,26 @@ fun NearestClinicsScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (approvedPartnerStores.isNotEmpty()) {
+                item {
+                    Text(
+                        text = pt(language, "Verified VelaCare Medical Stores", "ధృవీకరించబడిన VelaCare మెడికల్ స్టోర్లు"),
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = com.example.firebase.PartnerColors.DarkGreen,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+                items(approvedPartnerStores, key = { "partner_store_${it.id}" }) { store ->
+                    ApprovedMedicalStorePartnerCard(
+                        store = store,
+                        lang = language,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
             }
 

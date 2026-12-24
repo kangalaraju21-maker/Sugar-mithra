@@ -65,6 +65,8 @@ import com.example.ui.screens.SymptomCheckerScreen
 import com.example.ui.screens.TelemedicineScreen
 import com.example.ui.screens.TestsScreen
 import com.example.ui.screens.WalkingScreen
+import com.example.ui.partner.PartnerAdminScreen
+import com.example.ui.partner.PartnerHubScreen
 import com.example.ui.theme.SahayamTheme
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
@@ -86,7 +88,9 @@ enum class SahayamOverlay {
     EMERGENCY_CARD,
     FAMILY,
     FAMILY_PLUS,
-    REFERRAL
+    REFERRAL,
+    PARTNER_HUB,
+    PARTNER_ADMIN
 }
 
 class MainActivity : ComponentActivity() {
@@ -437,6 +441,21 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     onBack = goBack
                 )
 
+                SahayamOverlay.PARTNER_HUB -> PartnerHubScreen(
+                    lang = language,
+                    defaultCountry = countryMode,
+                    defaultName = current.name,
+                    defaultMobile = current.fullNumber,
+                    onOpenAdminPanel = { overlay = SahayamOverlay.PARTNER_ADMIN },
+                    onBack = goBack
+                )
+
+                SahayamOverlay.PARTNER_ADMIN -> PartnerAdminScreen(
+                    repository = remember(context) { com.example.firebase.PartnerRepository(context) },
+                    lang = language,
+                    onBack = { overlay = SahayamOverlay.PARTNER_HUB }
+                )
+
                 SahayamOverlay.NONE -> Unit
             }
         }
@@ -557,6 +576,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                             onOpenFamilyShare = { overlay = SahayamOverlay.FAMILY },
                             onOpenUpgrade = { overlay = SahayamOverlay.FAMILY_PLUS },
                             onOpenReferral = { overlay = SahayamOverlay.REFERRAL },
+                            onOpenPartner = { overlay = SahayamOverlay.PARTNER_HUB },
                             onOpenSettings = { overlay = SahayamOverlay.SETTINGS },
                             onLogout = {
                                 userStore.clearCurrentUser()

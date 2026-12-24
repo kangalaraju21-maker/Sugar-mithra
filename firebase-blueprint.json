@@ -140,6 +140,112 @@
         "missedMedsSummary", "medicinesSummary", "recentLogsSummary",
         "emergencyPhone", "createdAt", "updatedAt"
       ]
+    },
+    "PartnerDoctor": {
+      "title": "PartnerDoctor",
+      "description": "Self-registered doctor partner listing awaiting admin approval before appearing to users.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the doctor partner." },
+        "ownerName": { "type": "string", "description": "Doctor / contact person full name." },
+        "mobile": { "type": "string", "description": "Contact mobile number." },
+        "email": { "type": "string", "description": "Contact email address." },
+        "country": { "type": "string", "enum": ["INDIA", "USA", "UK", "UAE", "CANADA", "AUSTRALIA"] },
+        "city": { "type": "string", "description": "City name." },
+        "address": { "type": "string", "description": "Full clinic address." },
+        "openingTime": { "type": "string", "description": "Daily opening time." },
+        "closingTime": { "type": "string", "description": "Daily closing time." },
+        "homeService": { "type": "boolean", "description": "Whether home visit / sample collection is available." },
+        "termsAccepted": { "type": "boolean", "description": "Compulsory partner terms and commission agreement." },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected", "Disabled"] },
+        "speciality": { "type": "string", "description": "Medical speciality." },
+        "qualification": { "type": "string", "description": "Medical qualification degrees." },
+        "registrationNumber": { "type": "string", "description": "Medical registration number." },
+        "clinicFee": { "type": "number", "description": "Clinic consultation fee entered by doctor." },
+        "videoFee": { "type": "number", "description": "Video consultation fee entered by doctor." },
+        "availableDays": { "type": "string", "description": "Available days of the week." },
+        "timeSlots": { "type": "string", "description": "Available appointment time slots." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerId", "ownerName", "mobile", "email", "country", "city", "address",
+        "openingTime", "closingTime", "homeService", "termsAccepted", "status",
+        "speciality", "qualification", "registrationNumber", "clinicFee", "videoFee",
+        "availableDays", "timeSlots", "createdAt", "updatedAt"
+      ]
+    },
+    "PartnerMedicalStore": {
+      "title": "PartnerMedicalStore",
+      "description": "Self-registered medical store partner listing awaiting admin approval before appearing to users.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the medical store partner." },
+        "ownerName": { "type": "string", "description": "Owner / contact person name." },
+        "mobile": { "type": "string", "description": "Contact mobile number." },
+        "email": { "type": "string", "description": "Contact email address." },
+        "country": { "type": "string", "enum": ["INDIA", "USA", "UK", "UAE", "CANADA", "AUSTRALIA"] },
+        "city": { "type": "string", "description": "City name." },
+        "address": { "type": "string", "description": "Full store address." },
+        "openingTime": { "type": "string", "description": "Daily opening time." },
+        "closingTime": { "type": "string", "description": "Daily closing time." },
+        "homeService": { "type": "boolean", "description": "Whether home delivery is available." },
+        "termsAccepted": { "type": "boolean", "description": "Compulsory partner terms and commission agreement." },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected", "Disabled"] },
+        "storeName": { "type": "string", "description": "Medical store display name." },
+        "drugLicenseNumber": { "type": "string", "description": "Drug license number." },
+        "deliveryCharge": { "type": "number", "description": "Delivery charge entered by store." },
+        "minOrderAmount": { "type": "number", "description": "Minimum order amount for delivery." },
+        "acceptsPrescription": { "type": "boolean", "description": "Whether prescription upload orders are accepted." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerId", "ownerName", "mobile", "email", "country", "city", "address",
+        "openingTime", "closingTime", "homeService", "termsAccepted", "status",
+        "storeName", "drugLicenseNumber", "deliveryCharge", "minOrderAmount",
+        "acceptsPrescription", "createdAt", "updatedAt"
+      ]
+    },
+    "PartnerDiagnosticCenter": {
+      "title": "PartnerDiagnosticCenter",
+      "description": "Self-registered diagnostic center partner listing awaiting admin approval before appearing to users.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the diagnostic center partner." },
+        "ownerName": { "type": "string", "description": "Owner / contact person name." },
+        "mobile": { "type": "string", "description": "Contact mobile number." },
+        "email": { "type": "string", "description": "Contact email address." },
+        "country": { "type": "string", "enum": ["INDIA", "USA", "UK", "UAE", "CANADA", "AUSTRALIA"] },
+        "city": { "type": "string", "description": "City name." },
+        "address": { "type": "string", "description": "Full diagnostic center address." },
+        "openingTime": { "type": "string", "description": "Daily opening time." },
+        "closingTime": { "type": "string", "description": "Daily closing time." },
+        "homeService": { "type": "boolean", "description": "Whether home sample collection is available." },
+        "termsAccepted": { "type": "boolean", "description": "Compulsory partner terms and commission agreement." },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected", "Disabled"] },
+        "centerName": { "type": "string", "description": "Diagnostic center display name." },
+        "labRegistrationNumber": { "type": "string", "description": "Lab registration number." },
+        "collectionCharge": { "type": "number", "description": "Home sample collection charge." },
+        "tests": { "type": "array", "description": "List of test maps with name (string) and price (number)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerId", "ownerName", "mobile", "email", "country", "city", "address",
+        "openingTime", "closingTime", "homeService", "termsAccepted", "status",
+        "centerName", "labRegistrationNumber", "collectionCharge", "tests",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Allowlisted administrator record keyed by Firebase Auth UID (managed server-side only).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" }
+      },
+      "required": ["uid"]
     }
   },
   "firestore": {
@@ -154,6 +260,22 @@
     "/familyShares/{shareCode}": {
       "schema": { "$ref": "#/entities/FamilyShareSnapshot" },
       "description": "Opt-in live health summary readable by signed-in family members who know the exact share code; writable only by the owner."
+    },
+    "/doctors/{partnerId}": {
+      "schema": { "$ref": "#/entities/PartnerDoctor" },
+      "description": "Doctor partner self-registrations. Users see Approved only; owners edit prices/timings; admins approve, reject, or disable."
+    },
+    "/medicalStores/{partnerId}": {
+      "schema": { "$ref": "#/entities/PartnerMedicalStore" },
+      "description": "Medical store partner self-registrations. Users see Approved only; owners edit prices/timings; admins approve, reject, or disable."
+    },
+    "/diagnosticCenters/{partnerId}": {
+      "schema": { "$ref": "#/entities/PartnerDiagnosticCenter" },
+      "description": "Diagnostic center partner self-registrations. Users see Approved only; owners edit prices/timings/tests; admins approve, reject, or disable."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only self-check admin records; server-managed only."
     }
   }
 }

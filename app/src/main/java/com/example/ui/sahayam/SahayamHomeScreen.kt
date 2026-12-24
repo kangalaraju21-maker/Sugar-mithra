@@ -708,6 +708,67 @@ fun SahayamHomeScreen(
             }
         }
 
+        // 9b. Partner Self Registration CTA ("Partner ga Join Avvandi")
+        Surface(
+            onClick = { onOpenOverlay(SahayamOverlay.PARTNER_HUB) },
+            shape = RoundedCornerShape(14.dp),
+            color = com.example.firebase.PartnerColors.DarkGreen,
+            border = BorderStroke(1.5.dp, com.example.firebase.PartnerColors.Orange),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .testTag("home_partner_join_button")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = com.example.firebase.PartnerColors.Orange,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.MedicalServices,
+                                contentDescription = null,
+                                tint = com.example.firebase.PartnerColors.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = if (activeLang == AppLanguage.TE) "పార్ట్‌నర్‌గా జాయిన్ అవ్వండి" else "Partner ga Join Avvandi",
+                            fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            color = com.example.firebase.PartnerColors.White
+                        )
+                        Text(
+                            text = if (activeLang == AppLanguage.TE) "డాక్టర్ • మెడికల్ స్టోర్ • డయాగ్నస్టిక్ సెంటర్" else "Doctor • Medical Store • Diagnostic Center",
+                            fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
+                            fontSize = 11.5.sp,
+                            color = com.example.firebase.PartnerColors.Cream
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = com.example.firebase.PartnerColors.White
+                )
+            }
+        }
+
         // 10. 1-Tap Emergency Ambulance Call Button
         Button(
             onClick = {

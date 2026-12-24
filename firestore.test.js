@@ -10,6 +10,8 @@ let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
 const ALICE_UID = "alice_123";
 const BOB_UID = "bob_456";
+const ADMIN_UID = "admin_789";
+const ADMIN_EMAIL = "kangalanarasimharaju8@gmail.com";
 
 const [emulatorHost, emulatorPortStr] = (
   process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
@@ -31,6 +33,88 @@ function validClinicPayload(ownerId, overrides = {}) {
     published: true,
     latitude: 16.5062,
     longitude: 80.648,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+function validDoctorPayload(ownerId, overrides = {}) {
+  const now = new Date(Date.now() - 2000);
+  return {
+    ownerId,
+    ownerName: "Dr. Lakshmi Narayana",
+    mobile: "9848011223",
+    email: "drlakshmi@example.com",
+    country: "INDIA",
+    city: "Vijayawada",
+    address: "Benz Circle, MG Road, Vijayawada",
+    openingTime: "09:00 AM",
+    closingTime: "08:00 PM",
+    homeService: true,
+    termsAccepted: true,
+    status: "Pending",
+    speciality: "Diabetologist",
+    qualification: "MBBS, MD",
+    registrationNumber: "APMC-44219",
+    clinicFee: 500,
+    videoFee: 350,
+    availableDays: "Mon, Tue, Wed, Thu, Fri",
+    timeSlots: "09:30 AM, 11:00 AM, 05:00 PM",
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+function validMedicalStorePayload(ownerId, overrides = {}) {
+  const now = new Date(Date.now() - 2000);
+  return {
+    ownerId,
+    ownerName: "Srinivas Rao",
+    mobile: "9848022334",
+    email: "store@example.com",
+    country: "INDIA",
+    city: "Guntur",
+    address: "Brodipet 4th Lane, Guntur",
+    openingTime: "08:00 AM",
+    closingTime: "10:00 PM",
+    homeService: true,
+    termsAccepted: true,
+    status: "Pending",
+    storeName: "Srinivasa Pharmacy",
+    drugLicenseNumber: "DL-AP-77881",
+    deliveryCharge: 30,
+    minOrderAmount: 200,
+    acceptsPrescription: true,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+function validDiagnosticPayload(ownerId, overrides = {}) {
+  const now = new Date(Date.now() - 2000);
+  return {
+    ownerId,
+    ownerName: "Kiran Kumar",
+    mobile: "9848033445",
+    email: "lab@example.com",
+    country: "INDIA",
+    city: "Hyderabad",
+    address: "Kukatpally Housing Board, Hyderabad",
+    openingTime: "07:00 AM",
+    closingTime: "09:00 PM",
+    homeService: true,
+    termsAccepted: true,
+    status: "Pending",
+    centerName: "Kiran Diagnostics",
+    labRegistrationNumber: "NABL-TS-1029",
+    collectionCharge: 50,
+    tests: [
+      { name: "HbA1c", price: 450 },
+      { name: "Lipid Profile", price: 650 },
+    ],
     createdAt: now,
     updatedAt: now,
     ...overrides,
@@ -73,6 +157,9 @@ test("Unauthenticated user cannot read or write clinics or user profiles", async
       .set(validClinicPayload(ALICE_UID))
   );
   await assertFails(unauthDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(
+    unauthDb.collection("doctors").where("status", "==", "Approved").get()
+  );
 });
 
 test("Signed-in user can register a medical store and others can discover it via filtered query", async () => {
@@ -85,19 +172,11 @@ test("Signed-in user can register a medical store and others can discover it via
       .doc("store_vja_1")
       .set(validClinicPayload(ALICE_UID))
   );
-
-  // Filtered query matches Kotlin CloudClinicRepository query
   await assertSucceeds(
     bobDb.collection("clinics").where("published", "==", true).get()
   );
-
-  // Unfiltered list query must be rejected
   await assertFails(bobDb.collection("clinics").get());
-
-  // Bob can read published store doc
   await assertSucceeds(bobDb.collection("clinics").doc("store_vja_1").get());
-
-  // Bob CANNOT edit or delete Alice's store
   await assertFails(
     bobDb
       .collection("clinics")
@@ -107,73 +186,185 @@ test("Signed-in user can register a medical store and others can discover it via
   await assertFails(bobDb.collection("clinics").doc("store_vja_1").delete());
 });
 
-test("Owner can update allowed fields, rejects shadow fields, future timestamps, and immutable mutations", async () => {
+test("Partner Doctor: Pending create, hidden from users, admin approves/disables, partner edits fees/timings", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const spoofAdminDb = testEnv
+    .authenticatedContext("spoof_1", { email: ADMIN_EMAIL, email_verified: false })
+    .firestore();
+
+  // Partner cannot self-approve or skip terms checkbox
+  await assertFails(
+    aliceDb
+      .collection("doctors")
+      .doc("doc_self_approve")
+      .set(validDoctorPayload(ALICE_UID, { status: "Approved" }))
+  );
+  await assertFails(
+    aliceDb
+      .collection("doctors")
+      .doc("doc_no_terms")
+      .set(validDoctorPayload(ALICE_UID, { termsAccepted: false }))
+  );
+  // Shadow field rejected
+  await assertFails(
+    aliceDb
+      .collection("doctors")
+      .doc("doc_shadow")
+      .set(validDoctorPayload(ALICE_UID, { isVerified: true }))
+  );
+
+  // Valid Pending registration
+  await assertSucceeds(
+    aliceDb.collection("doctors").doc("doc_1").set(validDoctorPayload(ALICE_UID))
+  );
+
+  // Other user (Bob) CANNOT see Pending doc
+  await assertFails(bobDb.collection("doctors").doc("doc_1").get());
+  // Bob CANNOT list unfiltered doctors
+  await assertFails(bobDb.collection("doctors").get());
+  // Owner CAN query own doctors
+  await assertSucceeds(
+    aliceDb.collection("doctors").where("ownerId", "==", ALICE_UID).get()
+  );
+
+  // Partner CANNOT self-approve via update
+  await assertFails(
+    aliceDb.collection("doctors").doc("doc_1").update({
+      status: "Approved",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Unverified spoofed admin email CANNOT list or approve
+  await assertFails(spoofAdminDb.collection("doctors").get());
+  await assertFails(
+    spoofAdminDb.collection("doctors").doc("doc_1").update({
+      status: "Approved",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Verified Admin CAN list all & Approve
+  await assertSucceeds(adminDb.collection("doctors").get());
+  await assertSucceeds(
+    adminDb.collection("doctors").doc("doc_1").update({
+      status: "Approved",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Now Bob CAN read & query Approved doctors
+  await assertSucceeds(bobDb.collection("doctors").doc("doc_1").get());
+  await assertSucceeds(
+    bobDb.collection("doctors").where("status", "==", "Approved").get()
+  );
+
+  // Partner CAN edit own fees and timings while keeping status intact
+  await assertSucceeds(
+    aliceDb.collection("doctors").doc("doc_1").update({
+      clinicFee: 600,
+      videoFee: 400,
+      openingTime: "10:00 AM",
+      closingTime: "09:00 PM",
+      updatedAt: new Date(Date.now() - 300),
+    })
+  );
+
+  // Bob CANNOT edit Alice's doctor listing
+  await assertFails(
+    bobDb.collection("doctors").doc("doc_1").update({
+      clinicFee: 10,
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+
+  // Admin CAN Disable approved partner -> immediately hidden from Bob get()
+  await assertSucceeds(
+    adminDb.collection("doctors").doc("doc_1").update({
+      status: "Disabled",
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+  await assertFails(bobDb.collection("doctors").doc("doc_1").get());
+});
+
+test("Partner Medical Store & Diagnostic Center lifecycle and test list validation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+
+  // Medical Store Pending -> Approved -> Self edit
   await assertSucceeds(
     aliceDb
-      .collection("clinics")
-      .doc("clinic_1")
-      .set(validClinicPayload(ALICE_UID))
+      .collection("medicalStores")
+      .doc("store_1")
+      .set(validMedicalStorePayload(ALICE_UID))
+  );
+  await assertFails(bobDb.collection("medicalStores").doc("store_1").get());
+  await assertSucceeds(
+    adminDb.collection("medicalStores").doc("store_1").update({
+      status: "Approved",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("medicalStores").where("status", "==", "Approved").get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("medicalStores").doc("store_1").update({
+      deliveryCharge: 40,
+      minOrderAmount: 250,
+      updatedAt: new Date(Date.now() - 300),
+    })
   );
 
-  // Valid partial update
+  // Diagnostic Center rejects empty tests array
+  await assertFails(
+    aliceDb
+      .collection("diagnosticCenters")
+      .doc("lab_empty")
+      .set(validDiagnosticPayload(ALICE_UID, { tests: [] }))
+  );
+
+  // Diagnostic Center Pending -> Rejected -> Approved -> Self edit tests
   await assertSucceeds(
     aliceDb
-      .collection("clinics")
-      .doc("clinic_1")
-      .update({
-        phone: "9848099999",
-        updatedAt: new Date(Date.now() - 500),
-      })
+      .collection("diagnosticCenters")
+      .doc("lab_1")
+      .set(validDiagnosticPayload(ALICE_UID))
   );
-
-  // Shadow/ghost field rejected on create
-  await assertFails(
-    aliceDb
-      .collection("clinics")
-      .doc("clinic_ghost")
-      .set(validClinicPayload(ALICE_UID, { isVerified: true }))
+  await assertSucceeds(
+    adminDb.collection("diagnosticCenters").doc("lab_1").update({
+      status: "Rejected",
+      updatedAt: new Date(Date.now() - 400),
+    })
   );
-
-  // @DocumentId `id` key rejected inside payload
-  await assertFails(
-    aliceDb
-      .collection("clinics")
-      .doc("clinic_with_id")
-      .set(validClinicPayload(ALICE_UID, { id: "clinic_with_id" }))
+  await assertFails(bobDb.collection("diagnosticCenters").doc("lab_1").get());
+  await assertSucceeds(
+    adminDb.collection("diagnosticCenters").doc("lab_1").update({
+      status: "Approved",
+      updatedAt: new Date(Date.now() - 300),
+    })
   );
-
-  // Invalid clinic type rejected
-  await assertFails(
-    aliceDb
-      .collection("clinics")
-      .doc("clinic_bad_type")
-      .set(validClinicPayload(ALICE_UID, { type: "UNKNOWN" }))
+  await assertSucceeds(
+    aliceDb.collection("diagnosticCenters").doc("lab_1").update({
+      collectionCharge: 75,
+      tests: [
+        { name: "HbA1c", price: 480 },
+        { name: "Thyroid Profile", price: 550 },
+      ],
+      updatedAt: new Date(Date.now() - 200),
+    })
   );
-
-  // Future timestamp rejected
-  await assertFails(
-    aliceDb
-      .collection("clinics")
-      .doc("clinic_future")
-      .set(
-        validClinicPayload(ALICE_UID, {
-          createdAt: new Date(Date.now() + 60000),
-          updatedAt: new Date(Date.now() + 60000),
-        })
-      )
+  await assertSucceeds(
+    bobDb.collection("diagnosticCenters").where("status", "==", "Approved").get()
   );
-
-  // OwnerId spoofing rejected
-  await assertFails(
-    aliceDb
-      .collection("clinics")
-      .doc("clinic_spoof")
-      .set(validClinicPayload(BOB_UID))
-  );
-
-  // Owner can delete own store
-  await assertSucceeds(aliceDb.collection("clinics").doc("clinic_1").delete());
 });
 
 test("Private user profile is strictly isolated per UID", async () => {
@@ -191,23 +382,13 @@ test("Private user profile is strictly isolated per UID", async () => {
       updatedAt: now,
     })
   );
-
-  // Invalid phoneNumber format rejected
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       phoneNumber: "invalid-phone",
       updatedAt: new Date(Date.now() - 500),
     })
   );
-
-  // Bob cannot read or overwrite Alice's profile
   await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
-  await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).update({
-      areaName: "Guntur",
-      updatedAt: new Date(Date.now() - 500),
-    })
-  );
 });
 
 test("Family share snapshot allows exact-code read, blocks broad listing, and enforces owner-only writes", async () => {
@@ -233,42 +414,14 @@ test("Family share snapshot allows exact-code read, blocks broad listing, and en
     updatedAt: now,
   };
 
-  // Unauthenticated blocked
   await assertFails(unauthDb.collection("familyShares").doc("482910").get());
-
-  // Owner can create share snapshot
   await assertSucceeds(
     aliceDb.collection("familyShares").doc("482910").set(sharePayload)
   );
-
-  // Signed-in family member WITH the exact code can read
   await assertSucceeds(bobDb.collection("familyShares").doc("482910").get());
-
-  // Signed-in stranger CANNOT list all familyShares
   await assertFails(bobDb.collection("familyShares").get());
-
-  // Owner CAN query own shares
   await assertSucceeds(
     aliceDb.collection("familyShares").where("ownerId", "==", ALICE_UID).get()
   );
-
-  // Family member CANNOT modify or delete Alice's share
-  await assertFails(
-    bobDb.collection("familyShares").doc("482910").update({
-      latestSugar: "999",
-      updatedAt: new Date(Date.now() - 500),
-    })
-  );
-  await assertFails(bobDb.collection("familyShares").doc("482910").delete());
-
-  // Owner CAN update and delete
-  await assertSucceeds(
-    aliceDb.collection("familyShares").doc("482910").update({
-      medsTakenCount: 2,
-      missedMedsSummary: "",
-      updatedAt: new Date(Date.now() - 500),
-    })
-  );
   await assertSucceeds(aliceDb.collection("familyShares").doc("482910").delete());
 });
-

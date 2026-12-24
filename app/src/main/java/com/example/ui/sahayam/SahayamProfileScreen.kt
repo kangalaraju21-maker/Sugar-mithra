@@ -49,6 +49,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import com.example.ui.components.HeaderBannerBackground
+import com.example.ui.components.VelaCareSupportCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -121,6 +122,7 @@ fun SahayamProfileScreen(
     onOpenFamilyShare: () -> Unit,
     onOpenUpgrade: () -> Unit = {},
     onOpenReferral: () -> Unit = {},
+    onOpenPartner: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -380,6 +382,48 @@ fun SahayamProfileScreen(
             }
         }
 
+        // Partner Self Registration CTA ("Partner ga Join Avvandi")
+        Surface(
+            onClick = onOpenPartner,
+            shape = RoundedCornerShape(14.dp),
+            color = com.example.firebase.PartnerColors.DarkGreen,
+            border = BorderStroke(1.5.dp, com.example.firebase.PartnerColors.Orange),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .testTag("profile_partner_join_button")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (com.example.utils.LocalSahayamLang.current == AppLanguage.TE) "పార్ట్‌నర్‌గా జాయిన్ అవ్వండి" else "Partner ga Join Avvandi",
+                        fontFamily = if (com.example.utils.LocalSahayamLang.current == AppLanguage.TE) NotoTeluguFont else JakartaFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        color = com.example.firebase.PartnerColors.White
+                    )
+                    Text(
+                        text = if (com.example.utils.LocalSahayamLang.current == AppLanguage.TE) "డాక్టర్ • మెడికల్ స్టోర్ • డయాగ్నస్టిక్ సెంటర్" else "Doctor • Medical Store • Diagnostic Center",
+                        fontFamily = if (com.example.utils.LocalSahayamLang.current == AppLanguage.TE) NotoTeluguFont else JakartaFont,
+                        fontSize = 11.5.sp,
+                        color = com.example.firebase.PartnerColors.Cream
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = null,
+                    tint = com.example.firebase.PartnerColors.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
         // Profile Action Rows (Pure Single-Language + Emoji Icons)
         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
@@ -457,13 +501,20 @@ fun SahayamProfileScreen(
             containerColor = EmPalette.White,
             title = { Text(s.profileHelp, fontFamily = NotoTeluguFont, fontWeight = FontWeight.Bold, color = EmPalette.Deep) },
             text = {
-                Text(
-                    text = s.profileHelpBody,
-                    fontFamily = NotoTeluguFont,
-                    fontSize = 15.sp,
-                    color = EmPalette.Ink,
-                    lineHeight = 22.sp
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = s.profileHelpBody,
+                        fontFamily = NotoTeluguFont,
+                        fontSize = 14.sp,
+                        color = EmPalette.Ink,
+                        lineHeight = 20.sp
+                    )
+                    VelaCareSupportCard(
+                        language = com.example.utils.LocalSahayamLang.current,
+                        issueTopic = "App / Booking / Payment Support",
+                        compact = true
+                    )
+                }
             },
             confirmButton = {
                 Button(

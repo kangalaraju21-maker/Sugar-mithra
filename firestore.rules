@@ -27,8 +27,85 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function isVerifiedAdminEmail() {
+      return isSignedIn() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'kangalanarasimharaju8@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
     function isValidTimestamp(ts) {
       return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCountry(c) {
+      return c is string && c in ['INDIA', 'USA', 'UK', 'UAE', 'CANADA', 'AUSTRALIA'];
+    }
+
+    function isValidPartnerStatus(s) {
+      return s is string && s in ['Pending', 'Approved', 'Rejected', 'Disabled'];
+    }
+
+    function hasValidPartnerCommonFields(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100 &&
+        data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 24 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        isValidCountry(data.country) &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.address is string && data.address.size() >= 4 && data.address.size() <= 300 &&
+        data.openingTime is string && data.openingTime.size() >= 1 && data.openingTime.size() <= 20 &&
+        data.closingTime is string && data.closingTime.size() >= 1 && data.closingTime.size() <= 20 &&
+        data.homeService is bool &&
+        data.termsAccepted == true &&
+        isValidPartnerStatus(data.status) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPartnerDoctor(data) {
+      return hasValidPartnerCommonFields(data) &&
+        data.speciality is string && data.speciality.size() >= 2 && data.speciality.size() <= 100 &&
+        data.qualification is string && data.qualification.size() >= 2 && data.qualification.size() <= 120 &&
+        data.registrationNumber is string && data.registrationNumber.size() >= 2 && data.registrationNumber.size() <= 80 &&
+        data.clinicFee is number && data.clinicFee >= 0.0 && data.clinicFee <= 100000.0 &&
+        data.videoFee is number && data.videoFee >= 0.0 && data.videoFee <= 100000.0 &&
+        data.availableDays is string && data.availableDays.size() >= 2 && data.availableDays.size() <= 120 &&
+        data.timeSlots is string && data.timeSlots.size() >= 2 && data.timeSlots.size() <= 200;
+    }
+
+    function isValidPartnerMedicalStore(data) {
+      return hasValidPartnerCommonFields(data) &&
+        data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 120 &&
+        data.drugLicenseNumber is string && data.drugLicenseNumber.size() >= 2 && data.drugLicenseNumber.size() <= 80 &&
+        data.deliveryCharge is number && data.deliveryCharge >= 0.0 && data.deliveryCharge <= 10000.0 &&
+        data.minOrderAmount is number && data.minOrderAmount >= 0.0 && data.minOrderAmount <= 100000.0 &&
+        data.acceptsPrescription is bool;
+    }
+
+    function isValidLabTestList(tests) {
+      return tests is list &&
+        tests.size() >= 1 &&
+        tests.size() <= 100 &&
+        tests[0] is map &&
+        tests[0].keys().hasAll(['name', 'price']) &&
+        tests[0].keys().hasOnly(['name', 'price']) &&
+        tests[0].name is string && tests[0].name.size() >= 1 && tests[0].name.size() <= 120 &&
+        tests[0].price is number && tests[0].price >= 0.0 && tests[0].price <= 100000.0;
+    }
+
+    function isValidPartnerDiagnosticCenter(data) {
+      return hasValidPartnerCommonFields(data) &&
+        data.centerName is string && data.centerName.size() >= 2 && data.centerName.size() <= 120 &&
+        data.labRegistrationNumber is string && data.labRegistrationNumber.size() >= 2 && data.labRegistrationNumber.size() <= 80 &&
+        data.collectionCharge is number && data.collectionCharge >= 0.0 && data.collectionCharge <= 10000.0 &&
+        isValidLabTestList(data.tests);
     }
 
     function isValidClinic(data) {
@@ -55,6 +132,177 @@ service cloud.firestore {
         (!('areaName' in data) || data.areaName == null || (data.areaName is string && data.areaName.size() <= 80)) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
+    }
+
+    // Read-only admin records (server-managed)
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) && isValidId(adminId);
+      allow list, write: if false;
+    }
+
+    // Partner Doctors
+    match /doctors/{partnerId} {
+      allow get: if isSignedIn() && isValidId(partnerId) && (
+        existing().status == 'Approved' ||
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.status == 'Approved' ||
+        resource.data.ownerId == request.auth.uid ||
+        isVerifiedAdminEmail()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(partnerId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().termsAccepted == true &&
+        incoming().keys().hasAll([
+          'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
+          'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
+          'speciality', 'qualification', 'registrationNumber', 'clinicFee', 'videoFee',
+          'availableDays', 'timeSlots', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
+          'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
+          'speciality', 'qualification', 'registrationNumber', 'clinicFee', 'videoFee',
+          'availableDays', 'timeSlots', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidPartnerDoctor(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(partnerId) &&
+        isValidPartnerDoctor(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().termsAccepted == existing().termsAccepted && (
+          // Action 1: Admin approves / rejects / disables partner
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 2: Partner edits own fees, timings, days/slots, home visit
+          (existing().ownerId == request.auth.uid &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'openingTime', 'closingTime', 'homeService',
+              'clinicFee', 'videoFee', 'availableDays', 'timeSlots', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isSignedIn() && isValidId(partnerId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Partner Medical Stores
+    match /medicalStores/{partnerId} {
+      allow get: if isSignedIn() && isValidId(partnerId) && (
+        existing().status == 'Approved' ||
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.status == 'Approved' ||
+        resource.data.ownerId == request.auth.uid ||
+        isVerifiedAdminEmail()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(partnerId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().termsAccepted == true &&
+        incoming().keys().hasAll([
+          'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
+          'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
+          'storeName', 'drugLicenseNumber', 'deliveryCharge', 'minOrderAmount',
+          'acceptsPrescription', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
+          'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
+          'storeName', 'drugLicenseNumber', 'deliveryCharge', 'minOrderAmount',
+          'acceptsPrescription', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidPartnerMedicalStore(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(partnerId) &&
+        isValidPartnerMedicalStore(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().termsAccepted == existing().termsAccepted && (
+          // Action 1: Admin approves / rejects / disables partner
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 2: Partner edits own timings, delivery charge, min order, prescription option
+          (existing().ownerId == request.auth.uid &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'openingTime', 'closingTime', 'homeService',
+              'deliveryCharge', 'minOrderAmount', 'acceptsPrescription', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isSignedIn() && isValidId(partnerId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Partner Diagnostic Centers
+    match /diagnosticCenters/{partnerId} {
+      allow get: if isSignedIn() && isValidId(partnerId) && (
+        existing().status == 'Approved' ||
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.status == 'Approved' ||
+        resource.data.ownerId == request.auth.uid ||
+        isVerifiedAdminEmail()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(partnerId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().termsAccepted == true &&
+        incoming().keys().hasAll([
+          'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
+          'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
+          'centerName', 'labRegistrationNumber', 'collectionCharge', 'tests',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
+          'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
+          'centerName', 'labRegistrationNumber', 'collectionCharge', 'tests',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidPartnerDiagnosticCenter(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(partnerId) &&
+        isValidPartnerDiagnosticCenter(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().termsAccepted == existing().termsAccepted && (
+          // Action 1: Admin approves / rejects / disables partner
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 2: Partner edits own timings, home collection, charge, tests list & prices
+          (existing().ownerId == request.auth.uid &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'openingTime', 'closingTime', 'homeService',
+              'collectionCharge', 'tests', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isSignedIn() && isValidId(partnerId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
     }
 
     // Shared Hospitals & Medical Stores Directory

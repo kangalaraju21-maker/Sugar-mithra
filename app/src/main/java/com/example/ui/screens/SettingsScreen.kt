@@ -67,6 +67,7 @@ import com.example.R
 import com.example.ui.components.DisclaimerFooter
 import com.example.ui.components.HeaderBannerBackground
 import com.example.ui.components.PageHeaderIconBadge
+import com.example.ui.components.VelaCareSupportCard
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.rememberProfilePhotoPicker
 import com.example.ui.sahayam.EmPalette
@@ -786,6 +787,16 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                VelaCareSupportCard(
+                    language = language,
+                    issueTopic = "App / Booking / Payment Support"
+                )
+            }
+
+            item {
                 Spacer(modifier = Modifier.height(118.dp))
             }
         }

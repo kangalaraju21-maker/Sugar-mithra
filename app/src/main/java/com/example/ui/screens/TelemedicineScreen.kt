@@ -101,6 +101,7 @@ import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.ui.components.HeaderBannerBackground
 import com.example.ui.components.PageHeaderIconBadge
+import com.example.ui.components.VelaCareSupportCard
 import com.example.data.BpLogEntity
 import com.example.data.EmergencyCardEntity
 import com.example.data.NearbyDoctor
@@ -119,6 +120,14 @@ import com.example.utils.DetectedLocation
 import com.example.utils.HealthSafetyUtils
 import com.example.utils.LocationUtils
 import com.example.utils.locText
+import com.example.firebase.PartnerDoctor
+import com.example.firebase.PartnerRepository
+import com.example.ui.partner.ApprovedDoctorPartnerCard
+import com.example.ui.partner.pt
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -192,6 +201,16 @@ fun TelemedicineScreen(
     var activeVideoRoom by remember { mutableStateOf<VideoConsultRoomData?>(null) }
     var activeVideoSaveKey by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var detailsVersion by remember { mutableIntStateOf(0) }
+
+    val partnerRepository = remember(context) { PartnerRepository(context) }
+    var approvedPartnerDoctors by remember { mutableStateOf<List<PartnerDoctor>>(emptyList()) }
+    val firebaseUid = remember { runCatching { Firebase.auth.currentUser?.uid }.getOrNull() }
+    LaunchedEffect(firebaseUid) {
+        if (firebaseUid.isNullOrBlank()) return@LaunchedEffect
+        partnerRepository.observeApprovedDoctors()
+            .catch { e -> if (e is CancellationException) throw e }
+            .collect { approvedPartnerDoctors = it }
+    }
 
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -790,6 +809,21 @@ fun TelemedicineScreen(
                 }
             }
 
+            if (approvedPartnerDoctors.isNotEmpty()) {
+                item {
+                    Text(
+                        text = pt(language, "Verified VelaCare Doctors", "ధృవీకరించబడిన VelaCare డాక్టర్లు"),
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.5.sp,
+                        color = com.example.firebase.PartnerColors.DarkGreen
+                    )
+                }
+                items(approvedPartnerDoctors, key = { "partner_doc_${it.id}" }) { pDoc ->
+                    ApprovedDoctorPartnerCard(doctor = pDoc, lang = language)
+                }
+            }
+
             // Section Heading
             item {
                 Text(
@@ -1184,6 +1218,13 @@ fun TelemedicineScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                VelaCareSupportCard(
+                    language = language,
+                    issueTopic = "Doctor Booking / Payment Issue"
+                )
             }
 
             item { Spacer(modifier = Modifier.height(14.dp)) }
@@ -2159,6 +2200,12 @@ private fun DoctorBookingDialog(
                         fontSize = 15.5.sp
                     )
                 }
+
+                VelaCareSupportCard(
+                    language = language,
+                    issueTopic = "Booking Checkout (${doctor.name})",
+                    compact = true
+                )
             }
         }
     }
