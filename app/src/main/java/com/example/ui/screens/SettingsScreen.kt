@@ -510,6 +510,14 @@ fun SettingsScreen(
                                                     fontSize = 12.sp,
                                                     color = InkSecondary
                                                 )
+                                                Text(
+                                                    text = "🎙️ ${mode.voiceLanguageLabel}",
+                                                    fontFamily = NotoTeluguFont,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 10.5.sp,
+                                                    color = if (active) BpBlueDark else InkSecondary,
+                                                    maxLines = 1
+                                                )
                                             }
                                         }
                                     }

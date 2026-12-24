@@ -216,6 +216,15 @@ fun CountrySelectScreen(
                                             color = if (selected) PrimaryTeal else InkSecondary,
                                             textAlign = TextAlign.Center
                                         )
+                                        Text(
+                                            text = "🎙️ ${mode.voiceLanguageLabel}",
+                                            fontFamily = NotoTeluguFont,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 10.5.sp,
+                                            color = if (selected) TealGradientDark else InkSecondary,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                             }

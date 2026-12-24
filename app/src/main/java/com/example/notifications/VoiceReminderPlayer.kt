@@ -7,7 +7,10 @@ import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import com.example.data.PinPreferences
 import com.example.utils.AppLanguage
+import com.example.utils.AppStrings
+import com.example.utils.CountryMode
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -25,6 +28,7 @@ object VoiceReminderPlayer {
         primaryText: String,
         fallbackEnText: String,
         language: AppLanguage,
+        countryMode: CountryMode = runCatching { PinPreferences(context).getCountryMode() }.getOrDefault(CountryMode.INDIA),
         playChimeFirst: Boolean = true,
         maxDurationMs: Long = 8500L
     ) {
@@ -67,7 +71,7 @@ object VoiceReminderPlayer {
                 engine.setSpeechRate(0.90f)
             }
 
-            val textToSpeak = selectBestLocaleAndText(engine, language, primaryText, fallbackEnText)
+            val textToSpeak = selectBestLocaleAndText(engine, language, countryMode, primaryText, fallbackEnText)
             if (textToSpeak.isBlank()) return
 
             val doneLatch = CountDownLatch(1)
@@ -114,15 +118,15 @@ object VoiceReminderPlayer {
     private fun selectBestLocaleAndText(
         engine: TextToSpeech,
         language: AppLanguage,
+        countryMode: CountryMode,
         primaryText: String,
         fallbackEnText: String
     ): String {
-        val preferred = Locale.forLanguageTag(language.localeTag)
-        val candidates = listOf(
-            preferred to primaryText,
-            Locale("en", "IN") to fallbackEnText,
-            Locale.US to fallbackEnText,
-            Locale.getDefault() to fallbackEnText
+        val candidates = AppStrings.buildVoiceCandidates(
+            language = language,
+            countryMode = countryMode,
+            primaryText = primaryText,
+            fallbackEnText = fallbackEnText
         )
 
         for ((locale, text) in candidates) {

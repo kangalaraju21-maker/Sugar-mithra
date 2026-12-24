@@ -46,7 +46,29 @@ object LocationUtils {
         ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+    fun hasFineLocationPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
+
+    fun isDeviceLocationEnabled(context: Context): Boolean {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching { manager.isLocationEnabled }.getOrDefault(false)
+        } else {
+            runCatching {
+                manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                    manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            }.getOrDefault(false)
+        }
+    }
 
     /** Exact great-circle distance in km (rounded to 1 decimal). */
     fun haversineDistanceKm(
@@ -184,29 +206,44 @@ object LocationUtils {
             )
     }
 
-    /** Reads the device's coarse location safely without ever requesting fine/background location. */
+    /**
+     * Reads the device's current location by checking cached fixes across all providers
+     * and racing fresh fixes from fused/GPS/network providers so indoor devices and emulators
+     * both resolve reliably.
+     */
     @SuppressLint("MissingPermission")
     suspend fun detectCurrentLocation(context: Context): DetectedLocation? {
         if (!hasCoarseLocationPermission(context)) return null
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
 
-        val bestLastKnown: Location? = runCatching {
-            val providers = manager.getProviders(true)
-            providers
-                .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
-                .minByOrNull { it.accuracy }
-        }.getOrNull()
+        val allKnownLocations = runCatching {
+            val providerNames = buildSet {
+                addAll(manager.allProviders)
+                add(LocationManager.GPS_PROVIDER)
+                add(LocationManager.NETWORK_PROVIDER)
+                add(LocationManager.PASSIVE_PROVIDER)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    add(LocationManager.FUSED_PROVIDER)
+                }
+            }
+            providerNames.mapNotNull { provider ->
+                runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+            }
+        }.getOrDefault(emptyList())
 
-        val freshLocation: Location? = if (
-            bestLastKnown != null &&
-            (System.currentTimeMillis() - bestLastKnown.time) < 10 * 60_000L
-        ) {
-            bestLastKnown
-        } else {
-            requestOneShotCoarseLocation(context, manager) ?: bestLastKnown
-        }
+        val now = System.currentTimeMillis()
+        val bestFreshKnown = allKnownLocations
+            .filter { (now - it.time) in 0L..(2 * 60_000L) && it.accuracy <= 150f }
+            .minByOrNull { it.accuracy }
 
-        val finalLoc = freshLocation ?: return null
+        val bestAnyKnown = allKnownLocations
+            .maxByOrNull { it.time }
+
+        val finalLoc: Location = bestFreshKnown
+            ?: requestFreshLocationFromProviders(context, manager)
+            ?: bestAnyKnown
+            ?: return null
+
         val area = reverseGeocodeAreaName(context, finalLoc.latitude, finalLoc.longitude)
         return DetectedLocation(
             latitude = finalLoc.latitude,
@@ -216,31 +253,91 @@ object LocationUtils {
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun requestOneShotCoarseLocation(
+    private suspend fun requestFreshLocationFromProviders(
         context: Context,
         manager: LocationManager
-    ): Location? = withTimeoutOrNull(4_500L) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val provider = when {
-                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-                manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-                else -> return@withTimeoutOrNull null
+    ): Location? = withTimeoutOrNull(8_000L) {
+        val candidateProviders = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                runCatching { manager.isProviderEnabled(LocationManager.FUSED_PROVIDER) }.getOrDefault(false)
+            ) {
+                add(LocationManager.FUSED_PROVIDER)
             }
-            suspendCancellableCoroutine { cont ->
-                runCatching {
-                    manager.getCurrentLocation(
-                        provider,
-                        null,
-                        ContextCompat.getMainExecutor(context)
-                    ) { loc ->
-                        if (cont.isActive) cont.resume(loc)
-                    }
-                }.onFailure {
-                    if (cont.isActive) cont.resume(null)
+            if (runCatching { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)) {
+                add(LocationManager.GPS_PROVIDER)
+            }
+            if (runCatching { manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)) {
+                add(LocationManager.NETWORK_PROVIDER)
+            }
+        }
+        if (candidateProviders.isEmpty()) return@withTimeoutOrNull null
+
+        suspendCancellableCoroutine { cont ->
+            val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+            val remaining = java.util.concurrent.atomic.AtomicInteger(candidateProviders.size)
+            val signals = mutableListOf<android.os.CancellationSignal>()
+            val listeners = mutableListOf<android.location.LocationListener>()
+
+            fun finishWith(loc: Location?) {
+                if (finished.compareAndSet(false, true)) {
+                    signals.forEach { runCatching { it.cancel() } }
+                    listeners.forEach { runCatching { manager.removeUpdates(it) } }
+                    if (cont.isActive) cont.resume(loc)
                 }
             }
-        } else {
-            null
+
+            fun onProviderDoneNull() {
+                if (remaining.decrementAndGet() <= 0 && !finished.get()) {
+                    finishWith(null)
+                }
+            }
+
+            cont.invokeOnCancellation {
+                signals.forEach { runCatching { it.cancel() } }
+                listeners.forEach { runCatching { manager.removeUpdates(it) } }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val mainExec = ContextCompat.getMainExecutor(context)
+                candidateProviders.forEach { provider ->
+                    val sig = android.os.CancellationSignal()
+                    signals.add(sig)
+                    val launched = runCatching {
+                        manager.getCurrentLocation(provider, sig, mainExec) { loc ->
+                            if (loc != null) {
+                                finishWith(loc)
+                            } else {
+                                onProviderDoneNull()
+                            }
+                        }
+                    }.isSuccess
+                    if (!launched) {
+                        onProviderDoneNull()
+                    }
+                }
+            } else {
+                val looper = android.os.Looper.getMainLooper()
+                candidateProviders.forEach { provider ->
+                    val listener = object : android.location.LocationListener {
+                        override fun onLocationChanged(location: Location) {
+                            finishWith(location)
+                        }
+                        override fun onProviderDisabled(providerName: String) {
+                            onProviderDoneNull()
+                        }
+                        override fun onProviderEnabled(providerName: String) = Unit
+                        @Deprecated("Deprecated in Java")
+                        override fun onStatusChanged(providerName: String?, status: Int, extras: android.os.Bundle?) = Unit
+                    }
+                    listeners.add(listener)
+                    val ok = runCatching {
+                        manager.requestLocationUpdates(provider, 0L, 0f, listener, looper)
+                    }.isSuccess
+                    if (!ok) {
+                        onProviderDoneNull()
+                    }
+                }
+            }
         }
     }
 
@@ -249,13 +346,15 @@ object LocationUtils {
         context: Context,
         lat: Double,
         lng: Double
-    ): String = withContext(Dispatchers.IO) {
-        runCatching {
-            if (!Geocoder.isPresent()) return@runCatching ""
-            val geocoder = Geocoder(context, Locale.US)
-            val list = geocoder.getFromLocation(lat, lng, 1)
-            val first = list?.firstOrNull() ?: return@runCatching ""
-            first.locality ?: first.subAdminArea ?: first.adminArea.orEmpty()
-        }.getOrDefault("")
-    }
+    ): String = withTimeoutOrNull(2_500L) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (!Geocoder.isPresent()) return@runCatching ""
+                val geocoder = Geocoder(context, Locale.US)
+                val list = geocoder.getFromLocation(lat, lng, 1)
+                val first = list?.firstOrNull() ?: return@runCatching ""
+                first.locality ?: first.subAdminArea ?: first.adminArea.orEmpty()
+            }.getOrDefault("")
+        }
+    }.orEmpty()
 }

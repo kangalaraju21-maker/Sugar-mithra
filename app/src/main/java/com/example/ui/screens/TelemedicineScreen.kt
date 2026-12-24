@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.CalendarContract
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,6 +70,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,6 +79,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -178,6 +183,7 @@ fun TelemedicineScreen(
     var isFetchingDoctors by remember { mutableStateOf(false) }
     var hasCompletedFirstLookup by remember { mutableStateOf(false) }
     var fromCache by remember { mutableStateOf(false) }
+    var isSystemGpsOff by remember { mutableStateOf(false) }
     var locationError by remember { mutableStateOf<String?>(null) }
 
     var activeBookingDoctor by remember { mutableStateOf<NearbyDoctor?>(null) }
@@ -229,6 +235,23 @@ fun TelemedicineScreen(
         scope.launch {
             isLocating = true
             locationError = null
+            if (!LocationUtils.isDeviceLocationEnabled(context)) {
+                isLocating = false
+                isSystemGpsOff = true
+                detectedLocation = null
+                nearbyDoctors = emptyList()
+                hasCompletedFirstLookup = true
+                locationError = locText(
+                    language,
+                    en = "Phone Location / GPS is turned OFF. Tap 'Turn On GPS' below and return to see nearby doctors.",
+                    te = "ఫోన్ GPS ఆఫ్‌లో ఉంది. కింద 'GPS ఆన్ చేయండి' నొక్కి ఆన్ చేసి తిరిగి రండి.",
+                    hi = "फ़ोन का GPS बंद है। नीचे 'GPS चालू करें' दबाकर लोकेशन ऑन करें।",
+                    ta = "போனில் GPS அணைந்துள்ளது. கீழே 'GPS இயக்கு' அழுத்தி இயக்கவும்.",
+                    kn = "ಫೋನ್ GPS ಆಫ್ ಆಗಿದೆ. ಕೆಳಗೆ 'GPS ಆನ್ ಮಾಡಿ' ಒತ್ತಿ."
+                )
+                return@launch
+            }
+            isSystemGpsOff = false
             val loc = LocationUtils.detectCurrentLocation(context)
             isLocating = false
             if (loc != null) {
@@ -240,19 +263,22 @@ fun TelemedicineScreen(
                 hasCompletedFirstLookup = true
                 locationError = locText(
                     language,
-                    en = "GPS is turned off or unavailable. Turn on Location and retry to see nearby doctors.",
-                    te = "GPS ఆఫ్‌లో ఉంది లేదా లొకేషన్ దొరకలేదు. దగ్గర్లోని డాక్టర్లను చూడటానికి GPS ఆన్ చేసి మళ్లీ ప్రయత్నించండి.",
-                    hi = "GPS बंद है। पास के डॉक्टर देखने के लिए लोकेशन चालू करें।",
-                    ta = "GPS அணைந்துள்ளது. அருகிலுள்ள மருத்துவர்களைப் பார்க்க இருப்பிடத்தை இயக்கவும்.",
-                    kn = "GPS ಆಫ್ ಆಗಿದೆ. ಹತ್ತಿರದ ವೈದ್ಯರನ್ನು ನೋಡಲು ಲೊಕೇಶನ್ ಆನ್ ಮಾಡಿ."
+                    en = "Couldn't get a GPS fix yet. Enable Location Accuracy or move near a window, then tap Retry GPS.",
+                    te = "GPS సిగ్నల్ ఇంకా అందలేదు. దయచేసి కిటికీ దగ్గరకు వెళ్లి లేదా Location Accuracy ఆన్ చేసి మళ్లీ ప్రయత్నించండి.",
+                    hi = "GPS सिग्नल अभी नहीं मिला। Location Accuracy चालू करें और फिर कोशिश करें।",
+                    ta = "GPS சிக்னல் கிடைக்கவில்லை. மீண்டும் முயற்சிக்கவும்.",
+                    kn = "GPS ಸಿಗ್ನಲ್ ಇನ್ನೂ ಸಿಕ್ಕಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
                 )
             }
         }
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            LocationUtils.hasCoarseLocationPermission(context)
         hasLocationPermission = granted
         if (granted) {
             detectGpsAndLoad(selectedRadiusKm)
@@ -277,12 +303,35 @@ fun TelemedicineScreen(
         }
     }
 
+    // Automatically detect GPS again when user returns from Phone Location Settings
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val permNow = LocationUtils.hasCoarseLocationPermission(context)
+                val gpsNow = LocationUtils.isDeviceLocationEnabled(context)
+                hasLocationPermission = permNow
+                if (permNow && gpsNow && detectedLocation == null && !isLocating && !isFetchingDoctors) {
+                    isSystemGpsOff = false
+                    detectGpsAndLoad(selectedRadiusKm)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val triggerGpsRefresh: () -> Unit = {
         if (LocationUtils.hasCoarseLocationPermission(context)) {
             hasLocationPermission = true
             detectGpsAndLoad(selectedRadiusKm)
         } else {
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
         }
     }
 
@@ -861,8 +910,8 @@ fun TelemedicineScreen(
                                 ta = if (nextRadius != null) "தூரத்தை $nextRadius கி.மீ. ஆக விரிவுபடுத்தவும்." else "GPS புதுப்பித்து மீண்டும் முயற்சிக்கவும்.",
                                 kn = if (nextRadius != null) "ದೂರವನ್ನು $nextRadius ಕಿ.ಮೀ. ಗೆ ವಿಸ್ತರಿಸಿ." else "GPS ರಿಫ್ರೆಶ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
                             ),
-                            buttonLabel = if (detectedLocation != null && nextRadius != null) {
-                                locText(
+                            buttonLabel = when {
+                                detectedLocation != null && nextRadius != null -> locText(
                                     language,
                                     en = "Search $nextRadius km",
                                     te = "$nextRadius కి.మీ. లో వెతకండి",
@@ -870,8 +919,15 @@ fun TelemedicineScreen(
                                     ta = "$nextRadius கி.மீ. தேடு",
                                     kn = "$nextRadius ಕಿ.ಮೀ. ಹುಡುಕಿ"
                                 )
-                            } else {
-                                locText(
+                                isSystemGpsOff -> locText(
+                                    language,
+                                    en = "Turn On GPS",
+                                    te = "GPS ఆన్ చేయండి",
+                                    hi = "GPS चालू करें",
+                                    ta = "GPS இயக்கு",
+                                    kn = "GPS ಆನ್ ಮಾಡಿ"
+                                )
+                                else -> locText(
                                     language,
                                     en = "Retry GPS",
                                     te = "GPS మళ్లీ ప్రయత్నించండి",
@@ -883,11 +939,19 @@ fun TelemedicineScreen(
                             fontFamily = fontFamily,
                             onAction = {
                                 val loc = detectedLocation
-                                if (loc != null && nextRadius != null) {
-                                    selectedRadiusKm = nextRadius
-                                    fetchDoctorsForLocation(loc, nextRadius)
-                                } else {
-                                    triggerGpsRefresh()
+                                when {
+                                    loc != null && nextRadius != null -> {
+                                        selectedRadiusKm = nextRadius
+                                        fetchDoctorsForLocation(loc, nextRadius)
+                                    }
+                                    isSystemGpsOff -> {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                                        }.onFailure {
+                                            triggerGpsRefresh()
+                                        }
+                                    }
+                                    else -> triggerGpsRefresh()
                                 }
                             },
                             buttonTestTag = "telemedicine_retry_gps_button"

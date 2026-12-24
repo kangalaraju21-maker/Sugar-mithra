@@ -68,6 +68,7 @@ import com.example.ui.screens.WalkingScreen
 import com.example.ui.theme.SahayamTheme
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
+import com.example.utils.LocalCountryMode
 import com.example.utils.LocalSahayamLang
 import com.example.utils.LocalSahayamStrings
 import com.example.utils.SahayamCopy
@@ -183,6 +184,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
 
     CompositionLocalProvider(
         LocalSahayamLang provides language,
+        LocalCountryMode provides countryMode,
         LocalSahayamStrings provides sahayamStrings
     ) {
     when {
@@ -210,6 +212,8 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     viewModel.selectLanguage(mapped)
                     val matchedMode = when (profile.countryCode) {
                         "+1" -> CountryMode.USA
+                        "+44" -> CountryMode.UK
+                        "+61" -> CountryMode.AUSTRALIA
                         "+971", "+966", "+974" -> CountryMode.UAE
                         else -> CountryMode.INDIA
                     }

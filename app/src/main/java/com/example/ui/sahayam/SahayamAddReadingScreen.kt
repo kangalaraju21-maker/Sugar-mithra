@@ -115,6 +115,8 @@ fun SahayamAddReadingScreen(
 
     var showTypeSugarDialog by remember { mutableStateOf(false) }
     var warningPromptText by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pauseVoiceToken by remember { mutableIntStateOf(0) }
+    var hasAutoRequestedMicPerm by remember { mutableStateOf(false) }
 
     val nowLabel = remember {
         SimpleDateFormat("dd MMM yyyy • hh:mm a", Locale.ENGLISH).format(Date())
@@ -279,7 +281,10 @@ fun SahayamAddReadingScreen(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
-                            .clickable { showTypeSugarDialog = true }
+                            .clickable {
+                                pauseVoiceToken++
+                                showTypeSugarDialog = true
+                            }
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
@@ -316,6 +321,10 @@ fun SahayamAddReadingScreen(
                     key("sugar_voice") {
                         VoiceNumberButton(
                             accentColor = EmPalette.Primary,
+                            autoStart = true,
+                            requestPermissionOnAutoStart = !hasAutoRequestedMicPerm,
+                            onAutoPermissionRequested = { hasAutoRequestedMicPerm = true },
+                            pauseRestartToken = pauseVoiceToken,
                             initialUseEnglish = (lang == AppLanguage.EN),
                             exampleHintTe = "ఉదా: \"145\" లేదా \"పరగడుపున 120\"",
                             exampleHintEn = "e.g. \"145\" or \"fasting 120\"",
@@ -455,6 +464,10 @@ fun SahayamAddReadingScreen(
                     key("bp_voice") {
                         VoiceNumberButton(
                             accentColor = EmPalette.Primary,
+                            autoStart = true,
+                            requestPermissionOnAutoStart = !hasAutoRequestedMicPerm,
+                            onAutoPermissionRequested = { hasAutoRequestedMicPerm = true },
+                            pauseRestartToken = pauseVoiceToken,
                             initialUseEnglish = (lang == AppLanguage.EN),
                             exampleHintTe = "ఉదా: \"120 బై 80\" లేదా \"130 85\"",
                             exampleHintEn = "e.g. \"120 by 80\" or \"130 85\"",
@@ -530,6 +543,7 @@ fun SahayamAddReadingScreen(
 
         Button(
             onClick = {
+                pauseVoiceToken++
                 if (isSugarTab) {
                     onSaveSugar(sugarValue, sugarMeal)
                     val voiceMsg = when {

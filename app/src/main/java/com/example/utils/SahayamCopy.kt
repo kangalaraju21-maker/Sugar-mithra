@@ -9,6 +9,12 @@ import androidx.compose.runtime.compositionLocalOf
 val LocalSahayamLang = compositionLocalOf { AppLanguage.EN }
 
 /**
+ * Current active country mode provided at root of VelaCare so voice, mic,
+ * emergency numbers, and formatting automatically match the selected region.
+ */
+val LocalCountryMode = compositionLocalOf { CountryMode.INDIA }
+
+/**
  * Pure single-language UI copy with warm emoji icons for every Sahayam screen.
  * When a user selects a language, ONLY that language is rendered — zero mixing.
  */

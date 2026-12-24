@@ -3,13 +3,26 @@ package com.example.utils
 import com.example.data.SugarMealType
 
 object TeluguSpeechParser {
-    private val teluguDigitMap = mapOf(
+    private val regionalDigitMap = mapOf(
+        // Telugu
         '౦' to '0', '౧' to '1', '౨' to '2', '౩' to '3', '౪' to '4',
-        '౫' to '5', '౬' to '6', '౭' to '7', '౮' to '8', '౯' to '9'
+        '౫' to '5', '౬' to '6', '౭' to '7', '౮' to '8', '౯' to '9',
+        // Devanagari (Hindi)
+        '०' to '0', '१' to '1', '२' to '2', '३' to '3', '४' to '4',
+        '५' to '5', '६' to '6', '७' to '7', '८' to '8', '९' to '9',
+        // Tamil
+        '௦' to '0', '௧' to '1', '௨' to '2', '௩' to '3', '௪' to '4',
+        '௫' to '5', '௬' to '6', '௭' to '7', '௮' to '8', '௯' to '9',
+        // Kannada
+        '೦' to '0', '೧' to '1', '೨' to '2', '೩' to '3', '೪' to '4',
+        '೫' to '5', '೬' to '6', '೭' to '7', '೮' to '8', '೯' to '9',
+        // Arabic-Indic (UAE)
+        '٠' to '0', '١' to '1', '٢' to '2', '٣' to '3', '٤' to '4',
+        '٥' to '5', '٦' to '6', '٧' to '7', '٨' to '8', '٩' to '9'
     )
 
     private val numberRegex = Regex("\\d{1,3}")
-    private val pairSplitRegex = Regex("(?i)\\s*(?:/|\\\\|-|–|\\bby\\b|\\bover\\b|\\band\\b|\\bto\\b|బై|మరియు|ఓవర్|నుండి)\\s*")
+    private val pairSplitRegex = Regex("(?i)\\s*(?:/|\\\\|-|–|\\bby\\b|\\bover\\b|\\band\\b|\\bto\\b|\\bpor\\b|\\bsobre\\b|బై|మరియు|ఓవర్|నుండి|बाय|ओवर|और|பார்|ಮತ್ತು|على|و)\\s*")
 
     /**
      * Extracts up to 2 spoken numbers from Telugu/English speech transcripts.
@@ -21,7 +34,7 @@ object TeluguSpeechParser {
     fun extractNumbers(transcripts: List<String>): List<Int> {
         for (raw in transcripts) {
             val normalized = raw
-                .map { teluguDigitMap[it] ?: it }
+                .map { regionalDigitMap[it] ?: it }
                 .joinToString("")
                 .trim()
             if (normalized.isEmpty()) continue
@@ -67,16 +80,27 @@ object TeluguSpeechParser {
         return when {
             combined.contains("పరగడుపు") || combined.contains("తినకముందు") ||
                 combined.contains("టిఫిన్ ముందు") || combined.contains("భోజనానికి ముందు") ||
+                combined.contains("खाली पेट") || combined.contains("खाने से पहले") ||
+                combined.contains("வெறும் வயிறு") || combined.contains("சாப்பிடும் முன்") ||
+                combined.contains("ಖಾಲಿ ಹೊಟ್ಟೆ") || combined.contains("ತಿನ್ನುವ ಮೊದಲು") ||
+                combined.contains("ayunas") || combined.contains("antes de comer") ||
+                combined.contains("صائم") || combined.contains("قبل الأكل") ||
                 combined.contains("fasting") || combined.contains("before food") ||
                 combined.contains("empty stomach") -> SugarMealType.FASTING
 
             combined.contains("తిన్న తర్వాత") || combined.contains("భోజనం తర్వాత") ||
-                combined.contains("తిన్నాక") || combined.contains("after food") ||
-                combined.contains("after meal") || combined.contains("post meal") ||
-                combined.contains(" pp") || combined == "pp" -> SugarMealType.AFTER_FOOD
+                combined.contains("తిన్నాక") || combined.contains("खाने के बाद") ||
+                combined.contains("சாப்பிட்ட பிறகு") || combined.contains("ಊಟದ ನಂತರ") ||
+                combined.contains("después de comer") || combined.contains("بعد الأكل") ||
+                combined.contains("after food") || combined.contains("after meal") ||
+                combined.contains("post meal") || combined.contains(" pp") ||
+                combined == "pp" -> SugarMealType.AFTER_FOOD
 
             combined.contains("రాత్రి") || combined.contains("నిద్ర") ||
-                combined.contains("night") || combined.contains("bedtime") -> SugarMealType.NIGHT
+                combined.contains("रात") || combined.contains("இரவு") ||
+                combined.contains("ರಾತ್ರಿ") || combined.contains("noche") ||
+                combined.contains("ليل") || combined.contains("night") ||
+                combined.contains("bedtime") -> SugarMealType.NIGHT
 
             else -> null
         }

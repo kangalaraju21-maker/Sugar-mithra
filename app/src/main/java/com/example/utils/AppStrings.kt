@@ -12,6 +12,18 @@ enum class AppLanguage(val code: String, val chipLabel: String, val localeTag: S
     KN("KN", "ಕನ್ನಡ", "kn-IN"),
     ES("ES", "Español", "es-US");
 
+    /**
+     * Resolves the best BCP-47 speech/TTS locale tag for this language inside [countryMode].
+     */
+    fun localeTagFor(countryMode: CountryMode): String = when (this) {
+        EN -> countryMode.voiceLocaleTag
+        ES -> if (countryMode == CountryMode.USA || countryMode == CountryMode.CANADA) "es-US" else "es-ES"
+        TE -> "te-IN"
+        HI -> "hi-IN"
+        TA -> "ta-IN"
+        KN -> "kn-IN"
+    }
+
     companion object {
         fun fromCode(code: String?): AppLanguage =
             entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: EN
@@ -25,7 +37,13 @@ enum class CountryMode(
     val defaultWeightLbs: Boolean,
     val datePattern: String,
     val labelPrimary: String,
-    val labelSecondary: String
+    val labelSecondary: String,
+    val voiceLocaleTag: String,
+    val voiceRegionTag: String,
+    val voiceLanguageLabel: String,
+    val altVoiceLocaleTag: String? = null,
+    val altVoiceLabel: String? = null,
+    val voiceFallbackLocaleTags: List<String> = emptyList()
 ) {
     INDIA(
         code = "INDIA",
@@ -34,7 +52,13 @@ enum class CountryMode(
         defaultWeightLbs = false,
         datePattern = "dd MMM yyyy",
         labelPrimary = "🇮🇳 India",
-        labelSecondary = "India • 108 • +91 • kg"
+        labelSecondary = "India • 108 • +91 • kg",
+        voiceLocaleTag = "en-IN",
+        voiceRegionTag = "IN",
+        voiceLanguageLabel = "English (India) / తెలుగు",
+        altVoiceLocaleTag = "te-IN",
+        altVoiceLabel = "తెలుగు",
+        voiceFallbackLocaleTags = listOf("en-IN", "en-GB", "en-US")
     ),
     USA(
         code = "USA",
@@ -43,7 +67,13 @@ enum class CountryMode(
         defaultWeightLbs = true,
         datePattern = "MM/dd/yyyy",
         labelPrimary = "🇺🇸 USA",
-        labelSecondary = "911 • +1 • lbs"
+        labelSecondary = "911 • +1 • lbs",
+        voiceLocaleTag = "en-US",
+        voiceRegionTag = "US",
+        voiceLanguageLabel = "English (US) / Español",
+        altVoiceLocaleTag = "es-US",
+        altVoiceLabel = "Español",
+        voiceFallbackLocaleTags = listOf("en-US", "en-CA", "en-GB")
     ),
     UK(
         code = "UK",
@@ -52,7 +82,13 @@ enum class CountryMode(
         defaultWeightLbs = false,
         datePattern = "dd MMM yyyy",
         labelPrimary = "🇬🇧 UK",
-        labelSecondary = "999 • +44 • kg"
+        labelSecondary = "999 • +44 • kg",
+        voiceLocaleTag = "en-GB",
+        voiceRegionTag = "UK",
+        voiceLanguageLabel = "English (UK)",
+        altVoiceLocaleTag = null,
+        altVoiceLabel = null,
+        voiceFallbackLocaleTags = listOf("en-GB", "en-IE", "en-US")
     ),
     UAE(
         code = "UAE",
@@ -61,7 +97,13 @@ enum class CountryMode(
         defaultWeightLbs = false,
         datePattern = "dd MMM yyyy",
         labelPrimary = "🇦🇪 UAE",
-        labelSecondary = "998 • +971 • kg"
+        labelSecondary = "998 • +971 • kg",
+        voiceLocaleTag = "en-AE",
+        voiceRegionTag = "AE",
+        voiceLanguageLabel = "English / العربية (UAE)",
+        altVoiceLocaleTag = "ar-AE",
+        altVoiceLabel = "العربية",
+        voiceFallbackLocaleTags = listOf("en-AE", "en-GB", "en-US")
     ),
     CANADA(
         code = "CANADA",
@@ -70,7 +112,13 @@ enum class CountryMode(
         defaultWeightLbs = true,
         datePattern = "dd MMM yyyy",
         labelPrimary = "🇨🇦 Canada",
-        labelSecondary = "911 • +1 • lbs"
+        labelSecondary = "911 • +1 • lbs",
+        voiceLocaleTag = "en-CA",
+        voiceRegionTag = "CA",
+        voiceLanguageLabel = "English / Français (CA)",
+        altVoiceLocaleTag = "fr-CA",
+        altVoiceLabel = "Français",
+        voiceFallbackLocaleTags = listOf("en-CA", "en-US", "en-GB")
     ),
     AUSTRALIA(
         code = "AUSTRALIA",
@@ -79,7 +127,13 @@ enum class CountryMode(
         defaultWeightLbs = false,
         datePattern = "dd MMM yyyy",
         labelPrimary = "🇦🇺 Australia",
-        labelSecondary = "000 • +61 • kg"
+        labelSecondary = "000 • +61 • kg",
+        voiceLocaleTag = "en-AU",
+        voiceRegionTag = "AU",
+        voiceLanguageLabel = "English (Australia)",
+        altVoiceLocaleTag = null,
+        altVoiceLabel = null,
+        voiceFallbackLocaleTags = listOf("en-AU", "en-GB", "en-US")
     );
 
     /**
@@ -404,5 +458,51 @@ object AppStrings {
     fun formatDateTime(timestampMillis: Long, countryMode: CountryMode): String {
         val pattern = "${countryMode.datePattern}, hh:mm a"
         return SimpleDateFormat(pattern, Locale.US).format(Date(timestampMillis))
+    }
+
+    /**
+     * Ordered `(Locale, text)` candidates for TTS playback matching the user's selected
+     * [language] and [countryMode] regional accent before falling back cleanly.
+     */
+    fun buildVoiceCandidates(
+        language: AppLanguage,
+        countryMode: CountryMode,
+        primaryText: String,
+        fallbackEnText: String
+    ): List<Pair<Locale, String>> {
+        val enFallback = fallbackEnText.ifBlank { primaryText }
+        val result = mutableListOf<Pair<Locale, String>>()
+        val seenTags = mutableSetOf<String>()
+
+        fun addCandidate(tag: String, text: String) {
+            if (text.isBlank()) return
+            val locale = Locale.forLanguageTag(tag)
+            val key = locale.toLanguageTag().lowercase(Locale.ROOT)
+            if (seenTags.add(key)) {
+                result.add(locale to text)
+            }
+        }
+
+        when (language) {
+            AppLanguage.EN -> {
+                addCandidate(countryMode.voiceLocaleTag, enFallback)
+                countryMode.voiceFallbackLocaleTags.forEach { addCandidate(it, enFallback) }
+            }
+            AppLanguage.ES -> {
+                addCandidate(language.localeTagFor(countryMode), primaryText)
+                addCandidate("es-MX", primaryText)
+                addCandidate("es-ES", primaryText)
+                countryMode.voiceFallbackLocaleTags.forEach { addCandidate(it, enFallback) }
+            }
+            else -> {
+                addCandidate(language.localeTagFor(countryMode), primaryText)
+                countryMode.voiceFallbackLocaleTags.forEach { addCandidate(it, enFallback) }
+            }
+        }
+        val sysTag = Locale.getDefault().toLanguageTag()
+        if (seenTags.add(sysTag.lowercase(Locale.ROOT))) {
+            result.add(Locale.getDefault() to enFallback)
+        }
+        return result
     }
 }

@@ -80,6 +80,11 @@ import com.example.ui.theme.PrimaryTeal
 import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.TealGradientDark
 import com.example.ui.theme.TealTint
+import com.example.utils.AppLanguage
+import com.example.utils.AppStrings
+import com.example.utils.CountryMode
+import com.example.utils.LocalCountryMode
+import com.example.utils.LocalSahayamLang
 import com.example.utils.TeluguSpeechParser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -90,6 +95,8 @@ fun VoiceNumberButton(
     modifier: Modifier = Modifier,
     accentColor: Color = CardTeal,
     autoStart: Boolean = false,
+    requestPermissionOnAutoStart: Boolean = false,
+    onAutoPermissionRequested: (() -> Unit)? = null,
     pauseRestartToken: Int = 0,
     initialUseEnglish: Boolean = false,
     exampleHintTe: String = "ఉదా: \"145\" అని చెప్పండి",
@@ -100,19 +107,42 @@ fun VoiceNumberButton(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val appLang = LocalSahayamLang.current
+    val countryMode = LocalCountryMode.current
 
     val currentOnNumbers by rememberUpdatedState(onNumbersRecognized)
     val currentOnMeal by rememberUpdatedState(onMealTypeRecognized)
     val currentOnError by rememberUpdatedState(onError)
 
+    val hasRegionalAlt = (appLang != AppLanguage.EN) || (countryMode.altVoiceLocaleTag != null)
+    val regionalLocaleTag = if (appLang != AppLanguage.EN) {
+        appLang.localeTagFor(countryMode)
+    } else {
+        countryMode.altVoiceLocaleTag ?: countryMode.voiceLocaleTag
+    }
+    val regionalChipLabel = if (appLang != AppLanguage.EN) {
+        appLang.chipLabel
+    } else {
+        countryMode.altVoiceLabel ?: "EN • ${countryMode.voiceRegionTag}"
+    }
+    val englishLocaleTag = countryMode.voiceLocaleTag
+    val englishChipLabel = "EN • ${countryMode.voiceRegionTag}"
+
     var isListening by remember { mutableStateOf(false) }
-    var useEnglish by remember(initialUseEnglish) { mutableStateOf(initialUseEnglish) }
+    var useEnglish by remember(initialUseEnglish, appLang, countryMode) {
+        mutableStateOf(initialUseEnglish || !hasRegionalAlt)
+    }
+    var fallbackLocaleOverride by remember(appLang, countryMode) { mutableStateOf<String?>(null) }
     var lastHeardText by remember { mutableStateOf<String?>(null) }
     var inlineStatus by remember { mutableStateOf<String?>(null) }
     var showPermissionSettings by remember { mutableStateOf(false) }
     var isDisposed by remember { mutableStateOf(false) }
 
-    // Create inline SpeechRecognizer lazily ONLY when user taps Speak (avoids blocking mic on open!)
+    val useEnglishCopy = useEnglish || !hasRegionalAlt
+    val activeLocaleTag = fallbackLocaleOverride
+        ?: if (useEnglishCopy) englishLocaleTag else regionalLocaleTag
+
+    // Create inline SpeechRecognizer lazily when speaking starts (auto or manual tap)
     var inlineRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
     fun releaseInlineRecognizer() {
@@ -141,7 +171,10 @@ fun VoiceNumberButton(
             }
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 6)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, if (localeTag == "en-IN") exampleHintEn else exampleHintTe)
+            putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                if (localeTag?.startsWith("en", ignoreCase = true) == true) exampleHintEn else exampleHintTe
+            )
         }
 
     fun handleMatches(matches: List<String>) {
@@ -202,7 +235,7 @@ fun VoiceNumberButton(
             // Let OEM audio hardware finish releasing inline mic before opening Google Voice popup
             if (hadInline) delay(280L)
             if (isDisposed) return@launch
-            val localeTag = if (useEnglish) "en-IN" else "te-IN"
+            val localeTag = activeLocaleTag
             val launchedPrimary = runCatching {
                 voicePopupLauncher.launch(buildSpeechIntent(localeTag))
             }.isSuccess
@@ -233,7 +266,11 @@ fun VoiceNumberButton(
         }
 
         releaseInlineRecognizer()
-        inlineStatus = "వింటున్నాను... ఇప్పుడు స్పష్టంగా చెప్పండి!"
+        inlineStatus = if (useEnglish) {
+            "Listening... Speak clearly now!"
+        } else {
+            "వింటున్నాను... ఇప్పుడు స్పష్టంగా చెప్పండి!"
+        }
         showPermissionSettings = false
 
         val sr = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
@@ -279,11 +316,20 @@ fun VoiceNumberButton(
 
                     SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
                     SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
-                        if (!useEnglish) {
+                        val nextFallback = countryMode.voiceFallbackLocaleTags
+                            .firstOrNull { !it.equals(activeLocaleTag, ignoreCase = true) }
+                        if (fallbackLocaleOverride == null && nextFallback != null) {
+                            fallbackLocaleOverride = nextFallback
                             useEnglish = true
-                            reportVoiceError("తెలుగు ప్యాక్ లేదు — English (IN) కు మార్చాము. మళ్లీ నొక్కండి!")
+                            scope.launch {
+                                delay(220L)
+                                if (!isDisposed) startInlineListening()
+                            }
                         } else {
-                            reportVoiceError("వాయిస్ భాష సపోర్ట్ లేదు (Error $error). 'Google మైక్' ప్రయత్నించండి.")
+                            reportVoiceError(
+                                if (useEnglishCopy) "Regional voice pack unavailable (Error $error). Try Google Mic."
+                                else "ఈ భాష వాయిస్ ప్యాక్ లేదు (Error $error). 'Google మైక్' ప్రయత్నించండి."
+                            )
                         }
                     }
 
@@ -313,7 +359,7 @@ fun VoiceNumberButton(
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
 
-        val localeTag = if (useEnglish) "en-IN" else "te-IN"
+        val localeTag = activeLocaleTag
         runCatching {
             isListening = true
             sr.startListening(buildSpeechIntent(localeTag))
@@ -326,6 +372,7 @@ fun VoiceNumberButton(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        if (isDisposed) return@rememberLauncherForActivityResult
         if (granted) {
             showPermissionSettings = false
             startInlineListening()
@@ -346,9 +393,13 @@ fun VoiceNumberButton(
                 context,
                 Manifest.permission.RECORD_AUDIO
             ) == PackageManager.PERMISSION_GRANTED
+            delay(350L)
+            if (isDisposed) return@LaunchedEffect
             if (hasPerm) {
-                delay(350L)
-                if (!isDisposed) startInlineListening()
+                startInlineListening()
+            } else if (requestPermissionOnAutoStart) {
+                onAutoPermissionRequested?.invoke()
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
         }
     }
@@ -416,11 +467,18 @@ fun VoiceNumberButton(
         ) {
             Surface(
                 onClick = {
-                    useEnglish = !useEnglish
-                    inlineStatus = if (useEnglish) {
-                        "Language: English (IN) — $exampleHintEn"
+                    if (hasRegionalAlt) {
+                        fallbackLocaleOverride = null
+                        useEnglish = !useEnglish
+                        val selectedLabel = if (useEnglish) englishChipLabel else regionalChipLabel
+                        val selectedLocale = if (useEnglish) englishLocaleTag else regionalLocaleTag
+                        inlineStatus = if (useEnglish) {
+                            "Voice: $selectedLabel ($selectedLocale) — $exampleHintEn"
+                        } else {
+                            "భాష: $selectedLabel ($selectedLocale) — $exampleHintTe"
+                        }
                     } else {
-                        "భాష: తెలుగు (IN) — $exampleHintTe"
+                        inlineStatus = "Voice: $englishChipLabel ($englishLocaleTag) — $exampleHintEn"
                     }
                 },
                 shape = RoundedCornerShape(14.dp),
@@ -435,10 +493,10 @@ fun VoiceNumberButton(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = if (useEnglish) "EN" else "తెలుగు",
-                        fontFamily = if (useEnglish) JakartaFont else NotoTeluguFont,
+                        text = if (useEnglishCopy) englishChipLabel else regionalChipLabel,
+                        fontFamily = if (useEnglishCopy) JakartaFont else NotoTeluguFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         color = TealGradientDark
                     )
                 }
@@ -575,7 +633,10 @@ fun VoiceNumberButton(
 }
 
 @Composable
-fun rememberEmergencySpeaker(): (teText: String, enText: String) -> Unit {
+fun rememberEmergencySpeaker(
+    language: AppLanguage = LocalSahayamLang.current,
+    countryMode: CountryMode = LocalCountryMode.current
+): (teText: String, enText: String) -> Unit {
     val context = LocalContext.current
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
 
@@ -583,10 +644,10 @@ fun rememberEmergencySpeaker(): (teText: String, enText: String) -> Unit {
         var engine: TextToSpeech? = null
         engine = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val teLocale = Locale("te", "IN")
-                val result = engine?.setLanguage(teLocale)
+                val preferred = Locale.forLanguageTag(language.localeTagFor(countryMode))
+                val result = engine?.setLanguage(preferred)
                 if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine?.language = Locale.US
+                    engine?.language = Locale.forLanguageTag(countryMode.voiceLocaleTag)
                 }
                 engine?.setSpeechRate(0.9f)
             }
@@ -600,18 +661,28 @@ fun rememberEmergencySpeaker(): (teText: String, enText: String) -> Unit {
         }
     }
 
-    return remember(tts) {
+    return remember(tts, language, countryMode) {
         { teText, enText ->
             val engine = tts
             if (engine != null) {
-                val teAvailable = engine.isLanguageAvailable(Locale("te", "IN")) >= TextToSpeech.LANG_AVAILABLE
-                if (teAvailable) {
-                    engine.language = Locale("te", "IN")
-                    engine.speak(teText, TextToSpeech.QUEUE_FLUSH, null, "sahayam_alert")
-                } else {
-                    engine.language = Locale.US
-                    engine.speak(enText, TextToSpeech.QUEUE_FLUSH, null, "sahayam_alert")
+                val candidates = AppStrings.buildVoiceCandidates(
+                    language = language,
+                    countryMode = countryMode,
+                    primaryText = teText,
+                    fallbackEnText = enText
+                )
+                var chosenText = enText.ifBlank { teText }
+                for ((locale, text) in candidates) {
+                    val avail = runCatching { engine.isLanguageAvailable(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                    if (avail >= TextToSpeech.LANG_AVAILABLE) {
+                        val res = runCatching { engine.setLanguage(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                        if (res >= TextToSpeech.LANG_AVAILABLE) {
+                            chosenText = text
+                            break
+                        }
+                    }
                 }
+                engine.speak(chosenText, TextToSpeech.QUEUE_FLUSH, null, "sahayam_alert")
             }
         }
     }
@@ -619,7 +690,8 @@ fun rememberEmergencySpeaker(): (teText: String, enText: String) -> Unit {
 
 @Composable
 fun rememberLocalizedSpeaker(
-    language: com.example.utils.AppLanguage
+    language: AppLanguage,
+    countryMode: CountryMode = LocalCountryMode.current
 ): (primaryText: String, fallbackEnText: String, repeatCount: Int) -> Unit {
     val context = LocalContext.current
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -642,12 +714,11 @@ fun rememberLocalizedSpeaker(
     }
 
     fun speakNow(engine: TextToSpeech, primaryText: String, fallbackEnText: String, repeatCount: Int) {
-        val preferredLocale = Locale.forLanguageTag(language.localeTag)
-        val candidates = listOf(
-            preferredLocale to primaryText,
-            Locale("en", "IN") to fallbackEnText,
-            Locale.US to fallbackEnText,
-            Locale.getDefault() to fallbackEnText
+        val candidates = AppStrings.buildVoiceCandidates(
+            language = language,
+            countryMode = countryMode,
+            primaryText = primaryText,
+            fallbackEnText = fallbackEnText
         )
 
         var chosenText = fallbackEnText.ifBlank { primaryText }
@@ -664,7 +735,10 @@ fun rememberLocalizedSpeaker(
             }
         }
         if (!languageSet) {
-            Log.w("VoiceAndTts", "No preferred TTS voice pack found for ${language.localeTag}, using default engine voice")
+            Log.w(
+                "VoiceAndTts",
+                "No preferred TTS voice pack found for ${language.localeTagFor(countryMode)} (${countryMode.code}), using default engine voice"
+            )
         }
 
         val safeRepeats = repeatCount.coerceIn(1, 3)
@@ -740,7 +814,7 @@ fun rememberLocalizedSpeaker(
         }
     }
 
-    return remember(tts, isReady, initFailed, language) {
+    return remember(tts, isReady, initFailed, language, countryMode) {
         { primaryText, fallbackEnText, repeatCount ->
             val engine = tts
             when {
