@@ -1,6 +1,7 @@
 package com.example.firebase
 
 import android.content.Context
+import android.net.Uri
 import com.example.R
 import com.example.utils.CountryMode
 import com.google.firebase.Firebase
@@ -54,6 +55,7 @@ class PartnerRepository(context: Context) {
             videoFee = (data["videoFee"] as? Number)?.toDouble() ?: 0.0,
             availableDays = data["availableDays"] as? String ?: "",
             timeSlots = data["timeSlots"] as? String ?: "",
+            profilePhotoUrl = data["profilePhotoUrl"] as? String ?: "",
             createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
             updatedAt = getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
         )
@@ -80,6 +82,7 @@ class PartnerRepository(context: Context) {
             deliveryCharge = (data["deliveryCharge"] as? Number)?.toDouble() ?: 0.0,
             minOrderAmount = (data["minOrderAmount"] as? Number)?.toDouble() ?: 0.0,
             acceptsPrescription = data["acceptsPrescription"] as? Boolean ?: false,
+            profilePhotoUrl = data["profilePhotoUrl"] as? String ?: "",
             createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
             updatedAt = getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
         )
@@ -112,6 +115,7 @@ class PartnerRepository(context: Context) {
             labRegistrationNumber = data["labRegistrationNumber"] as? String ?: "",
             collectionCharge = (data["collectionCharge"] as? Number)?.toDouble() ?: 0.0,
             tests = parsedTests,
+            profilePhotoUrl = data["profilePhotoUrl"] as? String ?: "",
             createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
             updatedAt = getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
         )
@@ -222,7 +226,8 @@ class PartnerRepository(context: Context) {
         clinicFee: Double,
         videoFee: Double,
         availableDays: String,
-        timeSlots: String
+        timeSlots: String,
+        localPhotoUri: Uri? = null
     ): Result<String> = try {
         val uid = requireUserId()
         if (!termsAccepted) {
@@ -230,6 +235,10 @@ class PartnerRepository(context: Context) {
         }
         val cleanCountry = country.code.takeIf { it in VALID_COUNTRIES } ?: "INDIA"
         val docRef = db.collection(COLLECTION_DOCTORS).document()
+        val photoUrl = if (localPhotoUri != null) {
+            PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_DOCTORS, docRef.id, localPhotoUri)
+                .getOrElse { return Result.failure(it) }
+        } else ""
         val payload = hashMapOf<String, Any>(
             "ownerId" to uid,
             "ownerName" to ownerName.trim().take(100),
@@ -250,6 +259,7 @@ class PartnerRepository(context: Context) {
             "videoFee" to videoFee.coerceIn(0.0, 100000.0),
             "availableDays" to availableDays.trim().take(120),
             "timeSlots" to timeSlots.trim().take(200),
+            "profilePhotoUrl" to photoUrl,
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
@@ -277,7 +287,8 @@ class PartnerRepository(context: Context) {
         drugLicenseNumber: String,
         deliveryCharge: Double,
         minOrderAmount: Double,
-        acceptsPrescription: Boolean
+        acceptsPrescription: Boolean,
+        localPhotoUri: Uri? = null
     ): Result<String> = try {
         val uid = requireUserId()
         if (!termsAccepted) {
@@ -285,6 +296,10 @@ class PartnerRepository(context: Context) {
         }
         val cleanCountry = country.code.takeIf { it in VALID_COUNTRIES } ?: "INDIA"
         val docRef = db.collection(COLLECTION_MEDICAL_STORES).document()
+        val photoUrl = if (localPhotoUri != null) {
+            PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_MEDICAL_STORES, docRef.id, localPhotoUri)
+                .getOrElse { return Result.failure(it) }
+        } else ""
         val payload = hashMapOf<String, Any>(
             "ownerId" to uid,
             "ownerName" to ownerName.trim().take(100),
@@ -303,6 +318,7 @@ class PartnerRepository(context: Context) {
             "deliveryCharge" to deliveryCharge.coerceIn(0.0, 10000.0),
             "minOrderAmount" to minOrderAmount.coerceIn(0.0, 100000.0),
             "acceptsPrescription" to acceptsPrescription,
+            "profilePhotoUrl" to photoUrl,
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
@@ -329,7 +345,8 @@ class PartnerRepository(context: Context) {
         centerName: String,
         labRegistrationNumber: String,
         collectionCharge: Double,
-        tests: List<LabTestPrice>
+        tests: List<LabTestPrice>,
+        localPhotoUri: Uri? = null
     ): Result<String> = try {
         val uid = requireUserId()
         if (!termsAccepted) {
@@ -350,6 +367,10 @@ class PartnerRepository(context: Context) {
         }
         val cleanCountry = country.code.takeIf { it in VALID_COUNTRIES } ?: "INDIA"
         val docRef = db.collection(COLLECTION_DIAGNOSTIC_CENTERS).document()
+        val photoUrl = if (localPhotoUri != null) {
+            PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_DIAGNOSTIC_CENTERS, docRef.id, localPhotoUri)
+                .getOrElse { return Result.failure(it) }
+        } else ""
         val payload = hashMapOf<String, Any>(
             "ownerId" to uid,
             "ownerName" to ownerName.trim().take(100),
@@ -367,6 +388,7 @@ class PartnerRepository(context: Context) {
             "labRegistrationNumber" to labRegistrationNumber.trim().take(80),
             "collectionCharge" to collectionCharge.coerceIn(0.0, 10000.0),
             "tests" to cleanTests,
+            "profilePhotoUrl" to photoUrl,
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
@@ -389,9 +411,11 @@ class PartnerRepository(context: Context) {
         clinicFee: Double,
         videoFee: Double,
         availableDays: String,
-        timeSlots: String
+        timeSlots: String,
+        localPhotoUri: Uri? = null,
+        profilePhotoUrl: String? = null
     ): Result<Unit> = try {
-        requireUserId()
+        val uid = requireUserId()
         val updates = hashMapOf<String, Any>(
             "openingTime" to openingTime.trim().take(20),
             "closingTime" to closingTime.trim().take(20),
@@ -402,6 +426,13 @@ class PartnerRepository(context: Context) {
             "timeSlots" to timeSlots.trim().take(200),
             "updatedAt" to FieldValue.serverTimestamp()
         )
+        if (localPhotoUri != null) {
+            val uploaded = PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_DOCTORS, docId, localPhotoUri)
+                .getOrElse { return Result.failure(it) }
+            updates["profilePhotoUrl"] = uploaded
+        } else if (profilePhotoUrl != null) {
+            updates["profilePhotoUrl"] = profilePhotoUrl
+        }
         db.collection(COLLECTION_DOCTORS).document(docId).update(updates).await()
         Result.success(Unit)
     } catch (e: CancellationException) {
@@ -418,9 +449,11 @@ class PartnerRepository(context: Context) {
         homeService: Boolean,
         deliveryCharge: Double,
         minOrderAmount: Double,
-        acceptsPrescription: Boolean
+        acceptsPrescription: Boolean,
+        localPhotoUri: Uri? = null,
+        profilePhotoUrl: String? = null
     ): Result<Unit> = try {
-        requireUserId()
+        val uid = requireUserId()
         val updates = hashMapOf<String, Any>(
             "openingTime" to openingTime.trim().take(20),
             "closingTime" to closingTime.trim().take(20),
@@ -430,6 +463,13 @@ class PartnerRepository(context: Context) {
             "acceptsPrescription" to acceptsPrescription,
             "updatedAt" to FieldValue.serverTimestamp()
         )
+        if (localPhotoUri != null) {
+            val uploaded = PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_MEDICAL_STORES, docId, localPhotoUri)
+                .getOrElse { return Result.failure(it) }
+            updates["profilePhotoUrl"] = uploaded
+        } else if (profilePhotoUrl != null) {
+            updates["profilePhotoUrl"] = profilePhotoUrl
+        }
         db.collection(COLLECTION_MEDICAL_STORES).document(docId).update(updates).await()
         Result.success(Unit)
     } catch (e: CancellationException) {
@@ -445,9 +485,11 @@ class PartnerRepository(context: Context) {
         closingTime: String,
         homeService: Boolean,
         collectionCharge: Double,
-        tests: List<LabTestPrice>
+        tests: List<LabTestPrice>,
+        localPhotoUri: Uri? = null,
+        profilePhotoUrl: String? = null
     ): Result<Unit> = try {
-        requireUserId()
+        val uid = requireUserId()
         val cleanTests = tests
             .mapNotNull { t ->
                 val name = t.name.trim().take(120)
@@ -469,6 +511,13 @@ class PartnerRepository(context: Context) {
             "tests" to cleanTests,
             "updatedAt" to FieldValue.serverTimestamp()
         )
+        if (localPhotoUri != null) {
+            val uploaded = PartnerPhotoHelper.uploadPartnerPhoto(uid, COLLECTION_DIAGNOSTIC_CENTERS, docId, localPhotoUri)
+                .getOrElse { return Result.failure(it) }
+            updates["profilePhotoUrl"] = uploaded
+        } else if (profilePhotoUrl != null) {
+            updates["profilePhotoUrl"] = profilePhotoUrl
+        }
         db.collection(COLLECTION_DIAGNOSTIC_CENTERS).document(docId).update(updates).await()
         Result.success(Unit)
     } catch (e: CancellationException) {

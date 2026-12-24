@@ -9,10 +9,12 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
-const val VELACARE_ADMIN_EMAIL = "kangalanarasimharaju8@gmail.com"
+const val VELACARE_ADMIN_EMAIL = AdminConfig.ADMIN_EMAIL
 const val COLLECTION_DOCTORS = "doctors"
 const val COLLECTION_MEDICAL_STORES = "medicalStores"
 const val COLLECTION_DIAGNOSTIC_CENTERS = "diagnosticCenters"
+const val COLLECTION_BOOKINGS = "bookings"
+const val COLLECTION_USERS = "users"
 
 enum class PartnerType(val collectionName: String) {
     DOCTOR(COLLECTION_DOCTORS),
@@ -82,6 +84,7 @@ data class PartnerDoctor(
     val videoFee: Double = 0.0,
     val availableDays: String = "",
     val timeSlots: String = "",
+    val profilePhotoUrl: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -109,6 +112,7 @@ data class PartnerMedicalStore(
     val deliveryCharge: Double = 0.0,
     val minOrderAmount: Double = 0.0,
     val acceptsPrescription: Boolean = false,
+    val profilePhotoUrl: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -135,6 +139,7 @@ data class PartnerDiagnosticCenter(
     val labRegistrationNumber: String = "",
     val collectionCharge: Double = 0.0,
     val tests: List<LabTestPrice> = emptyList(),
+    val profilePhotoUrl: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -142,12 +147,12 @@ data class PartnerDiagnosticCenter(
 }
 
 /**
- * Palette strictly matching the user's VelaCare Partner specification:
- * dark green #0B4D2E, cream #FFFDF0, orange #F97316, and white #FFFFFF.
+ * Palette aligned 1:1 with VelaCare's locked app-wide theme (EmPalette):
+ * dark green #0B3D2E, cream #FFF8E7, orange #F97316, and white #FFFFFF.
  */
 object PartnerColors {
-    val DarkGreen = androidx.compose.ui.graphics.Color(0xFF0B4D2E)
-    val Cream = androidx.compose.ui.graphics.Color(0xFFFFFDF0)
-    val Orange = androidx.compose.ui.graphics.Color(0xFFF97316)
-    val White = androidx.compose.ui.graphics.Color(0xFFFFFFFF)
+    val DarkGreen = com.example.ui.sahayam.EmPalette.Deep
+    val Cream = com.example.ui.sahayam.EmPalette.MintBg
+    val Orange = com.example.ui.sahayam.EmPalette.Orange
+    val White = com.example.ui.sahayam.EmPalette.White
 }

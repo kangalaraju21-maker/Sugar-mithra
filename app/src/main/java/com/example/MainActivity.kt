@@ -65,7 +65,7 @@ import com.example.ui.screens.SymptomCheckerScreen
 import com.example.ui.screens.TelemedicineScreen
 import com.example.ui.screens.TestsScreen
 import com.example.ui.screens.WalkingScreen
-import com.example.ui.partner.PartnerAdminScreen
+import com.example.ui.admin.AdminPanelScreen
 import com.example.ui.partner.PartnerHubScreen
 import com.example.ui.theme.SahayamTheme
 import com.example.utils.AppLanguage
@@ -450,9 +450,8 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     onBack = goBack
                 )
 
-                SahayamOverlay.PARTNER_ADMIN -> PartnerAdminScreen(
-                    repository = remember(context) { com.example.firebase.PartnerRepository(context) },
-                    lang = language,
+                SahayamOverlay.PARTNER_ADMIN -> AdminPanelScreen(
+                    repository = remember(context) { com.example.firebase.AdminRepository(context) },
                     onBack = { overlay = SahayamOverlay.PARTNER_HUB }
                 )
 

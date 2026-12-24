@@ -2,5 +2,6 @@
 <paths>
     <cache-path name="reports" path="reports/" />
     <cache-path name="scans" path="scans/" />
+    <cache-path name="partner_photos" path="partner_photos/" />
     <files-path name="medicine_photos" path="medicine_photos/" />
 </paths>

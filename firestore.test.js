@@ -425,3 +425,113 @@ test("Family share snapshot allows exact-code read, blocks broad listing, and en
   );
   await assertSucceeds(aliceDb.collection("familyShares").doc("482910").delete());
 });
+
+test("Admin Panel: verified admin can list users and bookings; normal users and spoofed admin blocked", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const spoofAdminDb = testEnv
+    .authenticatedContext("spoof_2", { email: ADMIN_EMAIL, email_verified: false })
+    .firestore();
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const now = new Date(Date.now() - 2000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      phoneNumber: "+919848012345",
+      displayName: "Ravi",
+      areaName: "Vijayawada",
+      country: "INDIA",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid booking create as Pending
+  const bookingPayload = {
+    userId: ALICE_UID,
+    userName: "Ravi",
+    partnerId: "doc_1",
+    partnerName: "Dr. Rao",
+    partnerType: "DOCTOR",
+    country: "INDIA",
+    date: "2026-12-24",
+    time: "10:00 AM",
+    totalAmount: 500,
+    status: "Pending",
+    createdAt: now,
+    updatedAt: now,
+  };
+  await assertFails(unauthDb.collection("bookings").doc("b1").set(bookingPayload));
+  await assertFails(
+    aliceDb.collection("bookings").doc("b_bad").set({ ...bookingPayload, totalAmount: -10 })
+  );
+  await assertFails(
+    aliceDb.collection("bookings").doc("b_bad_c").set({ ...bookingPayload, country: "MARS" })
+  );
+  await assertSucceeds(aliceDb.collection("bookings").doc("b1").set(bookingPayload));
+
+  // Normal user & spoofed unverified admin CANNOT list all users or bookings
+  await assertFails(bobDb.collection("users").get());
+  await assertFails(bobDb.collection("bookings").get());
+  await assertFails(spoofAdminDb.collection("users").get());
+  await assertFails(spoofAdminDb.collection("bookings").get());
+
+  // Owner CAN query own bookings & cancel
+  await assertSucceeds(
+    aliceDb.collection("bookings").where("userId", "==", ALICE_UID).get()
+  );
+
+  // Owner CANNOT mark booking Completed (admin only)
+  await assertFails(
+    aliceDb.collection("bookings").doc("b1").update({
+      status: "Completed",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Verified Admin CAN list all users & bookings and update booking status
+  await assertSucceeds(adminDb.collection("users").get());
+  await assertSucceeds(adminDb.collection("bookings").get());
+  await assertSucceeds(
+    adminDb.collection("bookings").doc("b1").update({
+      status: "Completed",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("Partner profilePhotoUrl allows empty or https URL and rejects non-https URLs", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  await assertSucceeds(
+    aliceDb
+      .collection("doctors")
+      .doc("doc_photo_empty")
+      .set(validDoctorPayload(ALICE_UID, { profilePhotoUrl: "" }))
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("doctors")
+      .doc("doc_photo_https")
+      .set(
+        validDoctorPayload(ALICE_UID, {
+          profilePhotoUrl: "https://firebasestorage.googleapis.com/v0/b/demo/o/photo.jpg",
+        })
+      )
+  );
+  await assertFails(
+    aliceDb
+      .collection("doctors")
+      .doc("doc_photo_http")
+      .set(validDoctorPayload(ALICE_UID, { profilePhotoUrl: "http://insecure.example.com/p.jpg" }))
+  );
+  await assertSucceeds(
+    aliceDb.collection("doctors").doc("doc_photo_empty").update({
+      profilePhotoUrl: "https://firebasestorage.googleapis.com/v0/b/demo/o/updated.jpg",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});

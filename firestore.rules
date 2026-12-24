@@ -65,6 +65,9 @@ service cloud.firestore {
         data.homeService is bool &&
         data.termsAccepted == true &&
         isValidPartnerStatus(data.status) &&
+        (!('profilePhotoUrl' in data) || data.profilePhotoUrl == null ||
+          (data.profilePhotoUrl is string && data.profilePhotoUrl.size() <= 1024 &&
+            (data.profilePhotoUrl == '' || data.profilePhotoUrl.matches('^https://.*')))) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -130,6 +133,30 @@ service cloud.firestore {
         (!('phoneNumber' in data) || data.phoneNumber == null || (data.phoneNumber is string && data.phoneNumber.size() >= 7 && data.phoneNumber.size() <= 20 && data.phoneNumber.matches('^\\+?[0-9]{7,19}$'))) &&
         (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 80)) &&
         (!('areaName' in data) || data.areaName == null || (data.areaName is string && data.areaName.size() <= 80)) &&
+        (!('country' in data) || data.country == null || isValidCountry(data.country)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookingPartnerType(t) {
+      return t is string && t in ['DOCTOR', 'MEDICAL_STORE', 'DIAGNOSTIC_CENTER'];
+    }
+
+    function isValidBookingStatus(s) {
+      return s is string && s in ['Pending', 'Confirmed', 'Completed', 'Cancelled'];
+    }
+
+    function isValidBooking(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+        data.partnerId is string && data.partnerId.size() >= 1 && data.partnerId.size() <= 128 &&
+        data.partnerName is string && data.partnerName.size() >= 1 && data.partnerName.size() <= 120 &&
+        isValidBookingPartnerType(data.partnerType) &&
+        isValidCountry(data.country) &&
+        data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+        data.time is string && data.time.size() >= 1 && data.time.size() <= 30 &&
+        data.totalAmount is number && data.totalAmount >= 0.0 && data.totalAmount <= 1000000.0 &&
+        isValidBookingStatus(data.status) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -169,7 +196,7 @@ service cloud.firestore {
           'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
           'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
           'speciality', 'qualification', 'registrationNumber', 'clinicFee', 'videoFee',
-          'availableDays', 'timeSlots', 'createdAt', 'updatedAt'
+          'availableDays', 'timeSlots', 'profilePhotoUrl', 'createdAt', 'updatedAt'
         ]) &&
         isValidPartnerDoctor(incoming());
 
@@ -181,12 +208,12 @@ service cloud.firestore {
         incoming().termsAccepted == existing().termsAccepted && (
           // Action 1: Admin approves / rejects / disables partner
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
-          // Action 2: Partner edits own fees, timings, days/slots, home visit
+          // Action 2: Partner edits own fees, timings, days/slots, home visit, profile photo
           (existing().ownerId == request.auth.uid &&
             incoming().status == existing().status &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'openingTime', 'closingTime', 'homeService',
-              'clinicFee', 'videoFee', 'availableDays', 'timeSlots', 'updatedAt'
+              'clinicFee', 'videoFee', 'availableDays', 'timeSlots', 'profilePhotoUrl', 'updatedAt'
             ]))
         );
 
@@ -224,7 +251,7 @@ service cloud.firestore {
           'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
           'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
           'storeName', 'drugLicenseNumber', 'deliveryCharge', 'minOrderAmount',
-          'acceptsPrescription', 'createdAt', 'updatedAt'
+          'acceptsPrescription', 'profilePhotoUrl', 'createdAt', 'updatedAt'
         ]) &&
         isValidPartnerMedicalStore(incoming());
 
@@ -236,12 +263,12 @@ service cloud.firestore {
         incoming().termsAccepted == existing().termsAccepted && (
           // Action 1: Admin approves / rejects / disables partner
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
-          // Action 2: Partner edits own timings, delivery charge, min order, prescription option
+          // Action 2: Partner edits own timings, delivery charge, min order, prescription option, profile photo
           (existing().ownerId == request.auth.uid &&
             incoming().status == existing().status &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'openingTime', 'closingTime', 'homeService',
-              'deliveryCharge', 'minOrderAmount', 'acceptsPrescription', 'updatedAt'
+              'deliveryCharge', 'minOrderAmount', 'acceptsPrescription', 'profilePhotoUrl', 'updatedAt'
             ]))
         );
 
@@ -279,7 +306,7 @@ service cloud.firestore {
           'ownerId', 'ownerName', 'mobile', 'email', 'country', 'city', 'address',
           'openingTime', 'closingTime', 'homeService', 'termsAccepted', 'status',
           'centerName', 'labRegistrationNumber', 'collectionCharge', 'tests',
-          'createdAt', 'updatedAt'
+          'profilePhotoUrl', 'createdAt', 'updatedAt'
         ]) &&
         isValidPartnerDiagnosticCenter(incoming());
 
@@ -291,12 +318,12 @@ service cloud.firestore {
         incoming().termsAccepted == existing().termsAccepted && (
           // Action 1: Admin approves / rejects / disables partner
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
-          // Action 2: Partner edits own timings, home collection, charge, tests list & prices
+          // Action 2: Partner edits own timings, home collection, charge, tests list & prices, profile photo
           (existing().ownerId == request.auth.uid &&
             incoming().status == existing().status &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'openingTime', 'closingTime', 'homeService',
-              'collectionCharge', 'tests', 'updatedAt'
+              'collectionCharge', 'tests', 'profilePhotoUrl', 'updatedAt'
             ]))
         );
 
@@ -351,16 +378,18 @@ service cloud.firestore {
         existing().ownerId == request.auth.uid;
     }
 
-    // Private User Profile / Location Preferences
+    // Private User Profile / Location Preferences (plus verified Admin read-only directory access)
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId);
-      allow list: if isOwner(userId);
+      allow get: if isValidId(userId) && (isOwner(userId) || isVerifiedAdminEmail());
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isVerifiedAdminEmail()
+      );
 
       allow create: if isOwner(userId) &&
         isValidId(userId) &&
         incoming().userId == request.auth.uid &&
         incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['userId', 'phoneNumber', 'displayName', 'areaName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'phoneNumber', 'displayName', 'areaName', 'country', 'createdAt', 'updatedAt']) &&
         isValidUserProfile(incoming());
 
       allow update: if isOwner(userId) &&
@@ -368,9 +397,46 @@ service cloud.firestore {
         isValidUserProfile(incoming()) &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['phoneNumber', 'displayName', 'areaName', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['phoneNumber', 'displayName', 'areaName', 'country', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Bookings collection (owner read/create/cancel + verified Admin read/manage)
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (
+        existing().userId == request.auth.uid || isVerifiedAdminEmail()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isVerifiedAdminEmail()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(bookingId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'userName', 'partnerId', 'partnerName', 'partnerType',
+          'country', 'date', 'time', 'totalAmount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'userName', 'partnerId', 'partnerName', 'partnerType',
+          'country', 'date', 'time', 'totalAmount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().status == 'Pending' &&
+        isValidBooking(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().totalAmount == existing().totalAmount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && (
+          isVerifiedAdminEmail() ||
+          (existing().userId == request.auth.uid && incoming().status == 'Cancelled')
+        );
+
+      allow delete: if isVerifiedAdminEmail() && isValidId(bookingId);
     }
 
     function isValidFamilyShare(data) {

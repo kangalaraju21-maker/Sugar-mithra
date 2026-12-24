@@ -3,9 +3,7 @@ package com.example.ui.partner
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,21 +16,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
-import androidx.compose.material.icons.rounded.Biotech
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.LocalPharmacy
-import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,22 +37,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.firebase.PartnerColors
+import androidx.compose.ui.window.Dialog
 import com.example.firebase.PartnerDiagnosticCenter
 import com.example.firebase.PartnerDoctor
 import com.example.firebase.PartnerMedicalStore
 import com.example.firebase.PartnerRepository
+import com.example.firebase.PartnerStatus
 import com.example.firebase.PartnerType
 import com.example.firebase.formatPartnerAmount
 import com.example.firebase.isCurrentUserVerifiedAdmin
-import com.example.ui.theme.JakartaFont
+import com.example.ui.sahayam.EmPalette
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
 import com.google.firebase.Firebase
@@ -66,8 +60,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
-private enum class PartnerHubTab {
-    JOIN, MY_LISTINGS
+private enum class PartnerHubView {
+    JOIN_LANDING,
+    MY_LISTINGS
 }
 
 @Composable
@@ -79,8 +74,6 @@ fun PartnerHubScreen(
     onOpenAdminPanel: () -> Unit,
     onBack: () -> Unit
 ) {
-    BackHandler { onBack() }
-
     val context = LocalContext.current
     val repository = remember(context) { PartnerRepository(context) }
 
@@ -88,11 +81,15 @@ fun PartnerHubScreen(
     val currentUser = remember(authRefreshKey) { runCatching { Firebase.auth.currentUser }.getOrNull() }
     val isAdmin = remember(authRefreshKey, currentUser?.uid) { isCurrentUserVerifiedAdmin() }
 
-    var activeTab by remember { mutableStateOf(PartnerHubTab.JOIN) }
+    var currentView by remember { mutableStateOf(PartnerHubView.JOIN_LANDING) }
     var selectedTypeForNew by remember { mutableStateOf<PartnerType?>(null) }
     var editingDoctor by remember { mutableStateOf<PartnerDoctor?>(null) }
     var editingStore by remember { mutableStateOf<PartnerMedicalStore?>(null) }
     var editingLab by remember { mutableStateOf<PartnerDiagnosticCenter?>(null) }
+
+    var showSignInDialog by remember { mutableStateOf(false) }
+    var pendingPartnerTypeAfterSignIn by remember { mutableStateOf<PartnerType?>(null) }
+    var pendingOpenDashboardAfterSignIn by remember { mutableStateOf(false) }
 
     var myDoctors by remember { mutableStateOf<List<PartnerDoctor>>(emptyList()) }
     var myStores by remember { mutableStateOf<List<PartnerMedicalStore>>(emptyList()) }
@@ -117,7 +114,6 @@ fun PartnerHubScreen(
         }
     }
 
-    // Sub-screen: New registration form or Edit existing partner prices/timings
     when {
         editingDoctor != null -> {
             PartnerRegistrationFormScreen(
@@ -129,7 +125,7 @@ fun PartnerHubScreen(
                 onBack = { editingDoctor = null },
                 onSubmitted = {
                     editingDoctor = null
-                    activeTab = PartnerHubTab.MY_LISTINGS
+                    currentView = PartnerHubView.MY_LISTINGS
                 }
             )
             return
@@ -144,7 +140,7 @@ fun PartnerHubScreen(
                 onBack = { editingStore = null },
                 onSubmitted = {
                     editingStore = null
-                    activeTab = PartnerHubTab.MY_LISTINGS
+                    currentView = PartnerHubView.MY_LISTINGS
                 }
             )
             return
@@ -159,7 +155,7 @@ fun PartnerHubScreen(
                 onBack = { editingLab = null },
                 onSubmitted = {
                     editingLab = null
-                    activeTab = PartnerHubTab.MY_LISTINGS
+                    currentView = PartnerHubView.MY_LISTINGS
                 }
             )
             return
@@ -176,7 +172,7 @@ fun PartnerHubScreen(
                 onBack = { selectedTypeForNew = null },
                 onSubmitted = {
                     selectedTypeForNew = null
-                    activeTab = PartnerHubTab.MY_LISTINGS
+                    currentView = PartnerHubView.MY_LISTINGS
                 }
             )
             return
@@ -185,43 +181,82 @@ fun PartnerHubScreen(
 
     val totalMyListings = myDoctors.size + myStores.size + myLabs.size
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PartnerColors.Cream)
-            .navigationBarsPadding()
-            .testTag("partner_hub_screen")
-    ) {
-        PartnerTopHeader(
-            title = pt(lang, "Join as Partner", "పార్ట్‌నర్‌గా జాయిన్ అవ్వండి"),
-            subtitle = pt(
-                lang,
-                "Doctors, Medical Stores & Diagnostic Centers",
-                "డాక్టర్లు, మెడికల్ స్టోర్లు & డయాగ్నస్టిక్ సెంటర్లు"
-            ),
+    if (currentView == PartnerHubView.JOIN_LANDING) {
+        BackHandler { onBack() }
+        PartnerJoinLandingContent(
             lang = lang,
-            onBack = onBack
+            isSignedIn = currentUser != null,
+            isAdmin = isAdmin,
+            totalMyListings = totalMyListings,
+            onBack = onBack,
+            onSelectPartnerType = { chosenType ->
+                if (currentUser != null) {
+                    selectedTypeForNew = chosenType
+                } else {
+                    pendingPartnerTypeAfterSignIn = chosenType
+                    pendingOpenDashboardAfterSignIn = false
+                    showSignInDialog = true
+                }
+            },
+            onOpenDashboardOrLogin = {
+                if (currentUser != null) {
+                    currentView = PartnerHubView.MY_LISTINGS
+                } else {
+                    pendingPartnerTypeAfterSignIn = null
+                    pendingOpenDashboardAfterSignIn = true
+                    showSignInDialog = true
+                }
+            },
+            onOpenAdminPanel = onOpenAdminPanel,
+            modifier = Modifier
+                .navigationBarsPadding()
+                .testTag("partner_hub_screen")
         )
-
+    } else {
+        BackHandler { currentView = PartnerHubView.JOIN_LANDING }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxSize()
+                .background(EmPalette.MintBg)
+                .navigationBarsPadding()
+                .testTag("partner_dashboard_screen")
         ) {
-            if (currentUser == null) {
-                PartnerGoogleSignInCard(
-                    lang = lang,
-                    onSignedIn = { authRefreshKey++ }
-                )
-            } else {
-                // Admin Panel Quick Access Button (visible strictly to verified admin email)
+            PartnerTopHeader(
+                title = pt(
+                    lang,
+                    en = "My Partner Dashboard",
+                    te = "నా పార్ట్‌నర్ డాష్‌బోర్డ్",
+                    hi = "मेरा पार्टनर डैशबोर्ड",
+                    ta = "எனது கூட்டாளர் டாஷ்போர்டு",
+                    kn = "ನನ್ನ ಪಾಲುದಾರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+                    es = "Mi panel de socio"
+                ),
+                subtitle = pt(
+                    lang,
+                    en = "Track status & edit your prices or timings",
+                    te = "స్థితి చూడండి & మీ ధరలు లేదా సమయాలు మార్చండి",
+                    hi = "स्थिति देखें और अपने शुल्क या समय बदलें",
+                    ta = "நிலையைப் பார்த்து கட்டணம் அல்லது நேரத்தை மாற்றவும்",
+                    kn = "ಸ್ಥಿತಿಯನ್ನು ನೋಡಿ ಬೆಲೆ ಅಥವಾ ಸಮಯ ಬದಲಾಯಿಸಿ",
+                    es = "Revisa el estado y edita tus precios u horarios"
+                ),
+                lang = lang,
+                onBack = { currentView = PartnerHubView.JOIN_LANDING }
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 if (isAdmin) {
                     Surface(
                         onClick = onOpenAdminPanel,
-                        shape = RoundedCornerShape(14.dp),
-                        color = PartnerColors.Orange,
+                        shape = RoundedCornerShape(16.dp),
+                        color = EmPalette.Orange,
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
@@ -236,301 +271,208 @@ fun PartnerHubScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.AdminPanelSettings,
                                     contentDescription = null,
-                                    tint = PartnerColors.White,
+                                    tint = EmPalette.White,
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Text(
-                                    text = pt(lang, "Admin Panel (Pending Partners)", "అడ్మిన్ ప్యానెల్ (పెండింగ్ పార్ట్‌నర్లు)"),
-                                    fontFamily = partnerFont(lang),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.5.sp,
-                                    color = PartnerColors.White
+                                    text = pt(
+                                        lang,
+                                        en = "Admin Panel • Pending Partners",
+                                        te = "అడ్మిన్ ప్యానెల్ • పెండింగ్ పార్ట్‌నర్లు",
+                                        hi = "एडमिन पैनल • लंबित पार्टनर",
+                                        ta = "நிர்வாகப் பலகம் • நிலுவை கூட்டாளர்கள்",
+                                        kn = "ಆಡ್ಮಿನ್ ಪ್ಯಾನೆಲ್ • ಬಾಕಿ ಪಾಲುದಾರರು",
+                                        es = "Panel Admin • Socios pendientes"
+                                    ),
+                                    style = partnerTextStyle(
+                                        lang = lang,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = EmPalette.White,
+                                        lineHeight = 20.sp
+                                    )
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
-                                tint = PartnerColors.White
+                                tint = EmPalette.White
                             )
                         }
                     }
                 }
 
-                // 2 Tabs: Join as Partner | My Listings (Edit prices/timings)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        Triple(PartnerHubTab.JOIN, pt(lang, "Register New", "కొత్త నమోదు"), "partner_tab_join"),
-                        Triple(PartnerHubTab.MY_LISTINGS, pt(lang, "My Listings ($totalMyListings)", "నా నమోదులు ($totalMyListings)"), "partner_tab_my_listings")
-                    ).forEach { (tab, label, tag) ->
-                        val selected = activeTab == tab
-                        Surface(
-                            onClick = { activeTab = tab },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) PartnerColors.DarkGreen else PartnerColors.White,
-                            border = BorderStroke(
-                                1.2.dp,
-                                if (selected) PartnerColors.DarkGreen else PartnerColors.DarkGreen.copy(alpha = 0.25f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag(tag)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = label,
-                                    fontFamily = partnerFont(lang),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.5.sp,
-                                    color = if (selected) PartnerColors.White else PartnerColors.DarkGreen,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (activeTab == PartnerHubTab.JOIN) {
-                    Text(
-                        text = pt(
-                            lang,
-                            "Choose your partner category:",
-                            "మీ పార్ట్‌నర్ రకాన్ని ఎంచుకోండి:"
-                        ),
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        color = PartnerColors.DarkGreen
-                    )
-
-                    PartnerTypeChoiceCard(
-                        icon = Icons.Rounded.MedicalServices,
-                        title = pt(lang, "Doctor", "డాక్టర్"),
-                        subtitle = pt(
-                            lang,
-                            "Set your own clinic & video consultation fees, available days & slots.",
-                            "మీ క్లినిక్ & వీడియో ఫీజులు, రోజులు & టైమ్ స్లాట్లు మీరే సెట్ చేసుకోండి."
-                        ),
-                        lang = lang,
-                        testTag = "partner_choice_doctor",
-                        onClick = { selectedTypeForNew = PartnerType.DOCTOR }
-                    )
-
-                    PartnerTypeChoiceCard(
-                        icon = Icons.Rounded.LocalPharmacy,
-                        title = pt(lang, "Medical Store", "మెడికల్ స్టోర్"),
-                        subtitle = pt(
-                            lang,
-                            "Register pharmacy, drug license, delivery charges & prescription upload orders.",
-                            "ఫార్మసీ, డ్రగ్ లైసెన్స్, డెలివరీ ఛార్జీలు & ప్రిస్క్రిప్షన్ ఆర్డర్లు నమోదు చేయండి."
-                        ),
-                        lang = lang,
-                        testTag = "partner_choice_medical_store",
-                        onClick = { selectedTypeForNew = PartnerType.MEDICAL_STORE }
-                    )
-
-                    PartnerTypeChoiceCard(
-                        icon = Icons.Rounded.Biotech,
-                        title = pt(lang, "Diagnostic Center", "డయాగ్నస్టిక్ సెంటర్"),
-                        subtitle = pt(
-                            lang,
-                            "Add lab registration, home sample collection charge & tests list with prices.",
-                            "ల్యాబ్ రిజిస్ట్రేషన్, హోమ్ కలెక్షన్ ఛార్జ్ & పరీక్షల ధరల జాబితా జోడించండి."
-                        ),
-                        lang = lang,
-                        testTag = "partner_choice_diagnostic_center",
-                        onClick = { selectedTypeForNew = PartnerType.DIAGNOSTIC_CENTER }
-                    )
-
+                if (totalMyListings == 0) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = PartnerColors.White,
-                        border = BorderStroke(1.dp, PartnerColors.DarkGreen.copy(alpha = 0.16f)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = EmPalette.White,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        shadowElevation = 2.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = pt(
-                                lang,
-                                "Note: New submissions start with 'Pending' status and are visible to users only after Admin approval.",
-                                "గమనిక: కొత్త నమోదులు 'పెండింగ్' స్థితిలో సేవ్ అవుతాయి. అడ్మిన్ ఆమోదించిన తర్వాతే యూజర్లకు కనిపిస్తాయి."
-                            ),
-                            fontFamily = partnerFont(lang),
-                            fontSize = 12.5.sp,
-                            color = PartnerColors.DarkGreen.copy(alpha = 0.80f),
-                            lineHeight = 18.sp,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                } else {
-                    if (totalMyListings == 0) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = PartnerColors.White,
-                            border = BorderStroke(1.dp, PartnerColors.DarkGreen.copy(alpha = 0.16f)),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier.padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Text(
+                                text = pt(
+                                    lang,
+                                    en = "No partner listings yet.",
+                                    te = "ఇంకా ఏ పార్ట్‌నర్ నమోదు లేదు.",
+                                    hi = "अभी तक कोई पार्टनर लिस्टिंग नहीं है।",
+                                    ta = "இன்னும் கூட்டாளர் பதிவுகள் இல்லை.",
+                                    kn = "ಇನ್ನೂ ಯಾವುದೇ ಪಾಲುದಾರ ಪಟ್ಟಿಗಳಿಲ್ಲ.",
+                                    es = "Aún no tienes registros de socio."
+                                ),
+                                style = partnerTextStyle(
+                                    lang = lang,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EmPalette.Deep,
+                                    lineHeight = 22.sp
+                                )
+                            )
+                            Button(
+                                onClick = { currentView = PartnerHubView.JOIN_LANDING },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = EmPalette.Orange,
+                                    contentColor = EmPalette.White
+                                ),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
-                                    text = pt(lang, "No partner listings yet.", "ఇంకా ఏ పార్ట్‌నర్ నమోదు లేదు."),
-                                    fontFamily = partnerFont(lang),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = PartnerColors.DarkGreen
-                                )
-                                Button(
-                                    onClick = { activeTab = PartnerHubTab.JOIN },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = PartnerColors.Orange,
-                                        contentColor = PartnerColors.White
+                                    text = pt(
+                                        lang,
+                                        en = "Register as Partner",
+                                        te = "పార్ట్‌నర్‌గా నమోదు చేయండి",
+                                        hi = "पार्टनर के रूप में पंजीकरण करें",
+                                        ta = "கூட்டாளராகப் பதிவு செய்யுங்கள்",
+                                        kn = "ಪಾಲುದಾರರಾಗಿ ನೋಂದಾಯಿಸಿ",
+                                        es = "Registrarse como socio"
                                     ),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text(
-                                        text = pt(lang, "Register Now", "ఇప్పుడే నమోదు చేసుకోండి"),
-                                        fontFamily = partnerFont(lang),
-                                        fontWeight = FontWeight.Bold
+                                    style = partnerTextStyle(
+                                        lang = lang,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = EmPalette.White
                                     )
-                                }
+                                )
                             }
                         }
                     }
-
-                    myDoctors.forEach { doc ->
-                        MyPartnerListingCard(
-                            title = doc.ownerName,
-                            category = pt(lang, "Doctor • ${doc.speciality}", "డాక్టర్ • ${doc.speciality}"),
-                            status = doc.statusEnum,
-                            priceLine = pt(
-                                lang,
-                                "Clinic: ${formatPartnerAmount(doc.country, doc.clinicFee)} | Video: ${formatPartnerAmount(doc.country, doc.videoFee)}",
-                                "క్లినిక్: ${formatPartnerAmount(doc.country, doc.clinicFee)} | వీడియో: ${formatPartnerAmount(doc.country, doc.videoFee)}"
-                            ),
-                            timingLine = "${doc.openingTime} - ${doc.closingTime} • ${doc.availableDays}",
-                            lang = lang,
-                            onEdit = { editingDoctor = doc }
-                        )
-                    }
-
-                    myStores.forEach { store ->
-                        MyPartnerListingCard(
-                            title = store.storeName,
-                            category = pt(lang, "Medical Store • ${store.city}", "మెడికల్ స్టోర్ • ${store.city}"),
-                            status = store.statusEnum,
-                            priceLine = pt(
-                                lang,
-                                "Delivery: ${formatPartnerAmount(store.country, store.deliveryCharge)} | Min Order: ${formatPartnerAmount(store.country, store.minOrderAmount)}",
-                                "డెలివరీ: ${formatPartnerAmount(store.country, store.deliveryCharge)} | కనీస ఆర్డర్: ${formatPartnerAmount(store.country, store.minOrderAmount)}"
-                            ),
-                            timingLine = "${store.openingTime} - ${store.closingTime}",
-                            lang = lang,
-                            onEdit = { editingStore = store }
-                        )
-                    }
-
-                    myLabs.forEach { lab ->
-                        MyPartnerListingCard(
-                            title = lab.centerName,
-                            category = pt(lang, "Diagnostic Center • ${lab.tests.size} tests", "డయాగ్నస్టిక్ సెంటర్ • ${lab.tests.size} పరీక్షలు"),
-                            status = lab.statusEnum,
-                            priceLine = pt(
-                                lang,
-                                "Home Collection: ${formatPartnerAmount(lab.country, lab.collectionCharge)}",
-                                "హోమ్ కలెక్షన్: ${formatPartnerAmount(lab.country, lab.collectionCharge)}"
-                            ),
-                            timingLine = "${lab.openingTime} - ${lab.closingTime}",
-                            lang = lang,
-                            onEdit = { editingLab = lab }
-                        )
-                    }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-    }
-}
-
-@Composable
-private fun PartnerTypeChoiceCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    lang: AppLanguage,
-    testTag: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = PartnerColors.White,
-        border = BorderStroke(1.5.dp, PartnerColors.DarkGreen.copy(alpha = 0.22f)),
-        shadowElevation = 2.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = PartnerColors.DarkGreen,
-                modifier = Modifier.size(50.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = PartnerColors.White,
-                        modifier = Modifier.size(26.dp)
+                myDoctors.forEach { doc ->
+                    MyPartnerListingCard(
+                        title = doc.ownerName,
+                        category = "${pt(lang, "Doctor", "డాక్టర్", "डॉक्टर", "மருத்துவர்", "ವೈದ್ಯರು", "Médico")} • ${doc.speciality}",
+                        status = doc.statusEnum,
+                        priceLine = pt(
+                            lang,
+                            en = "Clinic: ${formatPartnerAmount(doc.country, doc.clinicFee)}  |  Video: ${formatPartnerAmount(doc.country, doc.videoFee)}",
+                            te = "క్లినిక్: ${formatPartnerAmount(doc.country, doc.clinicFee)}  |  వీడియో: ${formatPartnerAmount(doc.country, doc.videoFee)}",
+                            hi = "क्लिनिक: ${formatPartnerAmount(doc.country, doc.clinicFee)}  |  वीडियो: ${formatPartnerAmount(doc.country, doc.videoFee)}",
+                            ta = "நேரடி: ${formatPartnerAmount(doc.country, doc.clinicFee)}  |  வீடியோ: ${formatPartnerAmount(doc.country, doc.videoFee)}",
+                            kn = "ಕ್ಲಿನಿಕ್: ${formatPartnerAmount(doc.country, doc.clinicFee)}  |  ವೀಡಿಯೊ: ${formatPartnerAmount(doc.country, doc.videoFee)}",
+                            es = "Clínica: ${formatPartnerAmount(doc.country, doc.clinicFee)}  |  Video: ${formatPartnerAmount(doc.country, doc.videoFee)}"
+                        ),
+                        timingLine = "${doc.openingTime} - ${doc.closingTime} • ${doc.availableDays}",
+                        photoUrl = doc.profilePhotoUrl,
+                        lang = lang,
+                        onEdit = { editingDoctor = doc }
                     )
                 }
+
+                myStores.forEach { store ->
+                    MyPartnerListingCard(
+                        title = store.storeName,
+                        category = "${pt(lang, "Medical Store", "మెడికల్ స్టోర్", "मेडिकल स्टोर", "மருந்தகம்", "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್", "Farmacia")} • ${store.city}",
+                        status = store.statusEnum,
+                        priceLine = pt(
+                            lang,
+                            en = "Delivery: ${formatPartnerAmount(store.country, store.deliveryCharge)}  |  Min Order: ${formatPartnerAmount(store.country, store.minOrderAmount)}",
+                            te = "డెలివరీ: ${formatPartnerAmount(store.country, store.deliveryCharge)}  |  కనీస ఆర్డర్: ${formatPartnerAmount(store.country, store.minOrderAmount)}",
+                            hi = "डिलीवरी: ${formatPartnerAmount(store.country, store.deliveryCharge)}  |  न्यूनतम ऑर्डर: ${formatPartnerAmount(store.country, store.minOrderAmount)}",
+                            ta = "டெலிவரி: ${formatPartnerAmount(store.country, store.deliveryCharge)}  |  குறைந்தபட்சம்: ${formatPartnerAmount(store.country, store.minOrderAmount)}",
+                            kn = "ಡೆಲಿವರಿ: ${formatPartnerAmount(store.country, store.deliveryCharge)}  |  ಕನಿಷ್ಠ ಆರ್ಡರ್: ${formatPartnerAmount(store.country, store.minOrderAmount)}",
+                            es = "Envío: ${formatPartnerAmount(store.country, store.deliveryCharge)}  |  Pedido mín.: ${formatPartnerAmount(store.country, store.minOrderAmount)}"
+                        ),
+                        timingLine = "${store.openingTime} - ${store.closingTime}",
+                        photoUrl = store.profilePhotoUrl,
+                        lang = lang,
+                        onEdit = { editingStore = store }
+                    )
+                }
+
+                myLabs.forEach { lab ->
+                    MyPartnerListingCard(
+                        title = lab.centerName,
+                        category = pt(
+                            lang,
+                            en = "Diagnostic Center • ${lab.tests.size} tests",
+                            te = "డయాగ్నస్టిక్ సెంటర్ • ${lab.tests.size} పరీక్షలు",
+                            hi = "डायग्नोस्टिक सेंटर • ${lab.tests.size} जांच",
+                            ta = "பரிசோதனை மையம் • ${lab.tests.size} சோதனைகள்",
+                            kn = "ಲ್ಯಾಬ್ ಕೇಂದ್ರ • ${lab.tests.size} ಪರೀಕ್ಷೆಗಳು",
+                            es = "Centro diagnóstico • ${lab.tests.size} pruebas"
+                        ),
+                        status = lab.statusEnum,
+                        priceLine = pt(
+                            lang,
+                            en = "Home Collection: ${formatPartnerAmount(lab.country, lab.collectionCharge)}",
+                            te = "హోమ్ కలెక్షన్: ${formatPartnerAmount(lab.country, lab.collectionCharge)}",
+                            hi = "होम सैंपल संग्रह: ${formatPartnerAmount(lab.country, lab.collectionCharge)}",
+                            ta = "வீட்டு மாதிரி சேகரிப்பு: ${formatPartnerAmount(lab.country, lab.collectionCharge)}",
+                            kn = "ಮನೆ ಸ್ಯಾಂಪಲ್ ಸಂಗ್ರಹ: ${formatPartnerAmount(lab.country, lab.collectionCharge)}",
+                            es = "Toma a domicilio: ${formatPartnerAmount(lab.country, lab.collectionCharge)}"
+                        ),
+                        timingLine = "${lab.openingTime} - ${lab.closingTime}",
+                        photoUrl = lab.profilePhotoUrl,
+                        lang = lang,
+                        onEdit = { editingLab = lab }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = title,
-                    fontFamily = partnerFont(lang),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = PartnerColors.DarkGreen
+        }
+    }
+
+    if (showSignInDialog) {
+        Dialog(onDismissRequest = { showSignInDialog = false }) {
+            Column(horizontalAlignment = Alignment.End) {
+                PartnerGoogleSignInCard(
+                    lang = lang,
+                    onSignedIn = {
+                        authRefreshKey++
+                        showSignInDialog = false
+                        val pendingType = pendingPartnerTypeAfterSignIn
+                        val goDashboard = pendingOpenDashboardAfterSignIn
+                        pendingPartnerTypeAfterSignIn = null
+                        pendingOpenDashboardAfterSignIn = false
+                        when {
+                            pendingType != null -> selectedTypeForNew = pendingType
+                            goDashboard -> currentView = PartnerHubView.MY_LISTINGS
+                        }
+                    }
                 )
-                Text(
-                    text = subtitle,
-                    fontFamily = partnerFont(lang),
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                    color = PartnerColors.DarkGreen.copy(alpha = 0.78f)
-                )
-            }
-            Surface(
-                shape = CircleShape,
-                color = PartnerColors.Orange,
-                modifier = Modifier.size(34.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = PartnerColors.White,
-                        modifier = Modifier.size(20.dp)
+                TextButton(onClick = { showSignInDialog = false }) {
+                    Text(
+                        text = pt(lang, "Cancel", "రద్దు", "रद्द करें", "ரத்து செய்", "ರದ್ದುಮಾಡಿ", "Cancelar"),
+                        style = partnerTextStyle(
+                            lang = lang,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EmPalette.MintBg
+                        )
                     )
                 }
             }
@@ -542,16 +484,18 @@ private fun PartnerTypeChoiceCard(
 private fun MyPartnerListingCard(
     title: String,
     category: String,
-    status: com.example.firebase.PartnerStatus,
+    status: PartnerStatus,
     priceLine: String,
     timingLine: String,
+    photoUrl: String,
     lang: AppLanguage,
     onEdit: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = PartnerColors.White,
-        border = BorderStroke(1.2.dp, PartnerColors.DarkGreen.copy(alpha = 0.20f)),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -560,22 +504,37 @@ private fun MyPartnerListingCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                PartnerAvatarCircle(
+                    name = title,
+                    photoUrl = photoUrl,
+                    size = 48.dp,
+                    containerColor = EmPalette.Deep,
+                    contentColor = EmPalette.White,
+                    borderColor = EmPalette.Border
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = title,
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        color = PartnerColors.DarkGreen
+                        style = partnerTextStyle(
+                            lang = lang,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EmPalette.Deep,
+                            lineHeight = 22.sp
+                        )
                     )
                     Text(
                         text = category,
-                        fontFamily = partnerFont(lang),
-                        fontSize = 12.5.sp,
-                        color = PartnerColors.DarkGreen.copy(alpha = 0.72f)
+                        style = partnerTextStyle(
+                            lang = lang,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = EmPalette.Muted,
+                            lineHeight = 18.sp
+                        )
                     )
                 }
                 PartnerStatusBadge(status = status, lang = lang)
@@ -583,24 +542,31 @@ private fun MyPartnerListingCard(
 
             Text(
                 text = priceLine,
-                fontFamily = JakartaFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                color = PartnerColors.Orange
+                style = partnerTextStyle(
+                    lang = lang,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = EmPalette.Orange,
+                    lineHeight = 19.sp
+                )
             )
             Text(
                 text = timingLine,
-                fontFamily = JakartaFont,
-                fontSize = 12.5.sp,
-                color = PartnerColors.DarkGreen.copy(alpha = 0.80f)
+                style = partnerTextStyle(
+                    lang = lang,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = EmPalette.Ink,
+                    lineHeight = 18.sp
+                )
             )
 
             Button(
                 onClick = onEdit,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PartnerColors.DarkGreen,
-                    contentColor = PartnerColors.White
+                    containerColor = EmPalette.Deep,
+                    contentColor = EmPalette.White
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -610,10 +576,21 @@ private fun MyPartnerListingCard(
                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = pt(lang, "Edit Prices & Timings", "ధరలు & సమయాలు మార్చండి"),
-                    fontFamily = partnerFont(lang),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp
+                    text = pt(
+                        lang,
+                        en = "Edit Prices & Timings",
+                        te = "ధరలు & సమయాలు మార్చండి",
+                        hi = "शुल्क और समय बदलें",
+                        ta = "கட்டணம் & நேரம் மாற்றவும்",
+                        kn = "ಬೆಲೆ ಮತ್ತು ಸಮಯ ಬದಲಾಯಿಸಿ",
+                        es = "Editar precios y horarios"
+                    ),
+                    style = partnerTextStyle(
+                        lang = lang,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EmPalette.White
+                    )
                 )
             }
         }

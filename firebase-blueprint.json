@@ -101,6 +101,11 @@
           "type": "string",
           "description": "Optional preferred city or village."
         },
+        "country": {
+          "type": "string",
+          "enum": ["INDIA", "USA", "UK", "UAE", "CANADA", "AUSTRALIA"],
+          "description": "Optional country code matching the app's 6 supported regions."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -165,6 +170,7 @@
         "videoFee": { "type": "number", "description": "Video consultation fee entered by doctor." },
         "availableDays": { "type": "string", "description": "Available days of the week." },
         "timeSlots": { "type": "string", "description": "Available appointment time slots." },
+        "profilePhotoUrl": { "type": "string", "description": "Optional HTTPS download URL for partner profile photo stored in Firebase Storage." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated with FieldValue.serverTimestamp()." }
       },
@@ -197,6 +203,7 @@
         "deliveryCharge": { "type": "number", "description": "Delivery charge entered by store." },
         "minOrderAmount": { "type": "number", "description": "Minimum order amount for delivery." },
         "acceptsPrescription": { "type": "boolean", "description": "Whether prescription upload orders are accepted." },
+        "profilePhotoUrl": { "type": "string", "description": "Optional HTTPS download URL for partner profile photo stored in Firebase Storage." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated with FieldValue.serverTimestamp()." }
       },
@@ -228,6 +235,7 @@
         "labRegistrationNumber": { "type": "string", "description": "Lab registration number." },
         "collectionCharge": { "type": "number", "description": "Home sample collection charge." },
         "tests": { "type": "array", "description": "List of test maps with name (string) and price (number)." },
+        "profilePhotoUrl": { "type": "string", "description": "Optional HTTPS download URL for partner profile photo stored in Firebase Storage." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated with FieldValue.serverTimestamp()." }
       },
@@ -236,6 +244,29 @@
         "openingTime", "closingTime", "homeService", "termsAccepted", "status",
         "centerName", "labRegistrationNumber", "collectionCharge", "tests",
         "createdAt", "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "User booking with an approved VelaCare partner (doctor, medical store, or diagnostic center).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user who placed the booking." },
+        "userName": { "type": "string", "description": "Display name of the booking user." },
+        "partnerId": { "type": "string", "description": "Firestore document ID of the partner." },
+        "partnerName": { "type": "string", "description": "Display name of the partner." },
+        "partnerType": { "type": "string", "enum": ["DOCTOR", "MEDICAL_STORE", "DIAGNOSTIC_CENTER"] },
+        "country": { "type": "string", "enum": ["INDIA", "USA", "UK", "UAE", "CANADA", "AUSTRALIA"] },
+        "date": { "type": "string", "description": "Booking date in yyyy-MM-dd format." },
+        "time": { "type": "string", "description": "Booking slot time label." },
+        "totalAmount": { "type": "number", "description": "Total booking amount in the partner country's currency." },
+        "status": { "type": "string", "enum": ["Pending", "Confirmed", "Completed", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "userName", "partnerId", "partnerName", "partnerType",
+        "country", "date", "time", "totalAmount", "status", "createdAt", "updatedAt"
       ]
     },
     "AdminRecord": {
@@ -272,6 +303,10 @@
     "/diagnosticCenters/{partnerId}": {
       "schema": { "$ref": "#/entities/PartnerDiagnosticCenter" },
       "description": "Diagnostic center partner self-registrations. Users see Approved only; owners edit prices/timings/tests; admins approve, reject, or disable."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Partner bookings readable/writable by the owning user and readable/manageable by verified admin."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

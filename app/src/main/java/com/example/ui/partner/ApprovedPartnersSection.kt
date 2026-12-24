@@ -31,12 +31,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.firebase.PartnerColors
 import com.example.firebase.PartnerDiagnosticCenter
 import com.example.firebase.PartnerDoctor
 import com.example.firebase.PartnerMedicalStore
 import com.example.firebase.formatPartnerAmount
-import com.example.ui.theme.JakartaFont
+import com.example.ui.sahayam.EmPalette
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
 
@@ -64,145 +63,88 @@ fun ApprovedDoctorPartnerCard(
     val context = LocalContext.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = PartnerColors.White,
-        border = BorderStroke(1.5.dp, PartnerColors.DarkGreen),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = doctor.ownerName,
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        color = PartnerColors.DarkGreen
-                    )
-                    Text(
-                        text = "${doctor.speciality} • ${doctor.qualification}",
-                        fontFamily = partnerFont(lang),
-                        fontSize = 12.5.sp,
-                        color = PartnerColors.DarkGreen.copy(alpha = 0.78f)
-                    )
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PartnerAvatarCircle(
+                    name = doctor.ownerName,
+                    photoUrl = doctor.profilePhotoUrl,
+                    size = 50.dp,
+                    containerColor = EmPalette.Deep,
+                    contentColor = EmPalette.White,
+                    borderColor = EmPalette.Border
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(doctor.ownerName, style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep, lineHeight = 22.sp))
+                    Text("${doctor.speciality} • ${doctor.qualification}", style = partnerTextStyle(lang, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = EmPalette.Muted, lineHeight = 18.sp))
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = PartnerColors.Cream,
-                    border = BorderStroke(1.dp, PartnerColors.DarkGreen)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = PartnerColors.DarkGreen, modifier = Modifier.size(13.dp))
-                        Text(
-                            text = pt(lang, "Verified", "ధృవీకరించబడింది"),
-                            fontFamily = partnerFont(lang),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.5.sp,
-                            color = PartnerColors.DarkGreen
-                        )
+                Surface(shape = RoundedCornerShape(999.dp), color = EmPalette.Mint, border = BorderStroke(1.dp, EmPalette.Deep.copy(alpha = 0.25f))) {
+                    Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmPalette.Deep, modifier = Modifier.size(13.dp))
+                        Text(pt(lang, "Verified", "ధృవీకరించబడింది", "सत्यापित", "சரிபார்க்கப்பட்டது", "ಪರಿಶೀಲಿತ", "Verificado"), style = partnerTextStyle(lang, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep, lineHeight = 14.sp))
                     }
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = PartnerColors.Cream,
-                    modifier = Modifier.weight(1f)
-                ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(shape = RoundedCornerShape(10.dp), color = EmPalette.MintBg, border = BorderStroke(0.8.dp, EmPalette.Border), modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(
-                            text = pt(lang, "Clinic Fee", "క్లినిక్ ఫీజు"),
-                            fontFamily = partnerFont(lang),
-                            fontSize = 11.sp,
-                            color = PartnerColors.DarkGreen.copy(alpha = 0.7f)
-                        )
-                        Text(
-                            text = formatPartnerAmount(doctor.country, doctor.clinicFee),
-                            fontFamily = JakartaFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp,
-                            color = PartnerColors.Orange
-                        )
+                        Text(pt(lang, "Clinic Fee", "క్లినిక్ ఫీజు", "क्लिनिक शुल्क", "நேரடி கட்டணம்", "ಕ್ಲಿನಿಕ್ ಶುಲ್ಕ", "Clínica"), style = partnerTextStyle(lang, fontSize = 11.5.sp, color = EmPalette.Muted, lineHeight = 15.sp))
+                        Text(formatPartnerAmount(doctor.country, doctor.clinicFee), style = partnerTextStyle(AppLanguage.EN, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange, lineHeight = 20.sp))
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = PartnerColors.Cream,
-                    modifier = Modifier.weight(1f)
-                ) {
+                Surface(shape = RoundedCornerShape(10.dp), color = EmPalette.MintBg, border = BorderStroke(0.8.dp, EmPalette.Border), modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(
-                            text = pt(lang, "Video Fee", "వీడియో ఫీజు"),
-                            fontFamily = partnerFont(lang),
-                            fontSize = 11.sp,
-                            color = PartnerColors.DarkGreen.copy(alpha = 0.7f)
-                        )
-                        Text(
-                            text = formatPartnerAmount(doctor.country, doctor.videoFee),
-                            fontFamily = JakartaFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp,
-                            color = PartnerColors.Orange
-                        )
+                        Text(pt(lang, "Video Fee", "వీడియో ఫీజు", "वीडियो शुल्क", "வீடியோ கட்டணம்", "ವೀಡಿಯೊ ಶುಲ್ಕ", "Video"), style = partnerTextStyle(lang, fontSize = 11.5.sp, color = EmPalette.Muted, lineHeight = 15.sp))
+                        Text(formatPartnerAmount(doctor.country, doctor.videoFee), style = partnerTextStyle(AppLanguage.EN, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange, lineHeight = 20.sp))
                     }
                 }
             }
 
+            Text("${doctor.city} • ${doctor.openingTime} - ${doctor.closingTime} • ${doctor.availableDays}", style = partnerTextStyle(lang, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = EmPalette.Ink, lineHeight = 18.sp))
             Text(
-                text = "${doctor.city} • ${doctor.openingTime} - ${doctor.closingTime} • ${doctor.availableDays}",
-                fontFamily = JakartaFont,
-                fontSize = 12.sp,
-                color = PartnerColors.DarkGreen.copy(alpha = 0.85f)
-            )
-            Text(
-                text = pt(lang, "Slots: ${doctor.timeSlots}", "స్లాట్లు: ${doctor.timeSlots}") +
-                    if (doctor.homeService) pt(lang, " • Home Visit Available", " • హోమ్ విజిట్ ఉంది") else "",
-                fontFamily = partnerFont(lang),
-                fontSize = 12.sp,
-                color = PartnerColors.DarkGreen.copy(alpha = 0.78f)
+                text = "${pt(lang, "Slots", "స్లాట్లు", "स्लॉट", "நேரங்கள்", "ಸ್ಲಾಟ್‌ಗಳು", "Horarios")}: ${doctor.timeSlots}" +
+                    if (doctor.homeService) " • ${pt(lang, "Home Visit Available", "హోమ్ విజిట్ ఉంది", "होम विज़िट उपलब्ध", "வீட்டு வருகை உண்டு", "ಮನೆ ಭೇಟಿ ಲಭ್ಯ", "Visita a domicilio")}" else "",
+                style = partnerTextStyle(lang, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = EmPalette.Muted, lineHeight = 18.sp)
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { dialPartner(context, doctor.mobile) },
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PartnerColors.DarkGreen, contentColor = PartnerColors.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep, contentColor = EmPalette.White),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(pt(lang, "Call", "కాల్"), fontFamily = partnerFont(lang), fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    Text(pt(lang, "Call", "కాల్", "कॉल", "அழை", "ಕರೆ", "Llamar"), style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.White))
                 }
                 OutlinedButton(
                     onClick = {
                         whatsappPartner(
-                            context,
-                            doctor.country,
-                            doctor.mobile,
-                            "Hello ${doctor.ownerName}, I found you on VelaCare and would like to book a consultation."
+                            context, doctor.country, doctor.mobile,
+                            pt(
+                                lang,
+                                en = "Hello ${doctor.ownerName}, I found you on VelaCare and would like to book a consultation.",
+                                te = "నమస్తే ${doctor.ownerName}, VelaCare ద్వారా సంప్రదింపు బుక్ చేసుకోవాలి అనుకుంటున్నాను.",
+                                hi = "नमस्ते ${doctor.ownerName}, मैं VelaCare के माध्यम से परामर्श बुक करना चाहता हूँ।",
+                                ta = "வணக்கம் ${doctor.ownerName}, VelaCare மூலம் ஆலோசனை முன்பதிவு செய்ய விரும்புகிறேன்.",
+                                kn = "ನಮಸ್ಕಾರ ${doctor.ownerName}, VelaCare ಮೂಲಕ ಸಮಾಲೋಚನೆ ಬುಕ್ ಮಾಡಲು ಬಯಸುತ್ತೇನೆ.",
+                                es = "Hola ${doctor.ownerName}, te encontré en VelaCare y quisiera reservar una consulta."
+                            )
                         )
                     },
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, PartnerColors.Orange),
+                    border = BorderStroke(1.5.dp, EmPalette.Orange),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Rounded.Message, contentDescription = null, tint = PartnerColors.Orange, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Message, contentDescription = null, tint = EmPalette.Orange, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(pt(lang, "Book / Chat", "బుక్ / చాట్"), fontFamily = partnerFont(lang), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = PartnerColors.Orange)
+                    Text(pt(lang, "Book / Chat", "బుక్ / చాట్", "बुक / चैट", "முன்பதிவு", "ಬುಕ್ / ಚಾಟ್", "Reservar"), style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange))
                 }
             }
         }
@@ -218,97 +160,74 @@ fun ApprovedMedicalStorePartnerCard(
     val context = LocalContext.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = PartnerColors.White,
-        border = BorderStroke(1.5.dp, PartnerColors.DarkGreen),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = store.storeName,
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        color = PartnerColors.DarkGreen
-                    )
-                    Text(
-                        text = "${store.city} • ${store.address}",
-                        fontFamily = JakartaFont,
-                        fontSize = 12.sp,
-                        color = PartnerColors.DarkGreen.copy(alpha = 0.78f)
-                    )
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PartnerAvatarCircle(
+                    name = store.storeName,
+                    photoUrl = store.profilePhotoUrl,
+                    size = 50.dp,
+                    containerColor = EmPalette.Deep,
+                    contentColor = EmPalette.White,
+                    borderColor = EmPalette.Border
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(store.storeName, style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep, lineHeight = 22.sp))
+                    Text("${store.city} • ${store.address}", style = partnerTextStyle(lang, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = EmPalette.Muted, lineHeight = 18.sp))
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = PartnerColors.Cream,
-                    border = BorderStroke(1.dp, PartnerColors.DarkGreen)
-                ) {
-                    Text(
-                        text = pt(lang, "Verified Store", "ధృవీకరించిన స్టోర్"),
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.5.sp,
-                        color = PartnerColors.DarkGreen,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                Surface(shape = RoundedCornerShape(999.dp), color = EmPalette.Mint, border = BorderStroke(1.dp, EmPalette.Deep.copy(alpha = 0.25f))) {
+                    Text(pt(lang, "Verified Store", "ధృవీకరించిన స్టోర్", "सत्यापित स्टोर", "சரிபார்க்கப்பட்டது", "ಪರಿಶೀಲಿತ ಸ್ಟೋರ್", "Verificada"), style = partnerTextStyle(lang, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep, lineHeight = 14.sp), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
             }
 
             Text(
-                text = pt(
-                    lang,
-                    "Delivery: ${formatPartnerAmount(store.country, store.deliveryCharge)} • Min Order: ${formatPartnerAmount(store.country, store.minOrderAmount)}",
-                    "డెలివరీ ఛార్జ్: ${formatPartnerAmount(store.country, store.deliveryCharge)} • కనీస ఆర్డర్: ${formatPartnerAmount(store.country, store.minOrderAmount)}"
-                ),
-                fontFamily = partnerFont(lang),
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                color = PartnerColors.Orange
+                text = "${pt(lang, "Delivery", "డెలివరీ", "डिलीवरी", "டெலிவரி", "ಡೆಲಿವರಿ", "Envío")}: ${formatPartnerAmount(store.country, store.deliveryCharge)} • ${pt(lang, "Min Order", "కనీస ఆర్డర్", "न्यूनतम ऑर्डर", "குறைந்தபட்சம்", "ಕನಿಷ್ಠ ಆರ್ಡರ್", "Mín.")}: ${formatPartnerAmount(store.country, store.minOrderAmount)}",
+                style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange, lineHeight = 19.sp)
             )
             Text(
                 text = "${store.openingTime} - ${store.closingTime}" +
-                    (if (store.homeService) pt(lang, " • Home Delivery", " • హోమ్ డెలివరీ") else "") +
-                    (if (store.acceptsPrescription) pt(lang, " • Rx Upload OK", " • ప్రిస్క్రిప్షన్ ఆర్డర్") else ""),
-                fontFamily = partnerFont(lang),
-                fontSize = 12.sp,
-                color = PartnerColors.DarkGreen.copy(alpha = 0.85f)
+                    (if (store.homeService) " • ${pt(lang, "Home Delivery", "హోమ్ డెలివరీ", "होम डिलीवरी", "வீட்டு டெலிவரி", "ಮನೆ ಡೆಲಿವರಿ", "Domicilio")}" else "") +
+                    (if (store.acceptsPrescription) " • ${pt(lang, "Rx Upload OK", "ప్రిస్క్రిప్షన్ ఆర్డర్", "पर्चा अपलोड", "மருந்துச் சீட்டு", "ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್", "Receta OK")}" else ""),
+                style = partnerTextStyle(lang, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = EmPalette.Ink, lineHeight = 18.sp)
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { dialPartner(context, store.mobile) },
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PartnerColors.DarkGreen, contentColor = PartnerColors.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep, contentColor = EmPalette.White),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(pt(lang, "Call Store", "కాల్"), fontFamily = partnerFont(lang), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(pt(lang, "Call Store", "కాల్", "कॉल", "அழை", "ಕರೆ", "Llamar"), style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.White))
                 }
                 OutlinedButton(
                     onClick = {
                         whatsappPartner(
-                            context,
-                            store.country,
-                            store.mobile,
-                            "Hello ${store.storeName}, I want to order medicines via VelaCare."
+                            context, store.country, store.mobile,
+                            pt(
+                                lang,
+                                en = "Hello ${store.storeName}, I want to order medicines via VelaCare.",
+                                te = "నమస్తే ${store.storeName}, VelaCare ద్వారా మందులు ఆర్డర్ చేయాలి.",
+                                hi = "नमस्ते ${store.storeName}, मैं VelaCare से दवाइयाँ ऑर्डर करना चाहता हूँ।",
+                                ta = "வணக்கம் ${store.storeName}, VelaCare மூலம் மருந்துகள் ஆர்டர் செய்ய விரும்புகிறேன்.",
+                                kn = "ನಮಸ್ಕಾರ ${store.storeName}, VelaCare ಮೂಲಕ ಔಷಧಿಗಳನ್ನು ಆರ್ಡರ್ ಮಾಡಲು ಬಯಸುತ್ತೇನೆ.",
+                                es = "Hola ${store.storeName}, quiero pedir medicamentos por VelaCare."
+                            )
                         )
                     },
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, PartnerColors.Orange),
+                    border = BorderStroke(1.5.dp, EmPalette.Orange),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Rounded.Message, contentDescription = null, tint = PartnerColors.Orange, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Message, contentDescription = null, tint = EmPalette.Orange, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(pt(lang, "Order on WA", "ఆర్డర్"), fontFamily = partnerFont(lang), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PartnerColors.Orange)
+                    Text(pt(lang, "Order", "ఆర్డర్", "ऑर्डर", "ஆர்டர்", "ಆರ್ಡರ್", "Pedir"), style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange))
                 }
             }
         }
@@ -324,96 +243,45 @@ fun ApprovedDiagnosticPartnerCard(
     val context = LocalContext.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = PartnerColors.White,
-        border = BorderStroke(1.5.dp, PartnerColors.DarkGreen),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = lab.centerName,
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        color = PartnerColors.DarkGreen
-                    )
-                    Text(
-                        text = "${lab.city} • ${lab.openingTime} - ${lab.closingTime}",
-                        fontFamily = JakartaFont,
-                        fontSize = 12.sp,
-                        color = PartnerColors.DarkGreen.copy(alpha = 0.78f)
-                    )
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PartnerAvatarCircle(
+                    name = lab.centerName,
+                    photoUrl = lab.profilePhotoUrl,
+                    size = 50.dp,
+                    containerColor = EmPalette.Deep,
+                    contentColor = EmPalette.White,
+                    borderColor = EmPalette.Border
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(lab.centerName, style = partnerTextStyle(lang, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep, lineHeight = 22.sp))
+                    Text("${lab.city} • ${lab.openingTime} - ${lab.closingTime}", style = partnerTextStyle(lang, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = EmPalette.Muted, lineHeight = 18.sp))
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = PartnerColors.Cream,
-                    border = BorderStroke(1.dp, PartnerColors.DarkGreen)
-                ) {
-                    Text(
-                        text = pt(lang, "Verified Lab", "ధృవీకరించిన ల్యాబ్"),
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.5.sp,
-                        color = PartnerColors.DarkGreen,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                Surface(shape = RoundedCornerShape(999.dp), color = EmPalette.Mint, border = BorderStroke(1.dp, EmPalette.Deep.copy(alpha = 0.25f))) {
+                    Text(pt(lang, "Verified Lab", "ధృవీకరించిన ల్యాబ్", "सत्यापित लैब", "சரிபார்க்கப்பட்டது", "ಪರಿಶೀಲಿತ ಲ್ಯಾಬ್", "Verificado"), style = partnerTextStyle(lang, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EmPalette.Deep, lineHeight = 14.sp), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
             }
 
             if (lab.homeService) {
                 Text(
-                    text = pt(
-                        lang,
-                        "Home Sample Collection: ${formatPartnerAmount(lab.country, lab.collectionCharge)}",
-                        "హోమ్ శాంపిల్ కలెక్షన్ ఛార్జ్: ${formatPartnerAmount(lab.country, lab.collectionCharge)}"
-                    ),
-                    fontFamily = partnerFont(lang),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.5.sp,
-                    color = PartnerColors.Orange
+                    text = "${pt(lang, "Home Sample Collection", "హోమ్ శాంపిల్ కలెక్షన్", "होम सैंपल संग्रह", "வீட்டு மாதிரி சேகரிப்பு", "ಮನೆ ಸ್ಯಾಂಪಲ್ ಸಂಗ್ರಹ", "Toma a domicilio")}: ${formatPartnerAmount(lab.country, lab.collectionCharge)}",
+                    style = partnerTextStyle(lang, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange, lineHeight = 18.sp)
                 )
             }
 
             if (lab.tests.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = PartnerColors.Cream,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
+                Surface(shape = RoundedCornerShape(10.dp), color = EmPalette.MintBg, border = BorderStroke(0.8.dp, EmPalette.Border), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         lab.tests.forEachIndexed { i, test ->
-                            if (i > 0) HorizontalDivider(color = PartnerColors.DarkGreen.copy(alpha = 0.10f))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = test.name,
-                                    fontFamily = partnerFont(lang),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = PartnerColors.DarkGreen,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = formatPartnerAmount(lab.country, test.price),
-                                    fontFamily = JakartaFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = PartnerColors.Orange
-                                )
+                            if (i > 0) HorizontalDivider(color = EmPalette.Border)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(test.name, style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = EmPalette.Deep), modifier = Modifier.weight(1f))
+                                Text(formatPartnerAmount(lab.country, test.price), style = partnerTextStyle(AppLanguage.EN, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange))
                             }
                         }
                     }
@@ -424,29 +292,35 @@ fun ApprovedDiagnosticPartnerCard(
                 Button(
                     onClick = { dialPartner(context, lab.mobile) },
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PartnerColors.DarkGreen, contentColor = PartnerColors.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep, contentColor = EmPalette.White),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(pt(lang, "Call Lab", "కాల్"), fontFamily = partnerFont(lang), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(pt(lang, "Call Lab", "కాల్", "कॉल", "அழை", "ಕರೆ", "Llamar"), style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.White))
                 }
                 OutlinedButton(
                     onClick = {
                         whatsappPartner(
-                            context,
-                            lab.country,
-                            lab.mobile,
-                            "Hello ${lab.centerName}, I want to book a lab test via VelaCare."
+                            context, lab.country, lab.mobile,
+                            pt(
+                                lang,
+                                en = "Hello ${lab.centerName}, I want to book a lab test via VelaCare.",
+                                te = "నమస్తే ${lab.centerName}, VelaCare ద్వారా ల్యాబ్ పరీక్ష బుక్ చేయాలి.",
+                                hi = "नमस्ते ${lab.centerName}, मैं VelaCare से लैब जांच बुक करना चाहता हूँ।",
+                                ta = "வணக்கம் ${lab.centerName}, VelaCare மூலம் பரிசோதனை முன்பதிவு செய்ய விரும்புகிறேன்.",
+                                kn = "ನಮಸ್ಕಾರ ${lab.centerName}, VelaCare ಮೂಲಕ ಲ್ಯಾಬ್ ಪರೀಕ್ಷೆ ಬುಕ್ ಮಾಡಲು ಬಯಸುತ್ತೇನೆ.",
+                                es = "Hola ${lab.centerName}, quiero reservar un análisis por VelaCare."
+                            )
                         )
                     },
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, PartnerColors.Orange),
+                    border = BorderStroke(1.5.dp, EmPalette.Orange),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Rounded.Message, contentDescription = null, tint = PartnerColors.Orange, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Message, contentDescription = null, tint = EmPalette.Orange, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(pt(lang, "Book on WA", "బుక్"), fontFamily = partnerFont(lang), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PartnerColors.Orange)
+                    Text(pt(lang, "Book", "బుక్", "बुक", "முன்பதிவு", "ಬುಕ್", "Reservar"), style = partnerTextStyle(lang, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EmPalette.Orange))
                 }
             }
         }

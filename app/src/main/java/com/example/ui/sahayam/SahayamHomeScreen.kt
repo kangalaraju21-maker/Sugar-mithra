@@ -708,12 +708,12 @@ fun SahayamHomeScreen(
             }
         }
 
-        // 9b. Partner Self Registration CTA ("Partner ga Join Avvandi")
+        // 9b. Partner Self Registration CTA
         Surface(
             onClick = { onOpenOverlay(SahayamOverlay.PARTNER_HUB) },
             shape = RoundedCornerShape(14.dp),
-            color = com.example.firebase.PartnerColors.DarkGreen,
-            border = BorderStroke(1.5.dp, com.example.firebase.PartnerColors.Orange),
+            color = EmPalette.Deep,
+            border = BorderStroke(1.5.dp, EmPalette.Orange),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
@@ -733,38 +733,45 @@ fun SahayamHomeScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = com.example.firebase.PartnerColors.Orange,
+                        color = EmPalette.Orange,
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.MedicalServices,
                                 contentDescription = null,
-                                tint = com.example.firebase.PartnerColors.White,
+                                tint = EmPalette.White,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = if (activeLang == AppLanguage.TE) "పార్ట్‌నర్‌గా జాయిన్ అవ్వండి" else "Partner ga Join Avvandi",
-                            fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp,
-                            color = com.example.firebase.PartnerColors.White
+                            text = com.example.ui.partner.partnerCtaTitle(activeLang),
+                            style = com.example.ui.partner.partnerTextStyle(
+                                lang = activeLang,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EmPalette.White,
+                                lineHeight = 20.sp
+                            )
                         )
                         Text(
-                            text = if (activeLang == AppLanguage.TE) "డాక్టర్ • మెడికల్ స్టోర్ • డయాగ్నస్టిక్ సెంటర్" else "Doctor • Medical Store • Diagnostic Center",
-                            fontFamily = if (activeLang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
-                            fontSize = 11.5.sp,
-                            color = com.example.firebase.PartnerColors.Cream
+                            text = com.example.ui.partner.partnerCtaSubtitle(activeLang),
+                            style = com.example.ui.partner.partnerTextStyle(
+                                lang = activeLang,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = EmPalette.MintBg,
+                                lineHeight = 16.sp
+                            )
                         )
                     }
                 }
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
-                    tint = com.example.firebase.PartnerColors.White
+                    tint = EmPalette.White
                 )
             }
         }

@@ -40,18 +40,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.example.firebase.PartnerColors
 import com.example.firebase.PartnerStatus
 import com.example.firebase.signInWithGoogle
+import com.example.ui.sahayam.EmPalette
 import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
@@ -59,13 +65,38 @@ import com.example.utils.CountryMode
 import kotlinx.coroutines.launch
 
 /**
- * Bilingual EN/TE text selector for Partner & Admin UI.
+ * Multi-weight system font stack matching SahayamTypography across all 6 languages
+ * (EN, TE, HI, TA, KN, ES) with genuine Regular/Medium/SemiBold/Bold weights.
  */
-fun pt(lang: AppLanguage, en: String, te: String): String =
-    if (lang == AppLanguage.TE) te else en
-
 fun partnerFont(lang: AppLanguage): FontFamily =
-    if (lang == AppLanguage.TE) NotoTeluguFont else JakartaFont
+    if (lang == AppLanguage.EN || lang == AppLanguage.ES) JakartaFont else NotoTeluguFont
+
+/**
+ * Crystal-clear text style matching Type.kt (CrispPlatformStyle + generous Indic line height)
+ * so Telugu, Hindi, Tamil, Kannada, Spanish, and English glyphs never clip or blur.
+ */
+fun partnerTextStyle(
+    lang: AppLanguage,
+    fontSize: TextUnit,
+    fontWeight: FontWeight = FontWeight.Normal,
+    color: Color = EmPalette.Ink,
+    lineHeight: TextUnit = fontSize * 1.38f,
+    letterSpacing: TextUnit = 0.1.sp,
+    textAlign: TextAlign = TextAlign.Unspecified
+): TextStyle = TextStyle(
+    fontFamily = partnerFont(lang),
+    fontWeight = fontWeight,
+    fontSize = fontSize,
+    lineHeight = lineHeight,
+    letterSpacing = letterSpacing,
+    color = color,
+    textAlign = textAlign,
+    platformStyle = PlatformTextStyle(includeFontPadding = true),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.None
+    )
+)
 
 @Composable
 fun PartnerTopHeader(
@@ -77,21 +108,24 @@ fun PartnerTopHeader(
     backTag: String = "partner_back_button"
 ) {
     Surface(
-        color = PartnerColors.DarkGreen,
+        color = EmPalette.Deep,
+        shadowElevation = 3.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
                 onClick = onBack,
                 shape = CircleShape,
-                color = PartnerColors.White,
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
+                shadowElevation = 2.dp,
                 modifier = Modifier
                     .size(48.dp)
                     .testTag(backTag)
@@ -99,28 +133,42 @@ fun PartnerTopHeader(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = pt(lang, "Back", "వెనక్కి"),
-                        tint = PartnerColors.DarkGreen,
+                        contentDescription = pt(
+                            lang,
+                            en = "Back",
+                            te = "వెనక్కి",
+                            hi = "वापस",
+                            ta = "பின்னால்",
+                            kn = "ಹಿಂದಕ್ಕೆ",
+                            es = "Atrás"
+                        ),
+                        tint = EmPalette.Deep,
                         modifier = Modifier.size(22.dp)
                     )
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    fontFamily = partnerFont(lang),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.5.sp,
-                    color = PartnerColors.White,
+                    style = partnerTextStyle(
+                        lang = lang,
+                        fontSize = 18.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EmPalette.White,
+                        lineHeight = 25.sp
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
-                    fontFamily = partnerFont(lang),
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    color = PartnerColors.Cream.copy(alpha = 0.90f),
+                    style = partnerTextStyle(
+                        lang = lang,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = EmPalette.MintBg,
+                        lineHeight = 18.sp
+                    ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -136,28 +184,28 @@ fun PartnerStatusBadge(
     modifier: Modifier = Modifier
 ) {
     val bgColor = when (status) {
-        PartnerStatus.APPROVED -> PartnerColors.DarkGreen
-        PartnerStatus.PENDING -> PartnerColors.Orange
-        PartnerStatus.REJECTED -> PartnerColors.Cream
-        PartnerStatus.DISABLED -> PartnerColors.Cream
+        PartnerStatus.APPROVED -> EmPalette.Mint
+        PartnerStatus.PENDING -> EmPalette.CardPeach
+        PartnerStatus.REJECTED -> EmPalette.CardCream
+        PartnerStatus.DISABLED -> EmPalette.MintBg
     }
     val borderColor = when (status) {
-        PartnerStatus.APPROVED -> PartnerColors.DarkGreen
-        PartnerStatus.PENDING -> PartnerColors.Orange
-        PartnerStatus.REJECTED -> PartnerColors.Orange
-        PartnerStatus.DISABLED -> PartnerColors.DarkGreen.copy(alpha = 0.45f)
+        PartnerStatus.APPROVED -> EmPalette.Deep.copy(alpha = 0.35f)
+        PartnerStatus.PENDING -> EmPalette.Orange.copy(alpha = 0.55f)
+        PartnerStatus.REJECTED -> EmPalette.Orange
+        PartnerStatus.DISABLED -> EmPalette.Border
     }
     val textColor = when (status) {
-        PartnerStatus.APPROVED -> PartnerColors.White
-        PartnerStatus.PENDING -> PartnerColors.White
-        PartnerStatus.REJECTED -> PartnerColors.Orange
-        PartnerStatus.DISABLED -> PartnerColors.DarkGreen
+        PartnerStatus.APPROVED -> EmPalette.Deep
+        PartnerStatus.PENDING -> EmPalette.Ink
+        PartnerStatus.REJECTED -> EmPalette.Orange
+        PartnerStatus.DISABLED -> EmPalette.Muted
     }
     val label = when (status) {
-        PartnerStatus.APPROVED -> pt(lang, "Approved", "ఆమోదించబడింది")
-        PartnerStatus.PENDING -> pt(lang, "Pending", "పెండింగ్")
-        PartnerStatus.REJECTED -> pt(lang, "Rejected", "తిరస్కరించబడింది")
-        PartnerStatus.DISABLED -> pt(lang, "Disabled", "డిసేబుల్ చేయబడింది")
+        PartnerStatus.APPROVED -> pt(lang, "Approved", "ఆమోదించబడింది", "स्वीकृत", "அனுமதிக்கப்பட்டது", "ಅನುಮೋದಿಸಲಾಗಿದೆ", "Aprobado")
+        PartnerStatus.PENDING -> pt(lang, "Pending", "పెండింగ్", "लंबित", "நிலுவையில்", "ಬಾಕಿ", "Pendiente")
+        PartnerStatus.REJECTED -> pt(lang, "Rejected", "తిరస్కరించబడింది", "अस्वीकृत", "நிராகரிக்கப்பட்டது", "ತಿರಸ್ಕರಿಸಲಾಗಿದೆ", "Rechazado")
+        PartnerStatus.DISABLED -> pt(lang, "Disabled", "డిసేబుల్ చేయబడింది", "निष्क्रिय", "முடக்கப்பட்டது", "ನಿಷ್ಕ್ರಿಯ", "Desactivado")
     }
     Surface(
         shape = RoundedCornerShape(999.dp),
@@ -167,10 +215,13 @@ fun PartnerStatusBadge(
     ) {
         Text(
             text = label,
-            fontFamily = partnerFont(lang),
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.5.sp,
-            color = textColor,
+            style = partnerTextStyle(
+                lang = lang,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+                lineHeight = 15.sp
+            ),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
@@ -189,24 +240,37 @@ fun PartnerTextField(
     maxLines: Int = if (singleLine) 1 else 3,
     testTag: String = ""
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = label,
-            fontFamily = partnerFont(lang),
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = PartnerColors.DarkGreen
+            style = partnerTextStyle(
+                lang = lang,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = EmPalette.Deep,
+                lineHeight = 19.sp
+            )
         )
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
+            textStyle = partnerTextStyle(
+                lang = lang,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = EmPalette.Ink,
+                lineHeight = 20.sp
+            ),
             placeholder = if (placeholder.isNotBlank()) {
                 {
                     Text(
                         text = placeholder,
-                        fontFamily = partnerFont(lang),
-                        fontSize = 13.5.sp,
-                        color = PartnerColors.DarkGreen.copy(alpha = 0.45f)
+                        style = partnerTextStyle(
+                            lang = lang,
+                            fontSize = 13.5.sp,
+                            color = EmPalette.Muted,
+                            lineHeight = 19.sp
+                        )
                     )
                 }
             } else null,
@@ -215,13 +279,13 @@ fun PartnerTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = PartnerColors.DarkGreen,
-                unfocusedBorderColor = PartnerColors.DarkGreen.copy(alpha = 0.30f),
-                focusedContainerColor = PartnerColors.White,
-                unfocusedContainerColor = PartnerColors.White,
-                focusedTextColor = PartnerColors.DarkGreen,
-                unfocusedTextColor = PartnerColors.DarkGreen,
-                cursorColor = PartnerColors.Orange
+                focusedBorderColor = EmPalette.Deep,
+                unfocusedBorderColor = EmPalette.Border,
+                focusedContainerColor = EmPalette.White,
+                unfocusedContainerColor = EmPalette.White,
+                focusedTextColor = EmPalette.Ink,
+                unfocusedTextColor = EmPalette.Ink,
+                cursorColor = EmPalette.Orange
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -242,24 +306,27 @@ fun PartnerYesNoToggle(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = label,
-            fontFamily = partnerFont(lang),
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = PartnerColors.DarkGreen
+            style = partnerTextStyle(
+                lang = lang,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = EmPalette.Deep,
+                lineHeight = 19.sp
+            )
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            listOf(true to pt(lang, "Yes", "అవును"), false to pt(lang, "No", "కాదు")).forEach { (option, text) ->
+            listOf(true to partnerYesNo(lang, true), false to partnerYesNo(lang, false)).forEach { (option, text) ->
                 val selected = value == option
                 Surface(
                     onClick = { onValueChange(option) },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (selected) PartnerColors.DarkGreen else PartnerColors.White,
+                    color = if (selected) EmPalette.Deep else EmPalette.White,
                     border = BorderStroke(
                         width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) PartnerColors.DarkGreen else PartnerColors.DarkGreen.copy(alpha = 0.30f)
+                        color = if (selected) EmPalette.Deep else EmPalette.Border
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -269,10 +336,13 @@ fun PartnerYesNoToggle(
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
                         Text(
                             text = text,
-                            fontFamily = partnerFont(lang),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = if (selected) PartnerColors.White else PartnerColors.DarkGreen
+                            style = partnerTextStyle(
+                                lang = lang,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) EmPalette.White else EmPalette.Deep,
+                                lineHeight = 19.sp
+                            )
                         )
                     }
                 }
@@ -290,19 +360,30 @@ fun PartnerCountryDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
-            text = pt(lang, "Country *", "దేశం *"),
-            fontFamily = partnerFont(lang),
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = PartnerColors.DarkGreen
+            text = pt(
+                lang,
+                en = "Country *",
+                te = "దేశం *",
+                hi = "देश *",
+                ta = "நாடு *",
+                kn = "ದೇಶ *",
+                es = "País *"
+            ),
+            style = partnerTextStyle(
+                lang = lang,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = EmPalette.Deep,
+                lineHeight = 19.sp
+            )
         )
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = PartnerColors.White,
-                border = BorderStroke(1.dp, PartnerColors.DarkGreen.copy(alpha = 0.35f)),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
@@ -318,23 +399,30 @@ fun PartnerCountryDropdown(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = selectedCountry.labelPrimary,
-                            fontFamily = partnerFont(lang),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp,
-                            color = PartnerColors.DarkGreen
+                            text = partnerCountryName(selectedCountry, lang),
+                            style = partnerTextStyle(
+                                lang = lang,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EmPalette.Deep,
+                                lineHeight = 20.sp
+                            )
                         )
                         Text(
-                            text = selectedCountry.labelSecondary,
-                            fontFamily = JakartaFont,
-                            fontSize = 11.5.sp,
-                            color = PartnerColors.DarkGreen.copy(alpha = 0.65f)
+                            text = "${selectedCountry.emergencyNumber} • +${selectedCountry.dialCode}",
+                            style = partnerTextStyle(
+                                lang = AppLanguage.EN,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = EmPalette.Muted,
+                                lineHeight = 16.sp
+                            )
                         )
                     }
                     Icon(
                         imageVector = Icons.Rounded.ArrowDropDown,
                         contentDescription = null,
-                        tint = PartnerColors.DarkGreen
+                        tint = EmPalette.Deep
                     )
                 }
             }
@@ -342,23 +430,30 @@ fun PartnerCountryDropdown(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.background(PartnerColors.White)
+                modifier = Modifier.background(EmPalette.White)
             ) {
                 CountryMode.entries.forEach { mode ->
                     DropdownMenuItem(
                         text = {
                             Column {
                                 Text(
-                                    text = mode.labelPrimary,
-                                    fontFamily = JakartaFont,
-                                    fontWeight = if (mode == selectedCountry) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (mode == selectedCountry) PartnerColors.Orange else PartnerColors.DarkGreen
+                                    text = partnerCountryName(mode, lang),
+                                    style = partnerTextStyle(
+                                        lang = lang,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (mode == selectedCountry) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (mode == selectedCountry) EmPalette.Orange else EmPalette.Deep,
+                                        lineHeight = 20.sp
+                                    )
                                 )
                                 Text(
-                                    text = mode.labelSecondary,
-                                    fontFamily = JakartaFont,
-                                    fontSize = 11.sp,
-                                    color = PartnerColors.DarkGreen.copy(alpha = 0.65f)
+                                    text = "${mode.emergencyNumber} • +${mode.dialCode}",
+                                    style = partnerTextStyle(
+                                        lang = AppLanguage.EN,
+                                        fontSize = 11.5.sp,
+                                        color = EmPalette.Muted,
+                                        lineHeight = 15.sp
+                                    )
                                 )
                             }
                         },
@@ -386,9 +481,9 @@ fun PartnerGoogleSignInCard(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = PartnerColors.White,
-        border = BorderStroke(1.5.dp, PartnerColors.DarkGreen.copy(alpha = 0.20f)),
-        shadowElevation = 2.dp,
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        shadowElevation = 4.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -398,15 +493,15 @@ fun PartnerGoogleSignInCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = PartnerColors.Cream,
-                border = BorderStroke(1.5.dp, PartnerColors.DarkGreen),
+                color = EmPalette.Mint,
+                border = BorderStroke(1.5.dp, EmPalette.Deep.copy(alpha = 0.25f)),
                 modifier = Modifier.size(56.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.VerifiedUser,
                         contentDescription = null,
-                        tint = PartnerColors.DarkGreen,
+                        tint = EmPalette.Deep,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -415,33 +510,53 @@ fun PartnerGoogleSignInCard(
             Text(
                 text = pt(
                     lang,
-                    "Sign in to Continue as Partner",
-                    "పార్ట్‌నర్‌గా కొనసాగడానికి సైన్ ఇన్ చేయండి"
+                    en = "Sign in to Continue as Partner",
+                    te = "పార్ట్‌నర్‌గా కొనసాగడానికి సైన్ ఇన్ చేయండి",
+                    hi = "पार्टनर के रूप में आगे बढ़ने के लिए साइन इन करें",
+                    ta = "கூட்டாளராகத் தொடர உள்நுழையவும்",
+                    kn = "ಪಾಲುದಾರರಾಗಿ ಮುಂದುವರಿಯಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
+                    es = "Inicia sesión para continuar como socio"
                 ),
-                fontFamily = partnerFont(lang),
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-                color = PartnerColors.DarkGreen
+                style = partnerTextStyle(
+                    lang = lang,
+                    fontSize = 17.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = EmPalette.Deep,
+                    lineHeight = 24.sp,
+                    textAlign = TextAlign.Center
+                )
             )
             Text(
                 text = pt(
                     lang,
-                    "Register your clinic, medical store, or diagnostic lab safely in VelaCare Cloud. You can edit your prices and timings anytime.",
-                    "మీ క్లినిక్, మెడికల్ స్టోర్ లేదా డయాగ్నస్టిక్ ల్యాబ్‌ను సురక్షితంగా నమోదు చేసుకోండి. మీ ధరలు మరియు సమయాలను ఎప్పుడైనా మార్చుకోవచ్చు."
+                    en = "Register your clinic, medical store, or diagnostic lab safely in VelaCare Cloud. You can edit your prices and timings anytime.",
+                    te = "మీ క్లినిక్, మెడికల్ స్టోర్ లేదా డయాగ్నస్టిక్ ల్యాబ్‌ను సురక్షితంగా నమోదు చేసుకోండి. మీ ధరలు మరియు సమయాలను ఎప్పుడైనా మార్చుకోవచ్చు.",
+                    hi = "अपने क्लिनिक, मेडिकल स्टोर या डायग्नोस्टिक लैब को सुरक्षित रूप से पंजीकृत करें। आप कभी भी शुल्क और समय बदल सकते हैं।",
+                    ta = "உங்கள் மருத்துவமனை, மருந்தகம் அல்லது பரிசோதனை மையத்தை பாதுகாப்பாக பதிவு செய்யுங்கள். கட்டணம் மற்றும் நேரத்தை எப்போதும் மாற்றலாம்.",
+                    kn = "ನಿಮ್ಮ ಕ್ಲಿನಿಕ್, ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ಅಥವಾ ಲ್ಯಾಬ್ ಅನ್ನು ಸುರಕ್ಷಿತವಾಗಿ ನೋಂದಾಯಿಸಿ. ಬೆಲೆ ಮತ್ತು ಸಮಯವನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಬದಲಿಸಬಹುದು.",
+                    es = "Registra tu clínica, farmacia o laboratorio de forma segura. Puedes editar precios y horarios en cualquier momento."
                 ),
-                fontFamily = partnerFont(lang),
-                fontSize = 13.5.sp,
-                color = PartnerColors.DarkGreen.copy(alpha = 0.80f),
-                lineHeight = 19.sp
+                style = partnerTextStyle(
+                    lang = lang,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = EmPalette.Ink,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center
+                )
             )
 
             if (!errorMsg.isNullOrBlank()) {
                 Text(
                     text = errorMsg.orEmpty(),
-                    fontFamily = partnerFont(lang),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    color = PartnerColors.Orange
+                    style = partnerTextStyle(
+                        lang = lang,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EmPalette.Orange,
+                        lineHeight = 18.sp,
+                        textAlign = TextAlign.Center
+                    )
                 )
             }
 
@@ -459,8 +574,12 @@ fun PartnerGoogleSignInCard(
                             if (err !is GetCredentialCancellationException) {
                                 errorMsg = pt(
                                     lang,
-                                    "Sign-in failed. Please try again.",
-                                    "సైన్ ఇన్ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి."
+                                    en = "Sign-in failed. Please try again.",
+                                    te = "సైన్ ఇన్ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+                                    hi = "साइन इन विफल रहा। कृपया पुनः प्रयास करें।",
+                                    ta = "உள்நுழைவு தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.",
+                                    kn = "ಸೈನ್ ಇನ್ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+                                    es = "Error al iniciar sesión. Inténtalo de nuevo."
                                 )
                             }
                         }
@@ -469,8 +588,8 @@ fun PartnerGoogleSignInCard(
                 enabled = !isLoading,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PartnerColors.DarkGreen,
-                    contentColor = PartnerColors.White
+                    containerColor = EmPalette.Deep,
+                    contentColor = EmPalette.White
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -479,25 +598,29 @@ fun PartnerGoogleSignInCard(
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
-                        color = PartnerColors.White,
+                        color = EmPalette.White,
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = pt(lang, "Connecting...", "కనెక్ట్ అవుతోంది..."),
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        text = pt(lang, "Connecting...", "కనెక్ట్ అవుతోంది...", "कनेक्ट हो रहा है...", "இணைகிறது...", "ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ...", "Conectando..."),
+                        style = partnerTextStyle(lang, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = EmPalette.White)
                     )
                 } else {
                     Icon(Icons.Rounded.AccountCircle, contentDescription = null, modifier = Modifier.size(22.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = pt(lang, "Sign in with Google", "Google తో సైన్ ఇన్ చేయండి"),
-                        fontFamily = partnerFont(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        text = pt(
+                            lang,
+                            en = "Continue with Google",
+                            te = "Google తో కొనసాగండి",
+                            hi = "Google से जारी रखें",
+                            ta = "Google மூலம் தொடரவும்",
+                            kn = "Google ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ",
+                            es = "Continuar con Google"
+                        ),
+                        style = partnerTextStyle(lang, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = EmPalette.White)
                     )
                 }
             }
