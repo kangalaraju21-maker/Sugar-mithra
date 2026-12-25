@@ -108,11 +108,30 @@ import com.example.utils.NetworkUtils
 import com.example.utils.ResolvedClinic
 import com.example.utils.locText
 import com.example.utils.pickLangPair
+import com.example.firebase.PartnerDiagnosticCenter
+import com.example.firebase.PartnerDoctor
 import com.example.firebase.PartnerMedicalStore
 import com.example.firebase.PartnerRepository
-import com.example.ui.partner.ApprovedMedicalStorePartnerCard
+import com.example.firebase.PartnerStatus
+import com.example.ui.partner.MedicalStoreOrderDialog
+import com.example.ui.partner.NearbyDiagnosticPartnerCard
+import com.example.ui.partner.NearbyDoctorPartnerCard
+import com.example.ui.partner.NearbyMedicalStorePartnerCard
+import com.example.ui.partner.NearbyPartnerEmptyState
+import com.example.ui.partner.NearbyPartnerTab
+import com.example.ui.partner.NearbyPartnerTabsRow
+import com.example.ui.partner.PartnerCoords
+import com.example.ui.partner.PartnerDistanceHelper
+import com.example.ui.partner.PartnerProfileDetailScreen
+import com.example.ui.partner.SelectedPartnerProfile
+import com.example.ui.partner.dialApprovedPartner
 import com.example.ui.partner.pt
+import com.example.utils.CountryMode
+import com.example.utils.LocalCountryMode
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
@@ -154,15 +173,29 @@ fun NearestClinicsScreen(
     onDeleteCloudClinic: (String) -> Unit = {},
     onSaveCloudArea: (String) -> Unit = {},
     onBack: () -> Unit,
-    onSelectTab: ((SahayamTab) -> Unit)? = null
+    onSelectTab: ((SahayamTab) -> Unit)? = null,
+    onBookPartnerDoctor: (doctor: PartnerDoctor, isVideo: Boolean) -> Unit = { _, _ -> },
+    onBookPartnerDiagnostic: (lab: PartnerDiagnosticCenter) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val currentCountry = LocalCountryMode.current
     val fontFamily = if (language == AppLanguage.EN || language == AppLanguage.ES) JakartaFont else NotoTeluguFont
 
     var villageQuery by remember { mutableStateOf("") }
     var filterMode by remember(initialFilterMode) { mutableStateOf(initialFilterMode) }
+    var selectedPartnerTab by remember(initialFilterMode) {
+        mutableStateOf(
+            when (initialFilterMode) {
+                ClinicFilterMode.PHARMACIES -> NearbyPartnerTab.MEDICAL_STORES
+                ClinicFilterMode.LABS -> NearbyPartnerTab.DIAGNOSTIC_CENTERS
+                else -> NearbyPartnerTab.DOCTORS
+            }
+        )
+    }
+    var selectedProfile by remember { mutableStateOf<SelectedPartnerProfile?>(null) }
+    var orderingStore by remember { mutableStateOf<PartnerMedicalStore?>(null) }
     var refillStrips by remember(refillMedicine) { mutableIntStateOf(1) }
     var orderAllMeds by remember(refillMedicine) { mutableStateOf(false) }
     var showAddForm by remember { mutableStateOf(false) }
@@ -179,15 +212,96 @@ fun NearestClinicsScreen(
     var locationStatusMsg by remember { mutableStateOf<String?>(null) }
 
     val partnerRepository = remember(context) { PartnerRepository(context) }
+    var approvedPartnerDoctors by remember { mutableStateOf<List<PartnerDoctor>>(emptyList()) }
     var approvedPartnerStores by remember { mutableStateOf<List<PartnerMedicalStore>>(emptyList()) }
-    val firebaseUid = remember(currentUserUid) {
-        currentUserUid ?: runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
+    var approvedPartnerLabs by remember { mutableStateOf<List<PartnerDiagnosticCenter>>(emptyList()) }
+    var doctorsLoaded by remember { mutableStateOf(false) }
+    var storesLoaded by remember { mutableStateOf(false) }
+    var labsLoaded by remember { mutableStateOf(false) }
+    val partnerCoordsMap = remember { mutableStateMapOf<String, PartnerCoords?>() }
+
+    var firebaseUid by remember(currentUserUid) {
+        mutableStateOf(currentUserUid ?: runCatching { Firebase.auth.currentUser?.uid }.getOrNull())
     }
+    DisposableEffect(currentUserUid) {
+        val auth = runCatching { Firebase.auth }.getOrNull()
+        val listener = FirebaseAuth.AuthStateListener { fa ->
+            firebaseUid = currentUserUid ?: fa.currentUser?.uid
+        }
+        auth?.addAuthStateListener(listener)
+        onDispose { auth?.removeAuthStateListener(listener) }
+    }
+
+    // Real-time Firestore snapshot listeners (Approved partners ONLY)
     LaunchedEffect(firebaseUid) {
-        if (firebaseUid.isNullOrBlank()) return@LaunchedEffect
-        partnerRepository.observeApprovedMedicalStores()
-            .catch { e -> if (e is CancellationException) throw e }
-            .collect { approvedPartnerStores = it }
+        if (firebaseUid.isNullOrBlank()) {
+            approvedPartnerDoctors = emptyList()
+            approvedPartnerStores = emptyList()
+            approvedPartnerLabs = emptyList()
+            doctorsLoaded = true
+            storesLoaded = true
+            labsLoaded = true
+            return@LaunchedEffect
+        }
+        doctorsLoaded = false
+        storesLoaded = false
+        labsLoaded = false
+        launch {
+            partnerRepository.observeApprovedDoctors()
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    doctorsLoaded = true
+                }
+                .collect {
+                    approvedPartnerDoctors = it.filter { d -> d.statusEnum == PartnerStatus.APPROVED }
+                    doctorsLoaded = true
+                }
+        }
+        launch {
+            partnerRepository.observeApprovedMedicalStores()
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    storesLoaded = true
+                }
+                .collect {
+                    approvedPartnerStores = it.filter { s -> s.statusEnum == PartnerStatus.APPROVED }
+                    storesLoaded = true
+                }
+        }
+        launch {
+            partnerRepository.observeApprovedDiagnosticCenters()
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    labsLoaded = true
+                }
+                .collect {
+                    approvedPartnerLabs = it.filter { l -> l.statusEnum == PartnerStatus.APPROVED }
+                    labsLoaded = true
+                }
+        }
+    }
+
+    // Resolve real coordinates via Geocoder when location permission is granted (never fabricates distances)
+    LaunchedEffect(detectedLocation, approvedPartnerDoctors, approvedPartnerStores, approvedPartnerLabs) {
+        if (detectedLocation == null) return@LaunchedEffect
+        approvedPartnerDoctors.forEach { d ->
+            val key = "dr_${d.id}"
+            if (!partnerCoordsMap.containsKey(key)) {
+                partnerCoordsMap[key] = PartnerDistanceHelper.geocodePartnerAddress(context, d.address, d.city, d.country)
+            }
+        }
+        approvedPartnerStores.forEach { s ->
+            val key = "ms_${s.id}"
+            if (!partnerCoordsMap.containsKey(key)) {
+                partnerCoordsMap[key] = PartnerDistanceHelper.geocodePartnerAddress(context, s.address, s.city, s.country)
+            }
+        }
+        approvedPartnerLabs.forEach { l ->
+            val key = "dc_${l.id}"
+            if (!partnerCoordsMap.containsKey(key)) {
+                partnerCoordsMap[key] = PartnerDistanceHelper.geocodePartnerAddress(context, l.address, l.city, l.country)
+            }
+        }
     }
 
     // Registration form state
@@ -291,56 +405,131 @@ fun NearestClinicsScreen(
         OfflineDirectoryStorage.loadOfflineDirectory(context)
     }
 
-    val allAreaClinics = remember(customClinics, cloudClinics, offlineDefaults, liveNearbyPlaces, villageQuery, detectedLocation) {
-        val customMapped = customClinics.map {
-            val type = ClinicType.fromCode(it.type)
-            ClinicItem(
-                id = "custom_${it.id}",
-                name = it.name,
-                type = type,
-                village = it.village,
-                distanceKm = it.distanceKm,
-                phone = it.phone,
-                open24Hours = it.open24Hours,
-                address = it.address.ifBlank { "${it.name}, ${it.village}" },
-                isCustom = true,
-                latitude = it.latitude,
-                longitude = it.longitude,
-                supportsTeleOrder = it.supportsTeleOrder || type == ClinicType.PHARMACY
+    val filteredDoctors = remember(approvedPartnerDoctors, currentCountry, villageQuery, detectedLocation, partnerCoordsMap.size) {
+        val q = villageQuery.trim().lowercase(Locale.US)
+        val area = detectedLocation?.areaName.orEmpty()
+        approvedPartnerDoctors
+            .filter { CountryMode.fromCode(it.country) == currentCountry && it.statusEnum == PartnerStatus.APPROVED }
+            .filter { d ->
+                q.isBlank() ||
+                    d.ownerName.lowercase(Locale.US).contains(q) ||
+                    d.speciality.lowercase(Locale.US).contains(q) ||
+                    d.qualification.lowercase(Locale.US).contains(q) ||
+                    d.city.lowercase(Locale.US).contains(q) ||
+                    d.address.lowercase(Locale.US).contains(q)
+            }
+            .map { d ->
+                val dist = PartnerDistanceHelper.distanceFrom(detectedLocation, partnerCoordsMap["dr_${d.id}"])
+                val cityHit = PartnerDistanceHelper.cityMatches(d.city, d.address, area)
+                Triple(d, dist, cityHit)
+            }
+            .sortedWith(
+                if (detectedLocation != null) {
+                    compareBy<Triple<PartnerDoctor, Double?, Boolean>> { it.second ?: Double.MAX_VALUE }
+                        .thenByDescending { it.third }
+                        .thenBy { it.first.ownerName }
+                } else {
+                    compareByDescending<Triple<PartnerDoctor, Double?, Boolean>> { it.third }
+                        .thenBy { it.first.city }
+                        .thenBy { it.first.ownerName }
+                }
+            )
+    }
+
+    val filteredStores = remember(approvedPartnerStores, currentCountry, villageQuery, detectedLocation, partnerCoordsMap.size) {
+        val q = villageQuery.trim().lowercase(Locale.US)
+        val area = detectedLocation?.areaName.orEmpty()
+        approvedPartnerStores
+            .filter { CountryMode.fromCode(it.country) == currentCountry && it.statusEnum == PartnerStatus.APPROVED }
+            .filter { s ->
+                q.isBlank() ||
+                    s.storeName.lowercase(Locale.US).contains(q) ||
+                    s.ownerName.lowercase(Locale.US).contains(q) ||
+                    s.city.lowercase(Locale.US).contains(q) ||
+                    s.address.lowercase(Locale.US).contains(q)
+            }
+            .map { s ->
+                val dist = PartnerDistanceHelper.distanceFrom(detectedLocation, partnerCoordsMap["ms_${s.id}"])
+                val cityHit = PartnerDistanceHelper.cityMatches(s.city, s.address, area)
+                Triple(s, dist, cityHit)
+            }
+            .sortedWith(
+                if (detectedLocation != null) {
+                    compareBy<Triple<PartnerMedicalStore, Double?, Boolean>> { it.second ?: Double.MAX_VALUE }
+                        .thenByDescending { it.third }
+                        .thenBy { it.first.storeName }
+                } else {
+                    compareByDescending<Triple<PartnerMedicalStore, Double?, Boolean>> { it.third }
+                        .thenBy { it.first.city }
+                        .thenBy { it.first.storeName }
+                }
+            )
+    }
+
+    val filteredLabs = remember(approvedPartnerLabs, currentCountry, villageQuery, detectedLocation, partnerCoordsMap.size) {
+        val q = villageQuery.trim().lowercase(Locale.US)
+        val area = detectedLocation?.areaName.orEmpty()
+        approvedPartnerLabs
+            .filter { CountryMode.fromCode(it.country) == currentCountry && it.statusEnum == PartnerStatus.APPROVED }
+            .filter { l ->
+                q.isBlank() ||
+                    l.centerName.lowercase(Locale.US).contains(q) ||
+                    l.ownerName.lowercase(Locale.US).contains(q) ||
+                    l.city.lowercase(Locale.US).contains(q) ||
+                    l.address.lowercase(Locale.US).contains(q) ||
+                    l.tests.any { t -> t.name.lowercase(Locale.US).contains(q) }
+            }
+            .map { l ->
+                val dist = PartnerDistanceHelper.distanceFrom(detectedLocation, partnerCoordsMap["dc_${l.id}"])
+                val cityHit = PartnerDistanceHelper.cityMatches(l.city, l.address, area)
+                Triple(l, dist, cityHit)
+            }
+            .sortedWith(
+                if (detectedLocation != null) {
+                    compareBy<Triple<PartnerDiagnosticCenter, Double?, Boolean>> { it.second ?: Double.MAX_VALUE }
+                        .thenByDescending { it.third }
+                        .thenBy { it.first.centerName }
+                } else {
+                    compareByDescending<Triple<PartnerDiagnosticCenter, Double?, Boolean>> { it.third }
+                        .thenBy { it.first.city }
+                        .thenBy { it.first.centerName }
+                }
+            )
+    }
+
+    // If user clicked a card, display the full Partner Profile Detail screen with BackHandler
+    selectedProfile?.let { profile ->
+        PartnerProfileDetailScreen(
+            profile = profile,
+            lang = language,
+            onBack = { selectedProfile = null },
+            onBookDoctorAppointment = { doc ->
+                selectedProfile = null
+                onBookPartnerDoctor(doc, false)
+            },
+            onBookDoctorVideo = { doc ->
+                selectedProfile = null
+                onBookPartnerDoctor(doc, true)
+            },
+            onOrderFromStore = { store ->
+                orderingStore = store
+            },
+            onBookDiagnosticTest = { lab ->
+                selectedProfile = null
+                onBookPartnerDiagnostic(lab)
+            }
+        )
+        orderingStore?.let { store ->
+            MedicalStoreOrderDialog(
+                store = store,
+                patientName = userName,
+                areaName = detectedLocation?.areaName.orEmpty().ifBlank { store.city },
+                medicinesSummary = medicinesSummary,
+                lang = language,
+                onDismiss = { orderingStore = null }
             )
         }
-        val combined = (cloudClinics + customMapped + liveNearbyPlaces + offlineDefaults + ClinicCatalog.DEMO_CLINICS)
-            .sortedByDescending { it.phone.isNotBlank() }
-            .distinctBy {
-                "${it.name.trim().lowercase()}_${it.village.trim().lowercase()}_${it.isLab}"
-            }
-        LocationUtils.resolveClinicsForLocation(
-            clinics = combined,
-            userLat = detectedLocation?.latitude,
-            userLng = detectedLocation?.longitude,
-            detectedAreaName = detectedLocation?.areaName.orEmpty(),
-            searchQuery = villageQuery,
-            filterMode = ClinicFilterMode.ALL
-        )
-    }
-
-    val hospitalCount = remember(allAreaClinics) {
-        allAreaClinics.count { !it.item.isLab && it.item.type != ClinicType.PHARMACY }
-    }
-    val pharmacyCount = remember(allAreaClinics) {
-        allAreaClinics.count { !it.item.isLab && it.item.type == ClinicType.PHARMACY }
-    }
-    val labCount = remember(allAreaClinics) {
-        allAreaClinics.count { it.item.isLab }
-    }
-
-    val resolvedClinics = remember(allAreaClinics, filterMode) {
-        when (filterMode) {
-            ClinicFilterMode.ALL -> allAreaClinics
-            ClinicFilterMode.HOSPITALS -> allAreaClinics.filter { !it.item.isLab && it.item.type != ClinicType.PHARMACY }
-            ClinicFilterMode.PHARMACIES -> allAreaClinics.filter { !it.item.isLab && it.item.type == ClinicType.PHARMACY }
-            ClinicFilterMode.LABS -> allAreaClinics.filter { it.item.isLab }
-        }
+        return
     }
 
     val mapAreaHint = detectedLocation?.areaName.orEmpty().ifBlank { villageQuery.trim() }
@@ -499,10 +688,20 @@ fun NearestClinicsScreen(
                                 },
                                 placeholder = {
                                     Text(
-                                        text = locText(language, en = "Search name or area", te = "పేరు లేదా ఊరు వెతకండి", hi = "नाम या क्षेत्र खोजें", ta = "பெயர் அல்லது ஊர் தேடவும்", kn = "ಹೆಸರು ಅಥವಾ ಪ್ರದೇಶ ಹುಡುಕಿ"),
+                                        text = pt(
+                                            language,
+                                            en = "Search doctor, speciality, store, test",
+                                            te = "డాక్టర్, స్పెషాలిటీ, స్టోర్, టెస్ట్ వెతకండి",
+                                            hi = "डॉक्टर, विशेषज्ञता, स्टोर, टेस्ट खोजें",
+                                            ta = "மருத்துவர், மருந்தகம், பரிசோதனை தேடுக",
+                                            kn = "ವೈದ್ಯರು, ಸ್ಟೋರ್, ಪರೀಕ್ಷೆ ಹುಡುಕಿ",
+                                            es = "Buscar médico, especialidad, farmacia, prueba"
+                                        ),
                                         fontFamily = fontFamily,
-                                        fontSize = 14.5.sp,
-                                        color = EmPalette.Muted
+                                        fontSize = 13.5.sp,
+                                        color = EmPalette.Muted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 singleLine = true,
@@ -543,24 +742,17 @@ fun NearestClinicsScreen(
                 }
             }
 
-            if (approvedPartnerStores.isNotEmpty()) {
-                item {
-                    Text(
-                        text = pt(language, "Verified VelaCare Medical Stores", "ధృవీకరించబడిన VelaCare మెడికల్ స్టోర్లు"),
-                        fontFamily = fontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = com.example.firebase.PartnerColors.DarkGreen,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-                items(approvedPartnerStores, key = { "partner_store_${it.id}" }) { store ->
-                    ApprovedMedicalStorePartnerCard(
-                        store = store,
-                        lang = language,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
+            // Top 3 Partner Tabs: Doctors | Medical Stores | Diagnostic Centers
+            item {
+                NearbyPartnerTabsRow(
+                    selectedTab = selectedPartnerTab,
+                    doctorCount = filteredDoctors.size,
+                    storeCount = filteredStores.size,
+                    labCount = filteredLabs.size,
+                    lang = language,
+                    onSelectTab = { selectedPartnerTab = it },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
 
             // 2. Compact Mint Location Detect Card
@@ -655,201 +847,42 @@ fun NearestClinicsScreen(
                 }
             }
 
-            // 3. Category Cards: Hospitals | Medical Stores | Diagnostics with real studio image icons
+            // Country Badge & Result Count
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ClinicCategoryCard(
-                        title = locText(
-                            language,
-                            en = "Hospitals",
-                            te = "ఆసుపత్రులు",
-                            hi = "अस्पताल",
-                            ta = "மருத்துவமனை",
-                            kn = "ಆಸ್ಪತ್ರೆ"
-                        ),
-                        imageRes = R.drawable.img_hospital_building_1797913271419,
-                        count = hospitalCount,
-                        selected = filterMode == ClinicFilterMode.HOSPITALS,
-                        unselectedColor = EmPalette.Mint,
+                    Text(
+                        text = currentCountry.labelPrimary,
                         fontFamily = fontFamily,
-                        onClick = {
-                            filterMode = if (filterMode == ClinicFilterMode.HOSPITALS) {
-                                ClinicFilterMode.ALL
-                            } else {
-                                ClinicFilterMode.HOSPITALS
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("clinic_filter_hospitals")
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = EmPalette.Deep
                     )
-                    ClinicCategoryCard(
-                        title = locText(
-                            language,
-                            en = "Medical Stores",
-                            te = "మెడికల్ స్టోర్స్",
-                            hi = "मेडिकल स्टोर",
-                            ta = "மருந்தகம்",
-                            kn = "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್"
-                        ),
-                        imageRes = R.drawable.img_medical_store_1797913271804,
-                        count = pharmacyCount,
-                        selected = filterMode == ClinicFilterMode.PHARMACIES,
-                        unselectedColor = EmPalette.CardCream,
-                        fontFamily = fontFamily,
-                        onClick = {
-                            filterMode = if (filterMode == ClinicFilterMode.PHARMACIES) {
-                                ClinicFilterMode.ALL
-                            } else {
-                                ClinicFilterMode.PHARMACIES
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("clinic_filter_pharmacies")
-                    )
-                    ClinicCategoryCard(
-                        title = locText(
-                            language,
-                            en = "Diagnostics",
-                            te = "డయాగ్నోస్టిక్స్",
-                            hi = "डायग्नोस्टिक्स",
-                            ta = "ஆய்வகம்",
-                            kn = "ಡಯಾಗ್ನೋಸ್ಟಿಕ್ಸ್"
-                        ),
-                        imageRes = R.drawable.img_diagnostic_lab_1797932969099,
-                        count = labCount,
-                        selected = filterMode == ClinicFilterMode.LABS,
-                        unselectedColor = EmPalette.CardPeach,
-                        fontFamily = fontFamily,
-                        onClick = {
-                            filterMode = if (filterMode == ClinicFilterMode.LABS) {
-                                ClinicFilterMode.ALL
-                            } else {
-                                ClinicFilterMode.LABS
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("clinic_filter_labs")
-                    )
-                }
-            }
-
-            // 4. Area Chips (Kothagudem, Palwancha, All Areas, etc.) + Results Count
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = locText(language, en = "Area", te = "ప్రాంతం", hi = "क्षेत्र", ta = "பகுதி", kn = "ಪ್ರದೇಶ"),
-                            fontFamily = fontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.5.sp,
-                            color = EmPalette.Muted
-                        )
-                        ClinicCatalog.BHADRADRI_AREA_CHIPS.forEach { chip ->
-                            val selected = if (chip.query.isBlank()) {
-                                villageQuery.isBlank()
-                            } else {
-                                villageQuery.equals(chip.query, ignoreCase = true)
-                            }
-                            Surface(
-                                onClick = { villageQuery = chip.query },
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (selected) EmPalette.Deep else EmPalette.White,
-                                border = BorderStroke(1.dp, if (selected) EmPalette.Deep else EmPalette.Border),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("area_chip_${chip.labelEn.lowercase()}")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    if (selected && chip.query.isNotBlank()) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.LocationOn,
-                                            contentDescription = null,
-                                            tint = EmPalette.White,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = if (chip.labelTe.isBlank()) {
-                                            locText(language, en = "All", te = "అన్నీ", hi = "सभी", ta = "அனைத்தும்", kn = "ಎಲ್ಲಾ")
-                                        } else {
-                                            pickLangPair(language, en = chip.labelEn, te = chip.labelTe)
-                                        },
-                                        fontFamily = fontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.5.sp,
-                                        color = if (selected) EmPalette.White else EmPalette.Ink
-                                    )
-                                }
-                            }
-                        }
+                    val activeCount = when (selectedPartnerTab) {
+                        NearbyPartnerTab.DOCTORS -> filteredDoctors.size
+                        NearbyPartnerTab.MEDICAL_STORES -> filteredStores.size
+                        NearbyPartnerTab.DIAGNOSTIC_CENTERS -> filteredLabs.size
                     }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val allSelected = filterMode == ClinicFilterMode.ALL
-                        Surface(
-                            onClick = { filterMode = ClinicFilterMode.ALL },
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (allSelected) EmPalette.Deep else EmPalette.White,
-                            border = BorderStroke(1.dp, if (allSelected) EmPalette.Deep else EmPalette.Border),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("clinic_filter_all")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.GridView,
-                                    contentDescription = null,
-                                    tint = if (allSelected) EmPalette.White else EmPalette.Primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "${locText(language, en = "All", te = "అన్నీ", hi = "सभी", ta = "அனைத்தும்", kn = "ಎಲ್ಲಾ")} (${allAreaClinics.size})",
-                                    fontFamily = fontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
-                                    color = if (allSelected) EmPalette.White else EmPalette.Ink,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = locText(language, en = "${resolvedClinics.size} results", te = "${resolvedClinics.size} ఫలితాలు", hi = "${resolvedClinics.size} परिणाम", ta = "${resolvedClinics.size} முடிவுகள்", kn = "${resolvedClinics.size} ಫಲಿತಾಂಶಗಳು"),
-                            fontFamily = fontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.5.sp,
-                            color = EmPalette.Primary
-                        )
-                    }
+                    Text(
+                        text = pt(
+                            language,
+                            en = "$activeCount verified partners",
+                            te = "$activeCount ధృవీకరించిన పార్ట్‌నర్స్",
+                            hi = "$activeCount सत्यापित पार्टनर्स",
+                            ta = "$activeCount சரிபார்க்கப்பட்ட கூட்டாளர்கள்",
+                            kn = "$activeCount ಪರಿಶೀಲಿತ ಪಾಲುದಾರರು",
+                            es = "$activeCount aliados verificados"
+                        ),
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp,
+                        color = EmPalette.Orange
+                    )
                 }
             }
 
@@ -981,85 +1014,81 @@ fun NearestClinicsScreen(
                 }
             }
 
-            // 5. White 20px Hospital / Medical Store / Lab Cards
-            if (resolvedClinics.isEmpty()) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = EmPalette.White,
-                        border = BorderStroke(1.dp, EmPalette.Border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = locText(language, en = "No places found in this area yet", te = "ఈ ప్రాంతంలో ఇంకా నమోదు కాలేదు", hi = "इस क्षेत्र में अभी कोई स्थान नहीं मिला", ta = "இந்த பகுதியில் இன்னும் பதிவு இல்லை", kn = "ಈ ಪ್ರದೇಶದಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಸ್ಥಳ ಇಲ್ಲ"),
-                                fontFamily = fontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = EmPalette.Deep
+            // 5. Real-time Firestore Approved Partners ONLY (no demo doctors/stores/centers)
+            when (selectedPartnerTab) {
+                NearbyPartnerTab.DOCTORS -> {
+                    if (filteredDoctors.isEmpty()) {
+                        item {
+                            NearbyPartnerEmptyState(
+                                lang = language,
+                                isLoading = !doctorsLoaded,
+                                isSignedOut = firebaseUid.isNullOrBlank(),
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                            Text(
-                                text = locText(language, en = "Tap the button below to add a hospital or medical store.", te = "క్రింది బటన్ నొక్కి కొత్త ఆసుపత్రి లేదా మెడికల్ స్టోర్ నమోదు చేయండి.", hi = "अस्पताल या मेडिकल स्टोर जोड़ने के लिए नीचे बटन दबाएँ।", ta = "புதிய மருத்துவமனை அல்லது மருந்தகம் சேர்க்க கீழே தட்டவும்.", kn = "ಹೊಸ ಆಸ್ಪತ್ರೆ ಅಥವಾ ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ಸೇರಿಸಲು ಕೆಳಗೆ ಒತ್ತಿರಿ."),
-                                fontFamily = fontFamily,
-                                fontSize = 13.sp,
-                                color = EmPalette.Muted,
-                                textAlign = TextAlign.Center
+                        }
+                    } else {
+                        items(filteredDoctors, key = { "approved_doc_${it.first.id}" }) { (doc, dist, _) ->
+                            NearbyDoctorPartnerCard(
+                                doctor = doc,
+                                distanceKm = dist,
+                                lang = language,
+                                onOpenProfile = { selectedProfile = SelectedPartnerProfile.Doctor(doc, dist) },
+                                onBookAppointment = { onBookPartnerDoctor(doc, false) },
+                                onVideoConsultancy = { onBookPartnerDoctor(doc, true) },
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
                 }
-            } else {
-                items(
-                    items = resolvedClinics,
-                    key = { "${it.item.id}_${it.item.name}_${it.item.village}" }
-                ) { resolved ->
-                    EmeraldClinicCard(
-                        resolved = resolved,
-                        language = language,
-                        onCall = {
-                            val target = resolved.item.phone.ifBlank { "108" }
-                            HealthSafetyUtils.dialPhone(context, target)
-                        },
-                        onMap = {
-                            val clinic = resolved.item
-                            val launched = NetworkUtils.openDirectionsIfOnline(
-                                context,
-                                "${clinic.name}, ${clinic.address}"
+
+                NearbyPartnerTab.MEDICAL_STORES -> {
+                    if (filteredStores.isEmpty()) {
+                        item {
+                            NearbyPartnerEmptyState(
+                                lang = language,
+                                isLoading = !storesLoaded,
+                                isSignedOut = firebaseUid.isNullOrBlank(),
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                            if (!launched) offlineAddressClinic = clinic
-                        },
-                        onTeleOrderWhatsApp = {
-                            val clinic = resolved.item
-                            RefillOrderHistory.recordOrder(
-                                context = context,
-                                storeName = clinic.name,
-                                storePhone = clinic.phone,
-                                village = clinic.village,
-                                medicinesSummary = medicinesSummary
+                        }
+                    } else {
+                        items(filteredStores, key = { "approved_store_${it.first.id}" }) { (store, dist, _) ->
+                            NearbyMedicalStorePartnerCard(
+                                store = store,
+                                distanceKm = dist,
+                                lang = language,
+                                onOpenProfile = { selectedProfile = SelectedPartnerProfile.MedicalStore(store, dist) },
+                                onOrderMedicines = { orderingStore = store },
+                                onCallStore = { dialApprovedPartner(context, store.mobile) },
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                            val msg = LocationUtils.buildTeleOrderMessage(
-                                storeName = clinic.name,
-                                patientName = userName,
-                                areaName = detectedLocation?.areaName.orEmpty().ifBlank { clinic.village },
-                                medicinesSummary = medicinesSummary
+                        }
+                    }
+                }
+
+                NearbyPartnerTab.DIAGNOSTIC_CENTERS -> {
+                    if (filteredLabs.isEmpty()) {
+                        item {
+                            NearbyPartnerEmptyState(
+                                lang = language,
+                                isLoading = !labsLoaded,
+                                isSignedOut = firebaseUid.isNullOrBlank(),
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                            HealthSafetyUtils.sendWhatsAppAlert(context, clinic.phone, msg)
-                        },
-                        onDeleteCustom = onDeleteCustomClinic,
-                        onDeleteCloud = onDeleteCloudClinic,
-                        onAddPhoneClick = { clinic ->
-                            phoneEditClinic = clinic
-                            phoneEditInput = clinic.phone
-                            phoneEditError = null
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                        }
+                    } else {
+                        items(filteredLabs, key = { "approved_lab_${it.first.id}" }) { (lab, dist, _) ->
+                            NearbyDiagnosticPartnerCard(
+                                lab = lab,
+                                distanceKm = dist,
+                                lang = language,
+                                onOpenProfile = { selectedProfile = SelectedPartnerProfile.DiagnosticCenter(lab, dist) },
+                                onBookTest = { onBookPartnerDiagnostic(lab) },
+                                onCallCenter = { dialApprovedPartner(context, lab.mobile) },
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1282,6 +1311,17 @@ fun NearestClinicsScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
+
+    orderingStore?.let { store ->
+        MedicalStoreOrderDialog(
+            store = store,
+            patientName = userName,
+            areaName = detectedLocation?.areaName.orEmpty().ifBlank { store.city },
+            medicinesSummary = medicinesSummary,
+            lang = language,
+            onDismiss = { orderingStore = null }
+        )
     }
 
     offlineAddressClinic?.let { clinic ->

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,8 +35,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.LocationOn
@@ -90,7 +87,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -108,105 +104,16 @@ import com.example.firebase.PartnerRepository
 import com.example.firebase.PartnerSecurityHelper
 import com.example.firebase.PartnerSubmissionResult
 import com.example.firebase.partnerCurrencySymbol
-import com.example.ui.sahayam.VelaCareLogo
-import com.example.ui.sahayam.VelaCareWordmark
-import com.example.ui.theme.JakartaFont
+import com.example.ui.sahayam.EmPalette
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
 import kotlinx.coroutines.launch
 
 /**
- * Exact 5-color palette requested for the Doctor Partner Registration screen:
- * dark green #0B4D2E, cream #FFFDF0, orange #F97316, light green #E8F5E9, white #FFFFFF.
+ * Doctor Partner Registration screen aligned 1:1 with VelaCare's locked app-wide
+ * theme (EmPalette), crystal-clear typography (partnerTextStyle matching Type.kt),
+ * and pure single-language copy across all 6 app languages (EN, TE, HI, TA, KN, ES).
  */
-private object DocRegPalette {
-    val DarkGreen = Color(0xFF0B4D2E)
-    val Cream = Color(0xFFFFFDF0)
-    val Orange = Color(0xFFF97316)
-    val LightGreen = Color(0xFFE8F5E9)
-    val White = Color(0xFFFFFFFF)
-    val SoftOrange = Orange.copy(alpha = 0.14f)
-    val SoftOrangeBorder = Orange.copy(alpha = 0.30f)
-    val Border = DarkGreen.copy(alpha = 0.16f)
-    val CardBorder = DarkGreen.copy(alpha = 0.12f)
-    val Muted = DarkGreen.copy(alpha = 0.65f)
-    val Placeholder = DarkGreen.copy(alpha = 0.44f)
-}
-
-private val QUALIFICATION_OPTIONS = listOf(
-    "MBBS",
-    "MBBS, MD (General)",
-    "MBBS, MD (Internal Medicine)",
-    "MBBS, MS",
-    "MBBS, DNB",
-    "MBBS, DM (Endocrinology)",
-    "MBBS, DM (Cardiology)",
-    "BDS, MDS",
-    "BAMS",
-    "BHMS",
-    "MD / DO"
-)
-
-private val SPECIALIZATION_OPTIONS = listOf(
-    "General Physician",
-    "Diabetologist",
-    "Cardiologist",
-    "Endocrinologist",
-    "Internal Medicine",
-    "Nephrologist",
-    "Neurologist",
-    "Pediatrician",
-    "Gynecologist",
-    "Dermatologist",
-    "Orthopedic"
-)
-
-private val EXPERIENCE_OPTIONS = listOf(
-    "1 Year", "2 Years", "3 Years", "5 Years", "8 Years",
-    "10 Years", "12 Years", "15 Years", "20+ Years"
-)
-
-private val MEDICAL_COUNCIL_OPTIONS = listOf(
-    "Andhra Pradesh Medical Council",
-    "Telangana State Medical Council",
-    "Maharashtra Medical Council",
-    "Karnataka Medical Council",
-    "Tamil Nadu Medical Council",
-    "Delhi Medical Council",
-    "National Medical Commission (NMC)",
-    "General Medical Council (UK)",
-    "State Medical Board (USA)",
-    "DHA / HAAD / MOH (UAE)",
-    "Provincial College (Canada)",
-    "AHPRA (Australia)"
-)
-
-private val CLINIC_DAYS_OPTIONS = listOf(
-    "Mon - Sat",
-    "Mon - Fri",
-    "Mon - Sun",
-    "Tue - Sun",
-    "Weekends Only"
-)
-
-private fun countryFlagEmoji(mode: CountryMode): String = when (mode) {
-    CountryMode.INDIA -> "🇮🇳"
-    CountryMode.USA -> "🇺🇸"
-    CountryMode.UK -> "🇬🇧"
-    CountryMode.UAE -> "🇦🇪"
-    CountryMode.CANADA -> "🇨🇦"
-    CountryMode.AUSTRALIA -> "🇦🇺"
-}
-
-private fun countryShortName(mode: CountryMode): String = when (mode) {
-    CountryMode.INDIA -> "India"
-    CountryMode.USA -> "USA"
-    CountryMode.UK -> "UK"
-    CountryMode.UAE -> "UAE"
-    CountryMode.CANADA -> "Canada"
-    CountryMode.AUSTRALIA -> "Australia"
-}
-
 @Composable
 fun DoctorPartnerRegistrationScreen(
     lang: AppLanguage,
@@ -220,7 +127,13 @@ fun DoctorPartnerRegistrationScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // Rule 15: ALL fields open EMPTY with placeholder text only (no demo values pre-filled).
+    val qualificationOptions = remember(lang) { doctorQualificationOptions(lang) }
+    val specializationOptions = remember(lang) { doctorSpecializationOptions(lang) }
+    val experienceOptions = remember(lang) { doctorExperienceOptions(lang) }
+    val councilOptions = remember(lang) { doctorCouncilOptions(lang) }
+    val daysOptions = remember(lang) { partnerDaysOptions(lang, includeWeekendsOnly = true, include247 = false) }
+
+    // ALL fields open EMPTY with localized placeholders only (no demo values pre-filled).
     var fullName by remember { mutableStateOf("") }
     var mobile by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -311,12 +224,44 @@ fun DoctorPartnerRegistrationScreen(
             }.onFailure { err ->
                 errorMsg = if (err is DuplicatePartnerFieldException) {
                     when (err.fieldKey) {
-                        "license" -> "A doctor is already registered with this license number."
-                        "mobile" -> "A partner is already registered with this mobile number."
-                        else -> "A partner is already registered with this email address."
+                        "license" -> pt(
+                            lang,
+                            "A doctor is already registered with this license number.",
+                            "ఈ లైసెన్స్ నంబర్‌తో డాక్టర్ ఇప్పటికే నమోదు అయ్యారు.",
+                            "इस लाइसेंस नंबर से एक डॉक्टर पहले ही पंजीकृत हैं।",
+                            "இந்த உரிம எண்ணுடன் மருத்துவர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார்.",
+                            "ಈ ಪರವಾನಗಿ ಸಂಖ್ಯೆಯೊಂದಿಗೆ ವೈದ್ಯರು ಈಗಾಗಲೇ ನೋಂದಾಯಿತರಾಗಿದ್ದಾರೆ.",
+                            "Ya existe un médico registrado con este número de licencia."
+                        )
+                        "mobile" -> pt(
+                            lang,
+                            "A partner is already registered with this mobile number.",
+                            "ఈ మొబైల్ నంబర్‌తో పార్ట్‌నర్ ఇప్పటికే నమోదు అయ్యారు.",
+                            "इस मोबाइल नंबर से एक पार्टनर पहले ही पंजीकृत हैं।",
+                            "இந்த மொபைல் எண்ணுடன் கூட்டாளர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார்.",
+                            "ಈ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ ಪಾಲುದಾರರು ಈಗಾಗಲೇ ನೋಂದಾಯಿತರಾಗಿದ್ದಾರೆ.",
+                            "Ya existe un socio registrado con este número móvil."
+                        )
+                        else -> pt(
+                            lang,
+                            "A partner is already registered with this email address.",
+                            "ఈ ఇమెయిల్ చిరునామాతో పార్ట్‌నర్ ఇప్పటికే నమోదు అయ్యారు.",
+                            "इस ईमेल पते से एक पार्टनर पहले ही पंजीकृत हैं।",
+                            "இந்த மின்னஞ்சல் முகவரியுடன் கூட்டாளர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார்.",
+                            "ಈ ಇಮೇಲ್ ವಿಳಾಸದೊಂದಿಗೆ ಪಾಲುದಾರರು ಈಗಾಗಲೇ ನೋಂದಾಯಿತರಾಗಿದ್ದಾರೆ.",
+                            "Ya existe un socio registrado con este correo electrónico."
+                        )
                     }
                 } else {
-                    err.message ?: "Submission failed. Please try again."
+                    err.message ?: pt(
+                        lang,
+                        "Submission failed. Please try again.",
+                        "సబ్మిట్ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+                        "सबमिट विफल रहा। कृपया पुनः प्रयास करें।",
+                        "சமர்ப்பிப்பு தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.",
+                        "ಸಲ್ಲಿಕೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+                        "El envío falló. Inténtalo de nuevo."
+                    )
                 }
             }
         }
@@ -328,56 +273,55 @@ fun DoctorPartnerRegistrationScreen(
 
         when {
             fullName.trim().length < 2 -> {
-                errorMsg = "Please enter your full name."
+                errorMsg = pt(lang, "Please enter your full name.", "దయచేసి మీ పూర్తి పేరు నమోదు చేయండి.", "कृपया अपना पूरा नाम दर्ज करें।", "உங்கள் முழுப் பெயரை உள்ளிடவும்.", "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.", "Ingresa tu nombre completo.")
                 return
             }
             mobile.trim().length < 6 -> {
-                errorMsg = "Please enter a valid mobile number."
+                errorMsg = pt(lang, "Please enter a valid mobile number.", "దయచేసి సరైన మొబైల్ నంబర్ నమోదు చేయండి.", "कृपया मान्य मोबाइल नंबर दर्ज करें।", "சரியான மொபைல் எண்ணை உள்ளிடவும்.", "ದಯವಿಟ್ಟು ಸರಿಯಾದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.", "Ingresa un número móvil válido.")
                 return
             }
             !email.trim().contains("@") || email.trim().length < 5 -> {
-                errorMsg = "Please enter a valid email address."
+                errorMsg = pt(lang, "Please enter a valid email address.", "దయచేసి సరైన ఇమెయిల్ చిరునామా నమోదు చేయండి.", "कृपया मान्य ईमेल पता दर्ज करें।", "சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.", "ದಯವಿಟ್ಟು ಸರಿಯಾದ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.", "Ingresa un correo electrónico válido.")
                 return
             }
             qualification.trim().isEmpty() -> {
-                errorMsg = "Please select your qualification."
+                errorMsg = pt(lang, "Please select your qualification.", "దయచేసి మీ అర్హతను ఎంచుకోండి.", "कृपया अपनी योग्यता चुनें।", "உங்கள் தகுதியைத் தேர்ந்தெடுக்கவும்.", "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಅರ್ಹತೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.", "Selecciona tu titulación.")
                 return
             }
             stateMedicalCouncil.trim().isEmpty() -> {
-                errorMsg = "Please select your State Medical Council."
+                errorMsg = pt(lang, "Please select your State Medical Council.", "దయచేసి మీ రాష్ట్ర మెడికల్ కౌన్సిల్ ఎంచుకోండి.", "कृपया अपनी राज्य मेडिकल काउंसिल चुनें।", "உங்கள் மாநில மருத்துவக் கவுன்சிலைத் தேர்ந்தெடுக்கவும்.", "ದಯವಿಟ್ಟು ನಿಮ್ಮ ರಾಜ್ಯ ವೈದ್ಯಕೀಯ ಮಂಡಳಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.", "Selecciona tu consejo médico.")
                 return
             }
             registrationNo.trim().length < 2 -> {
-                errorMsg = "Please enter your registration / license number."
+                errorMsg = pt(lang, "Please enter your registration / license number.", "దయచేసి మీ రిజిస్ట్రేషన్ / లైసెన్స్ నంబర్ నమోదు చేయండి.", "कृपया अपना पंजीकरण / लाइसेंस नंबर दर्ज करें।", "உங்கள் பதிவு / உரிம எண்ணை உள்ளிடவும்.", "ದಯವಿಟ್ಟು ನಿಮ್ಮ ನೋಂದಣಿ / ಪರವಾನಗಿ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.", "Ingresa tu número de licencia.")
                 return
             }
             city.trim().length < 2 -> {
-                errorMsg = "Please enter your city."
+                errorMsg = pt(lang, "Please enter your city.", "దయచేసి మీ నగరం పేరు నమోదు చేయండి.", "कृपया अपना शहर दर्ज करें।", "உங்கள் நகரத்தை உள்ளிடவும்.", "ದಯವಿಟ್ಟು ನಿಮ್ಮ ನಗರವನ್ನು ನಮೂದಿಸಿ.", "Ingresa tu ciudad.")
                 return
             }
             clinicAddress.trim().length < 4 -> {
-                errorMsg = "Please enter your full clinic address."
+                errorMsg = pt(lang, "Please enter your full clinic address.", "దయచేసి పూర్తి క్లినిక్ చిరునామా నమోదు చేయండి.", "कृपया पूरा क्लिनिक पता दर्ज करें।", "முழு மருத்துவமனை முகவரியை உள்ளிடவும்.", "ದಯವಿಟ್ಟು ಪೂರ್ಣ ಕ್ಲಿನಿಕ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.", "Ingresa la dirección completa de la clínica.")
                 return
             }
             clinicDays.trim().isEmpty() || clinicTimeRange.trim().isEmpty() -> {
-                errorMsg = "Please select clinic days and timings."
+                errorMsg = pt(lang, "Please select clinic days and timings.", "దయచేసి క్లినిక్ రోజులు మరియు సమయాలు నమోదు చేయండి.", "कृपया क्लिनिक के दिन और समय चुनें।", "மருத்துவமனை நாட்கள் மற்றும் நேரங்களைத் தேர்ந்தெடுக்கவும்.", "ದಯವಿಟ್ಟು ಕ್ಲಿನಿಕ್ ದಿನಗಳು ಮತ್ತು ಸಮಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.", "Selecciona los días y horarios de atención.")
                 return
             }
             consultationFee.trim().toDoubleOrNull() == null || consultationFee.trim().toDouble() < 0 -> {
-                errorMsg = "Please enter a valid consultation fee."
+                errorMsg = pt(lang, "Please enter a valid consultation fee.", "దయచేసి సరైన కన్సల్టేషన్ ఫీజు నమోదు చేయండి.", "कृपया मान्य परामर्श शुल्क दर्ज करें।", "சரியான ஆலோசனைக் கட்டணத்தை உள்ளிடவும்.", "ದಯವಿಟ್ಟು ಸರಿಯಾದ ಸಮಾಲೋಚನೆ ಶುಲ್ಕವನ್ನು ನಮೂದಿಸಿ.", "Ingresa una tarifa de consulta válida.")
                 return
             }
             localLicenseDocUri == null -> {
-                errorMsg = "Please upload your medical license / degree certificate."
+                errorMsg = pt(lang, "Please upload your medical license / degree certificate.", "దయచేసి మీ మెడికల్ లైసెన్స్ / డిగ్రీ సర్టిఫికేట్ అప్‌లోడ్ చేయండి.", "कृपया अपना मेडिकल लाइसेंस / डिग्री प्रमाणपत्र अपलोड करें।", "உங்கள் மருத்துவ உரிமம் / பட்டச் சான்றிதழைப் பதிவேற்றவும்.", "ದಯವಿಟ್ಟು ನಿಮ್ಮ ವೈದ್ಯಕೀಯ ಪರವಾನಗಿ / ಪದವಿ ಪ್ರಮಾಣಪತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.", "Sube tu licencia médica o certificado.")
                 return
             }
             !termsAccepted -> {
-                errorMsg = "Please agree to the VelaCare Partner Terms."
+                errorMsg = pt(lang, "Please agree to the partner terms.", "దయచేసి పార్ట్‌నర్ నిబంధనలను అంగీకరించండి.", "कृपया पार्टनर शर्तों से सहमत हों।", "கூட்டாளர் விதிமுறைகளை ஏற்கவும்.", "ದಯವಿಟ್ಟು ಪಾಲುದಾರ ನಿಯಮಗಳಿಗೆ ಒಪ್ಪಿರಿ.", "Acepta los términos para socios.")
                 return
             }
         }
 
-        // Sync live verification status from FirebaseAuth
         mobileVerified = mobileVerified || PartnerSecurityHelper.isPhoneCurrentlyVerified(mobile)
         emailVerified = emailVerified || PartnerSecurityHelper.isEmailCurrentlyVerified(email)
 
@@ -392,12 +336,13 @@ fun DoctorPartnerRegistrationScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DocRegPalette.Cream)
+            .background(EmPalette.MintBg)
             .navigationBarsPadding()
             .testTag("doctor_partner_registration_screen")
     ) {
-        // 1. Top row: round white back button | VelaCare logo + name + subtitle | round white help (?)
-        DoctorRegTopBar(
+        // 1. Unified app-quality top bar
+        PartnerRegistrationTopBar(
+            lang = lang,
             onBack = onBack,
             onHelp = { showHelpDialog = true }
         )
@@ -409,98 +354,42 @@ fun DoctorPartnerRegistrationScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 2. Heading row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Partner Registration",
-                        style = docTextStyle(28.sp, FontWeight.ExtraBold, DocRegPalette.DarkGreen, lineHeight = 33.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Canvas(modifier = Modifier.width(68.dp).height(5.dp)) {
-                        val swoosh = Path().apply {
-                            moveTo(0f, size.height * 0.72f)
-                            quadraticTo(size.width * 0.5f, 0f, size.width, size.height * 0.55f)
-                        }
-                        drawPath(
-                            path = swoosh,
-                            color = DocRegPalette.Orange,
-                            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Complete details\nfor quick approval",
-                    style = docTextStyle(12.sp, FontWeight.Medium, DocRegPalette.Muted, lineHeight = 16.sp, textAlign = TextAlign.End),
-                    maxLines = 2
-                )
-            }
+            // 2. Heading row matching PartnerJoinLanding crystal-clear typography
+            PartnerRegistrationHeadingRow(lang = lang)
 
-            // 3. White Selected Partner Type Card (rounded 20dp)
-            DoctorSelectedTypeCard()
+            // 3. White Selected Partner Type Card
+            DoctorSelectedTypeCard(lang = lang)
 
             // 4. Step Indicator Row
-            DoctorStepIndicatorRow()
+            PartnerRegistrationStepper(lang = lang)
 
             // 5. White Card: "Personal & Professional Details"
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = DocRegPalette.White,
-                border = BorderStroke(1.dp, DocRegPalette.CardBorder),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(DocRegPalette.LightGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = DocRegPalette.DarkGreen,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        Text(
-                            text = "Personal & Professional Details",
-                            style = docTextStyle(17.sp, FontWeight.Bold, DocRegPalette.DarkGreen, lineHeight = 21.sp),
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = DocRegPalette.SoftOrange
-                        ) {
-                            Text(
-                                text = "Step 1 of 1",
-                                style = docTextStyle(11.sp, FontWeight.Bold, DocRegPalette.Orange, lineHeight = 14.sp),
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
+                    PartnerSectionHeaderRow(
+                        icon = Icons.Outlined.Person,
+                        title = pt(
+                            lang,
+                            "Personal & Professional Details",
+                            "వ్యక్తిగత & వృత్తిపరమైన వివరాలు",
+                            "व्यक्तिगत और व्यावसायिक विवरण",
+                            "தனிப்பட்ட மற்றும் தொழில் விவரங்கள்",
+                            "ವೈಯಕ್ತಿಕ ಮತ್ತು ವೃತ್ತಿಪರ ವಿವರಗಳು",
+                            "Datos personales y profesionales"
+                        ),
+                        lang = lang,
+                        badgeText = pt(lang, "Step 1 of 1", "దశ 1 / 1", "चरण 1 / 1", "படி 1 / 1", "ಹಂತ 1 / 1", "Paso 1 de 1")
+                    )
 
-                    // Light green profile photo card
                     PartnerProfilePhotoCard(
                         localPhotoUri = localPhotoUri,
                         existingPhotoUrl = "",
@@ -511,30 +400,32 @@ fun DoctorPartnerRegistrationScreen(
                         onPhotoError = { photoError = it }
                     )
 
-                    // Row 1: Full Name* | Mobile Number* (strictly 2 columns on mobile, gap 12.dp)
+                    // Row 1: Full Name* | Mobile Number*
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CompactFormTextField(
-                            label = "Full Name",
+                            label = pt(lang, "Full Name", "పూర్తి పేరు", "पूरा नाम", "முழுப் பெயர்", "ಪೂರ್ಣ ಹೆಸರು", "Nombre completo"),
                             required = true,
                             value = fullName,
                             onValueChange = { fullName = it },
-                            placeholder = "Enter full name",
+                            placeholder = pt(lang, "Enter full name", "పూర్తి పేరు నమోదు", "पूरा नाम लिखें", "பெயரை உள்ளிடவும்", "ಹೆಸರು ನಮೂದಿಸಿ", "Ingresa nombre"),
+                            lang = lang,
                             trailingIcon = Icons.Outlined.Person,
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_full_name_input"
                         )
                         CompactFormTextField(
-                            label = "Mobile Number",
+                            label = pt(lang, "Mobile Number", "మొబైల్ నంబర్", "मोबाइल नंबर", "மொபைல் எண்", "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "Número móvil"),
                             required = true,
                             value = mobile,
                             onValueChange = {
                                 mobile = it
                                 mobileVerified = PartnerSecurityHelper.isPhoneCurrentlyVerified(it)
                             },
-                            placeholder = "+${country.dialCode} Mobile no.",
+                            placeholder = pt(lang, "+${country.dialCode} Mobile", "+${country.dialCode} నంబర్", "+${country.dialCode} नंबर", "+${country.dialCode} எண்", "+${country.dialCode} ಸಂಖ್ಯೆ", "+${country.dialCode} Móvil"),
+                            lang = lang,
                             keyboardType = KeyboardType.Phone,
                             trailingIcon = Icons.Outlined.Phone,
                             modifier = Modifier.weight(1f),
@@ -542,13 +433,13 @@ fun DoctorPartnerRegistrationScreen(
                         )
                     }
 
-                    // Row 2: Email Address* | Qualification* dropdown
+                    // Row 2: Email Address* | Qualification*
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CompactFormTextField(
-                            label = "Email Address",
+                            label = pt(lang, "Email Address", "ఇమెయిల్ చిరునామా", "ईमेल पता", "மின்னஞ்சல் முகவரி", "ಇಮೇಲ್ ವಿಳಾಸ", "Correo electrónico"),
                             required = true,
                             value = email,
                             onValueChange = {
@@ -556,44 +447,48 @@ fun DoctorPartnerRegistrationScreen(
                                 emailVerified = PartnerSecurityHelper.isEmailCurrentlyVerified(it)
                             },
                             placeholder = "name@email.com",
+                            lang = lang,
                             keyboardType = KeyboardType.Email,
                             trailingIcon = Icons.Outlined.Email,
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_email_input"
                         )
                         CompactDropdownField(
-                            label = "Qualification",
+                            label = pt(lang, "Qualification", "అర్హత", "योग्यता", "தகுதி", "ಅರ್ಹತೆ", "Titulación"),
                             required = true,
                             selectedValue = qualification,
-                            placeholder = "Select",
-                            options = QUALIFICATION_OPTIONS,
+                            placeholder = pt(lang, "Select", "ఎంచుకోండి", "चुनें", "தேர்வு", "ಆಯ್ಕೆ", "Elegir"),
+                            options = qualificationOptions,
+                            lang = lang,
                             onSelect = { qualification = it },
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_qualification_dropdown"
                         )
                     }
 
-                    // Row 3: Specialization dropdown | Years of Experience dropdown
+                    // Row 3: Specialization | Years of Experience
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CompactDropdownField(
-                            label = "Specialization",
+                            label = pt(lang, "Specialization", "ప్రత్యేకత", "विशेषज्ञता", "சிறப்புத் துறை", "ವಿಶೇಷತೆ", "Especialidad"),
                             required = false,
                             selectedValue = specialization,
-                            placeholder = "Select",
-                            options = SPECIALIZATION_OPTIONS,
+                            placeholder = pt(lang, "Select", "ఎంచుకోండి", "चुनें", "தேர்வு", "ಆಯ್ಕೆ", "Elegir"),
+                            options = specializationOptions,
+                            lang = lang,
                             onSelect = { specialization = it },
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_specialization_dropdown"
                         )
                         CompactDropdownField(
-                            label = "Years of Experience",
+                            label = pt(lang, "Experience", "అనుభవం", "अनुभव", "அனுபவம்", "ಅನುಭವ", "Experiencia"),
                             required = false,
                             selectedValue = yearsOfExperience,
-                            placeholder = "Select",
-                            options = EXPERIENCE_OPTIONS,
+                            placeholder = pt(lang, "Select", "ఎంచుకోండి", "चुनें", "தேர்வு", "ಆಯ್ಕೆ", "Elegir"),
+                            options = experienceOptions,
+                            lang = lang,
                             onSelect = { yearsOfExperience = it },
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_experience_dropdown"
@@ -605,48 +500,29 @@ fun DoctorPartnerRegistrationScreen(
             // 6. White Card: "Clinic & License Information"
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = DocRegPalette.White,
-                border = BorderStroke(1.dp, DocRegPalette.CardBorder),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(DocRegPalette.LightGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = null,
-                                tint = DocRegPalette.DarkGreen,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        Text(
-                            text = "Clinic & License Information",
-                            style = docTextStyle(17.sp, FontWeight.Bold, DocRegPalette.DarkGreen, lineHeight = 21.sp),
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = DocRegPalette.DarkGreen,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    PartnerSectionHeaderRow(
+                        icon = Icons.Outlined.Shield,
+                        title = pt(
+                            lang,
+                            "Clinic & License Information",
+                            "క్లినిక్ & లైసెన్స్ వివరాలు",
+                            "क्लिनिक और लाइसेंस विवरण",
+                            "மருத்துவமனை & உரிம விவரங்கள்",
+                            "ಕ್ಲಿನಿಕ್ ಮತ್ತು ಪರವಾನಗಿ ವಿವರಗಳು",
+                            "Clínica y licencia"
+                        ),
+                        lang = lang,
+                        showTrailingCheck = true
+                    )
 
                     // Row 1: State Medical Council* | Registration / License No.*
                     Row(
@@ -654,68 +530,85 @@ fun DoctorPartnerRegistrationScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CompactDropdownField(
-                            label = "State Medical Council",
+                            label = pt(lang, "Medical Council", "మెడికల్ కౌన్సిల్", "मेडिकल काउंसिल", "மருத்துவக் கவுன்சில்", "ಮೆಡಿಕಲ್ ಕೌನ್ಸಿಲ್", "Consejo médico"),
                             required = true,
                             selectedValue = stateMedicalCouncil,
-                            placeholder = "Select council",
-                            options = MEDICAL_COUNCIL_OPTIONS,
+                            placeholder = pt(lang, "Select council", "కౌన్సిల్ ఎంచుకోండి", "काउंसिल चुनें", "தேர்வு செய்க", "ಮಂಡಳಿ ಆಯ್ಕೆ", "Elegir consejo"),
+                            options = councilOptions,
+                            lang = lang,
                             onSelect = { stateMedicalCouncil = it },
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_council_dropdown"
                         )
                         CompactFormTextField(
-                            label = "Registration / License No.",
+                            label = pt(lang, "License No.", "లైసెన్స్ నం.", "लाइसेंस नं.", "உரிம எண்", "ಪರವಾನಗಿ ಸಂ.", "N.º licencia"),
                             required = true,
                             value = registrationNo,
                             onValueChange = { registrationNo = it },
-                            placeholder = "License number",
+                            placeholder = pt(lang, "License number", "లైసెన్స్ నంబర్", "लाइसेंस नंबर", "உரிம எண்", "ಪರವಾನಗಿ ಸಂಖ್ಯೆ", "Número licencia"),
+                            lang = lang,
                             trailingIcon = Icons.Outlined.Description,
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_license_input"
                         )
                     }
 
-                    // Row 2: Country* dropdown with flag | City*
+                    // Row 2: Country* | City*
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CompactCountryDropdownField(
                             selectedCountry = country,
+                            lang = lang,
                             onSelectCountry = { country = it },
                             modifier = Modifier.weight(1f)
                         )
                         CompactFormTextField(
-                            label = "City",
+                            label = pt(lang, "City", "నగరం", "शहर", "நகரம்", "ನಗರ", "Ciudad"),
                             required = true,
                             value = city,
                             onValueChange = { city = it },
-                            placeholder = "Enter city",
+                            placeholder = pt(lang, "Enter city", "నగరం పేరు", "शहर का नाम", "நகரம் உள்ளிடவும்", "ನಗರದ ಹೆಸರು", "Ingresa ciudad"),
+                            lang = lang,
                             trailingIcon = Icons.Outlined.LocationOn,
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_city_input"
                         )
                     }
 
-                    // Row 3: Clinic Address* full width big text box
+                    // Row 3: Clinic Address*
                     CompactFormTextField(
-                        label = "Clinic Address",
+                        label = pt(lang, "Clinic Address", "క్లినిక్ చిరునామా", "क्लिनिक का पता", "மருத்துவமனை முகவரி", "ಕ್ಲಿನಿಕ್ ವಿಳಾಸ", "Dirección de clínica"),
                         required = true,
                         value = clinicAddress,
                         onValueChange = { clinicAddress = it },
-                        placeholder = "Enter clinic street, area & postal code",
+                        placeholder = pt(
+                            lang,
+                            "Enter clinic street, area & postal code",
+                            "వీధి, ప్రాంతం & పోస్టల్ కోడ్ నమోదు చేయండి",
+                            "गली, क्षेत्र और पिन कोड दर्ज करें",
+                            "தெரு, பகுதி மற்றும் அஞ்சல் குறியீடு",
+                            "ರಸ್ತೆ, ಪ್ರದೇಶ ಮತ್ತು ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ",
+                            "Calle, zona y código postal"
+                        ),
+                        lang = lang,
                         singleLine = false,
                         minHeightDp = 64,
                         trailingIcon = Icons.Outlined.LocationOn,
                         testTag = "doctor_address_input"
                     )
 
-                    // Row 4: Clinic Timings* with day dropdown and time range
+                    // Row 4: Clinic Timings*
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        RequiredLabelText(label = "Clinic Timings", required = true)
+                        RequiredLabelText(
+                            label = pt(lang, "Clinic Timings", "క్లినిక్ సమయాలు", "क्लिनिक का समय", "மருத்துவமனை நேரம்", "ಕ್ಲಿನಿಕ್ ಸಮಯ", "Horario de clínica"),
+                            required = true,
+                            lang = lang
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -723,9 +616,10 @@ fun DoctorPartnerRegistrationScreen(
                         ) {
                             CompactInlineDropdownBox(
                                 selectedValue = clinicDays,
-                                placeholder = "Mon - Sat",
-                                options = CLINIC_DAYS_OPTIONS,
+                                placeholder = pt(lang, "Days", "రోజులు", "दिन", "நாட்கள்", "ದಿನಗಳು", "Días"),
+                                options = daysOptions,
                                 leadingIcon = Icons.Outlined.Schedule,
+                                lang = lang,
                                 onSelect = { clinicDays = it },
                                 modifier = Modifier.weight(0.45f),
                                 testTag = "doctor_days_dropdown"
@@ -736,6 +630,7 @@ fun DoctorPartnerRegistrationScreen(
                                 placeholder = "10:00 AM - 8:00 PM",
                                 leadingIcon = Icons.Outlined.Schedule,
                                 trailingIcon = Icons.Outlined.Schedule,
+                                lang = lang,
                                 modifier = Modifier.weight(0.55f),
                                 testTag = "doctor_timings_input"
                             )
@@ -748,22 +643,40 @@ fun DoctorPartnerRegistrationScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CompactFormTextField(
-                            label = "Consultation Fee (${currencySymbol.trim()})",
+                            label = pt(
+                                lang,
+                                "Consultation Fee (${currencySymbol.trim()})",
+                                "సంప్రదింపు ఫీజు (${currencySymbol.trim()})",
+                                "परामर्श शुल्क (${currencySymbol.trim()})",
+                                "ஆலோசனைக் கட்டணம் (${currencySymbol.trim()})",
+                                "ಸಮಾಲೋಚನೆ ಶುಲ್ಕ (${currencySymbol.trim()})",
+                                "Tarifa consulta (${currencySymbol.trim()})"
+                            ),
                             required = true,
                             value = consultationFee,
                             onValueChange = { consultationFee = it.filter { ch -> ch.isDigit() || ch == '.' } },
                             placeholder = "${currencySymbol}0",
+                            lang = lang,
                             keyboardType = KeyboardType.Decimal,
                             trailingTextBadge = currencySymbol.trim(),
                             modifier = Modifier.weight(1f),
                             testTag = "doctor_consultation_fee_input"
                         )
                         CompactFormTextField(
-                            label = "Follow-up Fee (${currencySymbol.trim()})",
+                            label = pt(
+                                lang,
+                                "Follow-up Fee (${currencySymbol.trim()})",
+                                "ఫాలో-అప్ ఫీజు (${currencySymbol.trim()})",
+                                "फॉलो-अप शुल्क (${currencySymbol.trim()})",
+                                "மறுபரிசீலனைக் கட்டணம் (${currencySymbol.trim()})",
+                                "ಮರುಪರಿಶೀಲನೆ ಶುಲ್ಕ (${currencySymbol.trim()})",
+                                "Tarifa seguimiento (${currencySymbol.trim()})"
+                            ),
                             required = false,
                             value = followUpFee,
                             onValueChange = { followUpFee = it.filter { ch -> ch.isDigit() || ch == '.' } },
                             placeholder = "${currencySymbol}0",
+                            lang = lang,
                             keyboardType = KeyboardType.Decimal,
                             trailingTextBadge = currencySymbol.trim(),
                             modifier = Modifier.weight(1f),
@@ -771,38 +684,16 @@ fun DoctorPartnerRegistrationScreen(
                         )
                     }
 
-                    // Light green verification strip
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = DocRegPalette.LightGreen,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.VerifiedUser,
-                                contentDescription = null,
-                                tint = DocRegPalette.DarkGreen,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Your license will be verified by our admin team before approval.",
-                                style = docTextStyle(12.sp, FontWeight.Medium, DocRegPalette.DarkGreen, lineHeight = 16.sp)
-                            )
-                        }
-                    }
+                    // Verification banner matching app's EmPalette.Mint
+                    PartnerLicenseVerificationBanner(lang = lang)
                 }
             }
 
-            // 7. White card row: Upload Documents
+            // 7. Upload Documents card
             DoctorUploadDocumentsCard(
                 selectedFileName = licenseDocName,
                 docError = licenseDocError,
+                lang = lang,
                 onDocumentSelected = { uri, name, mime ->
                     localLicenseDocUri = uri
                     licenseDocName = name
@@ -817,7 +708,7 @@ fun DoctorPartnerRegistrationScreen(
                 onError = { licenseDocError = it }
             )
 
-            // 8. Terms checkbox row
+            // 8. Terms checkbox row (pure single-language per selected locale)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -829,27 +720,47 @@ fun DoctorPartnerRegistrationScreen(
                     checked = termsAccepted,
                     onCheckedChange = { termsAccepted = it },
                     colors = CheckboxDefaults.colors(
-                        checkedColor = DocRegPalette.DarkGreen,
-                        uncheckedColor = DocRegPalette.DarkGreen.copy(alpha = 0.55f),
-                        checkmarkColor = DocRegPalette.White
+                        checkedColor = EmPalette.Deep,
+                        uncheckedColor = EmPalette.Muted,
+                        checkmarkColor = EmPalette.White
                     ),
                     modifier = Modifier.testTag("doctor_terms_checkbox")
                 )
                 Text(
                     text = buildAnnotatedString {
-                        append("I agree to the VelaCare ")
+                        append(pt(lang, "I agree to the ", "నేను ", "मैं ", "நான் ", "ನಾನು ", "Acepto los "))
                         withStyle(
                             SpanStyle(
-                                color = DocRegPalette.DarkGreen,
+                                color = EmPalette.Deep,
                                 fontWeight = FontWeight.Bold,
                                 textDecoration = TextDecoration.Underline
                             )
                         ) {
-                            append("Partner Terms")
+                            append(
+                                pt(
+                                    lang,
+                                    "VelaCare Partner Terms",
+                                    "VelaCare పార్ట్‌నర్ నిబంధనలకు",
+                                    "VelaCare पार्टनर शर्तों",
+                                    "VelaCare கூட்டாளர் விதிமுறைகளை",
+                                    "VelaCare ಪಾಲುದಾರ ನಿಯಮಗಳಿಗೆ",
+                                    "Términos de VelaCare"
+                                )
+                            )
                         }
-                        append(" & verify that the details provided are correct.")
+                        append(
+                            pt(
+                                lang,
+                                " and confirm my details are correct.",
+                                " అంగీకరిస్తున్నాను & ఇచ్చిన వివరాలు సరైనవే.",
+                                " से सहमत हूँ और विवरण सही हैं।",
+                                " ஏற்கிறேன், விவரங்கள் சரியானவை.",
+                                " ಒಪ್ಪುತ್ತೇನೆ ಮತ್ತು ವಿವರಗಳು ಸರಿಯಾಗಿವೆ.",
+                                " y confirmo que mis datos son correctos."
+                            )
+                        )
                     },
-                    style = docTextStyle(12.5.sp, FontWeight.Medium, DocRegPalette.DarkGreen, lineHeight = 17.sp),
+                    style = partnerTextStyle(lang, 12.5.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 18.sp),
                     modifier = Modifier
                         .weight(1f)
                         .clickable { showTermsDialog = true }
@@ -859,28 +770,28 @@ fun DoctorPartnerRegistrationScreen(
             if (!errorMsg.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = DocRegPalette.SoftOrange,
-                    border = BorderStroke(1.dp, DocRegPalette.Orange),
+                    color = EmPalette.CardPeach,
+                    border = BorderStroke(1.dp, EmPalette.Orange),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = errorMsg.orEmpty(),
-                        style = docTextStyle(12.5.sp, FontWeight.Bold, DocRegPalette.DarkGreen, lineHeight = 17.sp),
+                        style = partnerTextStyle(lang, 13.sp, FontWeight.Bold, EmPalette.Ink, lineHeight = 18.sp),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                     )
                 }
             }
 
-            // 9. Full-width orange Submit for Approval button (rounded 16dp)
+            // 9. Full-width orange Submit for Approval button
             Button(
                 onClick = { onSubmitClick() },
                 enabled = !isSubmitting,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = DocRegPalette.Orange,
-                    contentColor = DocRegPalette.White,
-                    disabledContainerColor = DocRegPalette.Orange.copy(alpha = 0.55f),
-                    disabledContentColor = DocRegPalette.White
+                    containerColor = EmPalette.Orange,
+                    contentColor = EmPalette.White,
+                    disabledContainerColor = EmPalette.Orange.copy(alpha = 0.55f),
+                    disabledContentColor = EmPalette.White
                 ),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
                 modifier = Modifier
@@ -890,35 +801,43 @@ fun DoctorPartnerRegistrationScreen(
             ) {
                 if (isSubmitting) {
                     CircularProgressIndicator(
-                        color = DocRegPalette.White,
+                        color = EmPalette.White,
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = "Submit for Approval",
-                    style = docTextStyle(16.sp, FontWeight.Bold, DocRegPalette.White, lineHeight = 20.sp)
+                    text = pt(
+                        lang,
+                        "Submit for Approval",
+                        "ఆమోదం కోసం సమర్పించండి",
+                        "स्वीकृति हेतु सबमिट करें",
+                        "ஒப்புதலுக்குச் சமர்ப்பிக்கவும்",
+                        "ಅನುಮೋದನೆಗಾಗಿ ಸಲ್ಲಿಸಿ",
+                        "Enviar para aprobación"
+                    ),
+                    style = partnerTextStyle(lang, 16.sp, FontWeight.Bold, EmPalette.White, lineHeight = 21.sp)
                 )
                 if (!isSubmitting) {
                     Spacer(modifier = Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
                             .size(26.dp)
-                            .background(DocRegPalette.White.copy(alpha = 0.24f), CircleShape),
+                            .background(EmPalette.White.copy(alpha = 0.24f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
-                            tint = DocRegPalette.White,
+                            tint = EmPalette.White,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                 }
             }
 
-            // 10. Small centered footer text
+            // 10. Footer
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -929,13 +848,21 @@ fun DoctorPartnerRegistrationScreen(
                 Icon(
                     imageVector = Icons.Rounded.VerifiedUser,
                     contentDescription = null,
-                    tint = DocRegPalette.DarkGreen,
+                    tint = EmPalette.Deep,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Admin approval required • Usually within 24-48 hours",
-                    style = docTextStyle(12.sp, FontWeight.Medium, DocRegPalette.Muted, lineHeight = 16.sp),
+                    text = pt(
+                        lang,
+                        "Admin approval required • Usually within 24-48 hours",
+                        "అడ్మిన్ ఆమోదం అవసరం • సాధారణంగా 24-48 గంటల్లో",
+                        "एडमिन स्वीकृति आवश्यक • प्रायः 24-48 घंटे में",
+                        "நிர்வாக ஒப்புதல் தேவை • பொதுவாக 24-48 மணிநேரம்",
+                        "ಆಡ್ಮಿನ್ ಅನುಮೋದನೆ ಅಗತ್ಯ • ಸಾಮಾನ್ಯವಾಗಿ 24-48 ಗಂಟೆ",
+                        "Aprobación admin requerida • Normalmente 24-48 horas"
+                    ),
+                    style = partnerTextStyle(lang, 12.sp, FontWeight.Medium, EmPalette.Muted, lineHeight = 16.sp),
                     textAlign = TextAlign.Center
                 )
             }
@@ -949,14 +876,25 @@ fun DoctorPartnerRegistrationScreen(
     if (showTermsDialog) {
         AlertDialog(
             onDismissRequest = { showTermsDialog = false },
-            containerColor = DocRegPalette.White,
+            containerColor = EmPalette.White,
             title = {
-                Text("VelaCare Partner Terms", style = docTextStyle(17.sp, FontWeight.Bold, DocRegPalette.DarkGreen))
+                Text(
+                    pt(lang, "VelaCare Partner Terms", "VelaCare పార్ట్‌నర్ నిబంధనలు", "VelaCare पार्टनर शर्तें", "VelaCare கூட்டாளர் விதிகள்", "VelaCare ಪಾಲುದಾರ ನಿಯಮಗಳು", "Términos de VelaCare"),
+                    style = partnerTextStyle(lang, 17.sp, FontWeight.Bold, EmPalette.Deep)
+                )
             },
             text = {
                 Text(
-                    text = "I confirm that all personal details, medical qualifications, license numbers, clinic timings, and consultation fees provided are accurate and genuine. I understand that VelaCare will verify my license before activating my listing.",
-                    style = docTextStyle(13.5.sp, FontWeight.Medium, DocRegPalette.DarkGreen, lineHeight = 20.sp)
+                    text = pt(
+                        lang,
+                        "I confirm that all personal details, medical qualifications, license numbers, clinic timings, and consultation fees provided are accurate and genuine. I understand that VelaCare will verify my license before activating my listing.",
+                        "నేను ఇచ్చిన వ్యక్తిగత వివరాలు, వైద్య అర్హతలు, లైసెన్స్ నంబర్, క్లినిక్ సమయాలు మరియు ఫీజులు నిజమైనవి అని ధృవీకరిస్తున్నాను. ఆమోదానికి ముందు VelaCare నా లైసెన్స్‌ను పరిశీలిస్తుంది.",
+                        "मैं पुष्टि करता हूँ कि दिए गए सभी व्यक्तिगत विवरण, योग्यता, लाइसेंस नंबर, समय और शुल्क सही हैं। सक्रिय करने से पहले VelaCare लाइसेंस की जांच करेगा।",
+                        "நான் அளித்த விவரங்கள், தகுதிகள், உரிம எண், நேரம் மற்றும் கட்டணம் சரியானவை என உறுதிப்படுத்துகிறேன். செயல்பாட்டிற்கு முன் VelaCare உரிமத்தைச் சரிபார்க்கும்.",
+                        "ನಾನು ನೀಡಿದ ವಿವರಗಳು, ಅರ್ಹತೆ, ಪರವಾನಗಿ ಸಂಖ್ಯೆ, ಸಮಯ ಮತ್ತು ಶುಲ್ಕಗಳು ನಿಜವೆಂದು ದೃಢೀಕರಿಸುತ್ತೇನೆ. ಸಕ್ರಿಯಗೊಳಿಸುವ ಮೊದಲು VelaCare ಪರವಾನಗಿ ಪರಿಶೀಲಿಸುತ್ತದೆ.",
+                        "Confirmo que todos mis datos, titulación, número de licencia, horarios y tarifas son reales. VelaCare verificará mi licencia antes de activar el perfil."
+                    ),
+                    style = partnerTextStyle(lang, 13.5.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 20.sp)
                 )
             },
             confirmButton = {
@@ -966,14 +904,20 @@ fun DoctorPartnerRegistrationScreen(
                         showTermsDialog = false
                     },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = DocRegPalette.DarkGreen)
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep)
                 ) {
-                    Text("I Agree", style = docTextStyle(13.5.sp, FontWeight.Bold, DocRegPalette.White))
+                    Text(
+                        pt(lang, "I Agree", "అంగీకరిస్తున్నాను", "सहमत हूँ", "ஒப்புக்கொள்கிறேன்", "ಒಪ್ಪುತ್ತೇನೆ", "Acepto"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.White)
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTermsDialog = false }) {
-                    Text("Close", style = docTextStyle(13.5.sp, FontWeight.Bold, DocRegPalette.DarkGreen))
+                    Text(
+                        pt(lang, "Close", "మూసివేయి", "बंद करें", "மூடு", "ಮುಚ್ಚಿ", "Cerrar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.Deep)
+                    )
                 }
             }
         )
@@ -982,11 +926,11 @@ fun DoctorPartnerRegistrationScreen(
     if (showVerifyDialog) {
         AlertDialog(
             onDismissRequest = { showVerifyDialog = false },
-            containerColor = DocRegPalette.White,
+            containerColor = EmPalette.White,
             title = {
                 Text(
-                    text = "Quick Identity Verification",
-                    style = docTextStyle(17.sp, FontWeight.Bold, DocRegPalette.DarkGreen)
+                    text = pt(lang, "Quick Identity Verification", "గుర్తింపు ధృవీకరణ", "पहचान सत्यापन", "அடையாளச் சரிபார்ப்பு", "ಗುರುತು ಪರಿಶೀಲನೆ", "Verificación de identidad"),
+                    style = partnerTextStyle(lang, 17.sp, FontWeight.Bold, EmPalette.Deep)
                 )
             },
             text = {
@@ -995,8 +939,16 @@ fun DoctorPartnerRegistrationScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Before saving your application to VelaCare, please verify your mobile number and email address.",
-                        style = docTextStyle(12.5.sp, FontWeight.Medium, DocRegPalette.Muted, lineHeight = 18.sp)
+                        text = pt(
+                            lang,
+                            "Before saving your application, please verify your mobile number and email address.",
+                            "మీ దరఖాస్తును సేవ్ చేయడానికి ముందు మొబైల్ నంబర్ మరియు ఇమెయిల్ ధృవీకరించండి.",
+                            "आवेदन सहेजने से पहले कृपया मोबाइल नंबर और ईमेल सत्यापित करें।",
+                            "விண்ணப்பத்தைச் சேமிக்கும் முன் மொபைல் மற்றும் மின்னஞ்சலைச் சரிபார்க்கவும்.",
+                            "ಅರ್ಜಿ ಉಳಿಸುವ ಮೊದಲು ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ.",
+                            "Antes de guardar tu solicitud, verifica tu móvil y correo."
+                        ),
+                        style = partnerTextStyle(lang, 12.5.sp, FontWeight.Medium, EmPalette.Muted, lineHeight = 18.sp)
                     )
                     PartnerMobileOtpSection(
                         mobile = mobile,
@@ -1020,119 +972,44 @@ fun DoctorPartnerRegistrationScreen(
                             showVerifyDialog = false
                             executeFirestoreSave()
                         } else {
-                            Toast.makeText(context, "Complete both OTP and email verification.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                pt(lang, "Complete both OTP and email verification.", "OTP మరియు ఇమెయిల్ ధృవీకరణ పూర్తి చేయండి.", "OTP और ईमेल सत्यापन पूरा करें।", "OTP மற்றும் மின்னஞ்சல் சரிபார்ப்பை முடிக்கவும்.", "OTP ಮತ್ತು ಇಮೇಲ್ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳಿಸಿ.", "Completa la verificación OTP y correo."),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     },
                     enabled = mobileVerified && emailVerified,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = DocRegPalette.Orange,
-                        disabledContainerColor = DocRegPalette.Orange.copy(alpha = 0.4f)
+                        containerColor = EmPalette.Orange,
+                        disabledContainerColor = EmPalette.Orange.copy(alpha = 0.4f)
                     )
                 ) {
-                    Text("Complete & Submit", style = docTextStyle(13.5.sp, FontWeight.Bold, DocRegPalette.White))
+                    Text(
+                        pt(lang, "Complete & Submit", "సబ్మిట్ చేయండి", "पूरा करें और भेजें", "சமர்ப்பிக்கவும்", "ಸಲ್ಲಿಸಿ", "Enviar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.White)
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showVerifyDialog = false }) {
-                    Text("Cancel", style = docTextStyle(13.5.sp, FontWeight.Bold, DocRegPalette.DarkGreen))
+                    Text(
+                        pt(lang, "Cancel", "రద్దు", "रद्द करें", "ரத்து", "ರದ್ದು", "Cancelar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.Deep)
+                    )
                 }
             }
         )
     }
 }
 
-private fun docTextStyle(
-    size: androidx.compose.ui.unit.TextUnit,
-    weight: FontWeight,
-    color: Color,
-    lineHeight: androidx.compose.ui.unit.TextUnit = size * 1.25f,
-    textAlign: TextAlign = TextAlign.Unspecified
-): TextStyle = TextStyle(
-    fontFamily = JakartaFont,
-    fontSize = size,
-    fontWeight = weight,
-    color = color,
-    lineHeight = lineHeight,
-    textAlign = textAlign
-)
-
 @Composable
-private fun DoctorRegTopBar(
-    onBack: () -> Unit,
-    onHelp: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(DocRegPalette.Cream)
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Surface(
-            onClick = onBack,
-            shape = CircleShape,
-            color = DocRegPalette.White,
-            shadowElevation = 2.dp,
-            border = BorderStroke(1.dp, DocRegPalette.CardBorder),
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("doctor_reg_back_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = "Back",
-                    tint = DocRegPalette.DarkGreen,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                VelaCareLogo(size = 36.dp, showBorder = true)
-                VelaCareWordmark(fontSize = 23.sp, onDark = false)
-            }
-            Text(
-                text = "SUGAR • BP • TABLETS",
-                style = docTextStyle(11.sp, FontWeight.Bold, DocRegPalette.Muted, lineHeight = 14.sp)
-            )
-        }
-
-        Surface(
-            onClick = onHelp,
-            shape = CircleShape,
-            color = DocRegPalette.White,
-            shadowElevation = 2.dp,
-            border = BorderStroke(1.dp, DocRegPalette.CardBorder),
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("doctor_reg_help_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                    contentDescription = "Help",
-                    tint = DocRegPalette.DarkGreen,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DoctorSelectedTypeCard() {
+private fun DoctorSelectedTypeCard(lang: AppLanguage) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = DocRegPalette.White,
-        border = BorderStroke(1.dp, DocRegPalette.CardBorder),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1143,12 +1020,12 @@ private fun DoctorSelectedTypeCard() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Light green rounded square with crisp outlined doctor & stethoscope vector icon
             Box(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(DocRegPalette.LightGreen),
+                    .background(EmPalette.Mint)
+                    .border(1.dp, EmPalette.Border, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 DoctorVectorIllustration(modifier = Modifier.size(46.dp))
@@ -1160,11 +1037,19 @@ private fun DoctorSelectedTypeCard() {
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = DocRegPalette.SoftOrange
+                    color = EmPalette.CardPeach
                 ) {
                     Text(
-                        text = "SELECTED PARTNER TYPE",
-                        style = docTextStyle(11.sp, FontWeight.ExtraBold, DocRegPalette.Orange, lineHeight = 13.sp),
+                        text = pt(
+                            lang,
+                            "SELECTED PARTNER TYPE",
+                            "ఎంచుకున్న పార్ట్‌నర్ రకం",
+                            "चयनित पार्टनर प्रकार",
+                            "தேர்ந்தெடுத்த வகை",
+                            "ಆಯ್ಕೆಮಾಡಿದ ಪಾಲುದಾರ ಪ್ರಕಾರ",
+                            "TIPO DE SOCIO"
+                        ),
+                        style = partnerTextStyle(lang, 10.5.sp, FontWeight.ExtraBold, EmPalette.Orange, lineHeight = 14.sp),
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
@@ -1175,17 +1060,26 @@ private fun DoctorSelectedTypeCard() {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Doctor",
-                        style = docTextStyle(21.sp, FontWeight.ExtraBold, DocRegPalette.DarkGreen, lineHeight = 25.sp)
+                        text = pt(lang, "Doctor", "డాక్టర్", "डॉक्टर", "மருத்துவர்", "ವೈದ್ಯರು", "Médico"),
+                        style = partnerTextStyle(lang, 20.sp, FontWeight.ExtraBold, EmPalette.Deep, lineHeight = 25.sp),
+                        maxLines = 1
                     )
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = DocRegPalette.SoftOrange,
-                        border = BorderStroke(0.6.dp, DocRegPalette.SoftOrangeBorder)
+                        color = EmPalette.CardPeach,
+                        border = BorderStroke(0.6.dp, EmPalette.Orange.copy(alpha = 0.35f))
                     ) {
                         Text(
-                            text = "For Clinics & Practitioners",
-                            style = docTextStyle(11.sp, FontWeight.Bold, DocRegPalette.Orange, lineHeight = 13.sp),
+                            text = pt(
+                                lang,
+                                "For Clinics & Practitioners",
+                                "క్లినిక్‌లు & వైద్యులకు",
+                                "क्लिनिक हेतु",
+                                "மருத்துவர்களுக்கு",
+                                "ಕ್ಲಿನಿಕ್ & ವೈದ್ಯರಿಗೆ",
+                                "Para clínicas"
+                            ),
+                            style = partnerTextStyle(lang, 10.5.sp, FontWeight.Bold, EmPalette.Orange, lineHeight = 14.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1194,31 +1088,38 @@ private fun DoctorSelectedTypeCard() {
                 }
 
                 Text(
-                    text = "Connect with patients, share care plans\n& grow your practice.",
-                    style = docTextStyle(12.sp, FontWeight.Medium, DocRegPalette.Muted, lineHeight = 16.sp),
+                    text = pt(
+                        lang,
+                        "Connect with patients, share care plans\n& grow your practice.",
+                        "రోగులతో కనెక్ట్ అవ్వండి, కేర్ ప్లాన్‌లు ఇవ్వండి\n& మీ ప్రాక్టీస్ పెంచుకోండి.",
+                        "मरीजों से जुड़ें, देखभाल योजनाएं साझा करें\nऔर अपनी प्रैक्टिस बढ़ाएं।",
+                        "நோயாளிகளுடன் இணையுங்கள், சிகிச்சைத்\nதிட்டங்களைப் பகிருங்கள்.",
+                        "ರೋಗಿಗಳೊಂದಿಗೆ ಸಂಪರ್ಕ ಸಾಧಿಸಿ, ಆರೈಕೆ ಯೋಜನೆ\nಹಂಚಿಕೊಳ್ಳಿ & ಬೆಳೆಯಿರಿ.",
+                        "Conecta con pacientes, comparte planes\ny haz crecer tu consulta."
+                    ),
+                    style = partnerTextStyle(lang, 12.sp, FontWeight.Medium, EmPalette.Muted, lineHeight = 17.sp),
                     maxLines = 2
                 )
             }
 
-            // Dark green tick circle with soft light green halo
             Box(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(DocRegPalette.LightGreen),
+                    .background(EmPalette.Mint),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
                         .size(30.dp)
                         .clip(CircleShape)
-                        .background(DocRegPalette.DarkGreen),
+                        .background(EmPalette.Deep),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = DocRegPalette.White,
+                        tint = EmPalette.White,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1233,21 +1134,10 @@ private fun DoctorVectorIllustration(modifier: Modifier = Modifier) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val fillMint = DocRegPalette.DarkGreen.copy(alpha = 0.16f)
+        val fillMint = EmPalette.Deep.copy(alpha = 0.14f)
 
-        // Head
-        drawCircle(
-            color = fillMint,
-            radius = w * 0.18f,
-            center = Offset(w * 0.5f, h * 0.25f)
-        )
-        drawCircle(
-            color = DocRegPalette.DarkGreen,
-            radius = w * 0.18f,
-            center = Offset(w * 0.5f, h * 0.25f),
-            style = stroke
-        )
-        // Coat shoulders
+        drawCircle(color = fillMint, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.25f))
+        drawCircle(color = EmPalette.Deep, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.25f), style = stroke)
         val coat = Path().apply {
             moveTo(w * 0.14f, h * 0.88f)
             quadraticTo(w * 0.14f, h * 0.50f, w * 0.36f, h * 0.46f)
@@ -1257,11 +1147,9 @@ private fun DoctorVectorIllustration(modifier: Modifier = Modifier) {
             close()
         }
         drawPath(coat, color = fillMint)
-        drawPath(coat, color = DocRegPalette.DarkGreen, style = stroke)
-
-        // Stethoscope loop
+        drawPath(coat, color = EmPalette.Deep, style = stroke)
         drawArc(
-            color = DocRegPalette.DarkGreen,
+            color = EmPalette.Deep,
             startAngle = 15f,
             sweepAngle = 150f,
             useCenter = false,
@@ -1269,144 +1157,22 @@ private fun DoctorVectorIllustration(modifier: Modifier = Modifier) {
             size = Size(w * 0.44f, h * 0.30f),
             style = stroke
         )
-        drawCircle(
-            color = DocRegPalette.DarkGreen,
-            radius = w * 0.055f,
-            center = Offset(w * 0.72f, h * 0.66f),
-            style = stroke
-        )
+        drawCircle(color = EmPalette.Deep, radius = w * 0.055f, center = Offset(w * 0.72f, h * 0.66f), style = stroke)
     }
 }
 
 @Composable
-private fun DoctorStepIndicatorRow() {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 26.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(DocRegPalette.DarkGreen),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = DocRegPalette.White,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(2.dp)
-                    .padding(horizontal = 6.dp)
-                    .background(DocRegPalette.DarkGreen, RoundedCornerShape(999.dp))
-            )
-
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(DocRegPalette.Orange),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "2",
-                    style = docTextStyle(13.sp, FontWeight.ExtraBold, DocRegPalette.White, lineHeight = 14.sp)
-                )
-            }
-
-            Canvas(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(4.dp)
-                    .padding(horizontal = 6.dp)
-            ) {
-                drawLine(
-                    color = DocRegPalette.DarkGreen.copy(alpha = 0.26f),
-                    start = Offset(0f, size.height / 2f),
-                    end = Offset(size.width, size.height / 2f),
-                    strokeWidth = 2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(DocRegPalette.White)
-                    .border(1.5.dp, DocRegPalette.DarkGreen.copy(alpha = 0.22f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "3",
-                    style = docTextStyle(13.sp, FontWeight.Bold, DocRegPalette.Muted, lineHeight = 14.sp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(5.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Your Details",
-                style = docTextStyle(12.sp, FontWeight.Bold, DocRegPalette.DarkGreen, lineHeight = 15.sp),
-                modifier = Modifier.weight(1f)
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Verification",
-                    style = docTextStyle(12.sp, FontWeight.Bold, DocRegPalette.DarkGreen, lineHeight = 15.sp)
-                )
-                Text(
-                    text = "Under review",
-                    style = docTextStyle(11.sp, FontWeight.Medium, DocRegPalette.Muted, lineHeight = 13.sp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.End
-            ) {
-                Text(
-                    text = "Approval",
-                    style = docTextStyle(12.sp, FontWeight.SemiBold, DocRegPalette.Muted, lineHeight = 15.sp)
-                )
-                Text(
-                    text = "Admin review",
-                    style = docTextStyle(11.sp, FontWeight.Medium, DocRegPalette.Placeholder, lineHeight = 13.sp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RequiredLabelText(label: String, required: Boolean) {
+private fun RequiredLabelText(label: String, required: Boolean, lang: AppLanguage) {
     Text(
         text = buildAnnotatedString {
             append(label)
             if (required) {
-                withStyle(SpanStyle(color = DocRegPalette.Orange, fontWeight = FontWeight.Bold)) {
+                withStyle(SpanStyle(color = EmPalette.Orange, fontWeight = FontWeight.Bold)) {
                     append("*")
                 }
             }
         },
-        style = docTextStyle(13.sp, FontWeight.Bold, DocRegPalette.DarkGreen, lineHeight = 16.sp),
+        style = partnerTextStyle(lang, 12.5.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 17.sp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
@@ -1419,10 +1185,11 @@ private fun CompactFormTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
+    lang: AppLanguage,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
-    minHeightDp: Int = 42,
+    minHeightDp: Int = 44,
     trailingIcon: ImageVector? = null,
     trailingTextBadge: String? = null,
     testTag: String = ""
@@ -1431,11 +1198,11 @@ private fun CompactFormTextField(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        RequiredLabelText(label = label, required = required)
+        RequiredLabelText(label = label, required = required, lang = lang)
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = DocRegPalette.White,
-            border = BorderStroke(1.dp, DocRegPalette.Border),
+            shape = RoundedCornerShape(12.dp),
+            color = EmPalette.White,
+            border = BorderStroke(1.dp, EmPalette.Border),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = minHeightDp.dp)
@@ -1443,14 +1210,14 @@ private fun CompactFormTextField(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = if (singleLine) 9.dp else 10.dp),
+                    .padding(horizontal = 10.dp, vertical = if (singleLine) 10.dp else 10.dp),
                 verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = docTextStyle(14.sp, FontWeight.Normal, DocRegPalette.Placeholder, lineHeight = 18.sp),
+                            style = partnerTextStyle(lang, 13.5.sp, FontWeight.Normal, EmPalette.Muted.copy(alpha = 0.7f), lineHeight = 18.sp),
                             maxLines = if (singleLine) 1 else 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1460,8 +1227,8 @@ private fun CompactFormTextField(
                         onValueChange = onValueChange,
                         singleLine = singleLine,
                         maxLines = if (singleLine) 1 else 3,
-                        textStyle = docTextStyle(14.sp, FontWeight.Medium, DocRegPalette.DarkGreen, lineHeight = 18.sp),
-                        cursorBrush = SolidColor(DocRegPalette.Orange),
+                        textStyle = partnerTextStyle(lang, 14.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 19.sp),
+                        cursorBrush = SolidColor(EmPalette.Orange),
                         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1473,12 +1240,12 @@ private fun CompactFormTextField(
                     Box(
                         modifier = Modifier
                             .size(20.dp)
-                            .border(1.dp, DocRegPalette.DarkGreen.copy(alpha = 0.45f), CircleShape),
+                            .border(1.dp, EmPalette.Deep.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = trailingTextBadge.take(2),
-                            style = docTextStyle(10.5.sp, FontWeight.Bold, DocRegPalette.DarkGreen, lineHeight = 12.sp),
+                            style = partnerTextStyle(AppLanguage.EN, 10.5.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 12.sp),
                             maxLines = 1
                         )
                     }
@@ -1487,7 +1254,7 @@ private fun CompactFormTextField(
                     Icon(
                         imageVector = trailingIcon,
                         contentDescription = null,
-                        tint = DocRegPalette.DarkGreen.copy(alpha = 0.55f),
+                        tint = EmPalette.Muted,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -1502,42 +1269,45 @@ private fun CompactDropdownField(
     required: Boolean,
     selectedValue: String,
     placeholder: String,
-    options: List<String>,
+    options: List<LocalizedOption>,
+    lang: AppLanguage,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     testTag: String = ""
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val displayText = localizedOptionLabel(options, selectedValue)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        RequiredLabelText(label = label, required = required)
+        RequiredLabelText(label = label, required = required, lang = lang)
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = DocRegPalette.White,
-                border = BorderStroke(1.dp, DocRegPalette.Border),
+                shape = RoundedCornerShape(12.dp),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 44.dp)
                     .clickable { expanded = true }
                     .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = selectedValue.ifBlank { placeholder },
-                        style = docTextStyle(
-                            14.sp,
+                        text = displayText.ifBlank { placeholder },
+                        style = partnerTextStyle(
+                            lang,
+                            13.5.sp,
                             if (selectedValue.isBlank()) FontWeight.Normal else FontWeight.Medium,
-                            if (selectedValue.isBlank()) DocRegPalette.Placeholder else DocRegPalette.DarkGreen,
+                            if (selectedValue.isBlank()) EmPalette.Muted.copy(alpha = 0.7f) else EmPalette.Ink,
                             lineHeight = 18.sp
                         ),
                         maxLines = 1,
@@ -1547,7 +1317,7 @@ private fun CompactDropdownField(
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = DocRegPalette.DarkGreen.copy(alpha = 0.65f),
+                        tint = EmPalette.Muted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1556,22 +1326,23 @@ private fun CompactDropdownField(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.background(DocRegPalette.White)
+                modifier = Modifier.background(EmPalette.White)
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = option,
-                                style = docTextStyle(
+                                text = option.label,
+                                style = partnerTextStyle(
+                                    lang,
                                     13.5.sp,
-                                    if (option == selectedValue) FontWeight.Bold else FontWeight.Medium,
-                                    if (option == selectedValue) DocRegPalette.Orange else DocRegPalette.DarkGreen
+                                    if (option.value == selectedValue) FontWeight.Bold else FontWeight.Medium,
+                                    if (option.value == selectedValue) EmPalette.Orange else EmPalette.Ink
                                 )
                             )
                         },
                         onClick = {
-                            onSelect(option)
+                            onSelect(option.value)
                             expanded = false
                         }
                     )
@@ -1584,6 +1355,7 @@ private fun CompactDropdownField(
 @Composable
 private fun CompactCountryDropdownField(
     selectedCountry: CountryMode,
+    lang: AppLanguage,
     onSelectCountry: (CountryMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1593,28 +1365,32 @@ private fun CompactCountryDropdownField(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        RequiredLabelText(label = "Country", required = true)
+        RequiredLabelText(
+            label = pt(lang, "Country", "దేశం", "देश", "நாடு", "ದೇಶ", "País"),
+            required = true,
+            lang = lang
+        )
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = DocRegPalette.White,
-                border = BorderStroke(1.dp, DocRegPalette.Border),
+                shape = RoundedCornerShape(12.dp),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 44.dp)
                     .clickable { expanded = true }
                     .testTag("doctor_country_dropdown")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "${countryFlagEmoji(selectedCountry)}  ${countryShortName(selectedCountry)}",
-                        style = docTextStyle(14.sp, FontWeight.Medium, DocRegPalette.DarkGreen, lineHeight = 18.sp),
+                        text = "${partnerCountryFlagEmoji(selectedCountry)}  ${partnerCountryShortName(selectedCountry, lang)}",
+                        style = partnerTextStyle(lang, 14.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 18.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -1622,7 +1398,7 @@ private fun CompactCountryDropdownField(
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = DocRegPalette.DarkGreen.copy(alpha = 0.65f),
+                        tint = EmPalette.Muted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1631,17 +1407,18 @@ private fun CompactCountryDropdownField(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.background(DocRegPalette.White)
+                modifier = Modifier.background(EmPalette.White)
             ) {
                 CountryMode.entries.forEach { mode ->
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = "${countryFlagEmoji(mode)}  ${countryShortName(mode)} (+${mode.dialCode})",
-                                style = docTextStyle(
+                                text = "${partnerCountryFlagEmoji(mode)}  ${partnerCountryShortName(mode, lang)} (+${mode.dialCode})",
+                                style = partnerTextStyle(
+                                    lang,
                                     13.5.sp,
                                     if (mode == selectedCountry) FontWeight.Bold else FontWeight.Medium,
-                                    if (mode == selectedCountry) DocRegPalette.Orange else DocRegPalette.DarkGreen
+                                    if (mode == selectedCountry) EmPalette.Orange else EmPalette.Ink
                                 )
                             )
                         },
@@ -1660,44 +1437,48 @@ private fun CompactCountryDropdownField(
 private fun CompactInlineDropdownBox(
     selectedValue: String,
     placeholder: String,
-    options: List<String>,
+    options: List<LocalizedOption>,
     leadingIcon: ImageVector,
+    lang: AppLanguage,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     testTag: String = ""
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val displayText = localizedOptionLabel(options, selectedValue)
+
     Box(modifier = modifier) {
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = DocRegPalette.White,
-            border = BorderStroke(1.dp, DocRegPalette.Border),
+            shape = RoundedCornerShape(12.dp),
+            color = EmPalette.White,
+            border = BorderStroke(1.dp, EmPalette.Border),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 42.dp)
+                .heightIn(min = 44.dp)
                 .clickable { expanded = true }
                 .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 9.dp),
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = DocRegPalette.DarkGreen.copy(alpha = 0.6f),
+                    tint = EmPalette.Muted,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = selectedValue.ifBlank { placeholder },
-                    style = docTextStyle(
-                        13.5.sp,
+                    text = displayText.ifBlank { placeholder },
+                    style = partnerTextStyle(
+                        lang,
+                        13.sp,
                         if (selectedValue.isBlank()) FontWeight.Normal else FontWeight.Medium,
-                        if (selectedValue.isBlank()) DocRegPalette.Placeholder else DocRegPalette.DarkGreen,
-                        lineHeight = 16.sp
+                        if (selectedValue.isBlank()) EmPalette.Muted.copy(alpha = 0.7f) else EmPalette.Ink,
+                        lineHeight = 17.sp
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1706,7 +1487,7 @@ private fun CompactInlineDropdownBox(
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = DocRegPalette.DarkGreen.copy(alpha = 0.65f),
+                    tint = EmPalette.Muted,
                     modifier = Modifier.size(17.dp)
                 )
             }
@@ -1715,22 +1496,23 @@ private fun CompactInlineDropdownBox(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(DocRegPalette.White)
+            modifier = Modifier.background(EmPalette.White)
         ) {
             options.forEach { opt ->
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = opt,
-                            style = docTextStyle(
+                            text = opt.label,
+                            style = partnerTextStyle(
+                                lang,
                                 13.5.sp,
-                                if (opt == selectedValue) FontWeight.Bold else FontWeight.Medium,
-                                if (opt == selectedValue) DocRegPalette.Orange else DocRegPalette.DarkGreen
+                                if (opt.value == selectedValue) FontWeight.Bold else FontWeight.Medium,
+                                if (opt.value == selectedValue) EmPalette.Orange else EmPalette.Ink
                             )
                         )
                     },
                     onClick = {
-                        onSelect(opt)
+                        onSelect(opt.value)
                         expanded = false
                     }
                 )
@@ -1746,25 +1528,26 @@ private fun CompactInlineTextBox(
     placeholder: String,
     leadingIcon: ImageVector,
     trailingIcon: ImageVector,
+    lang: AppLanguage,
     modifier: Modifier = Modifier,
     testTag: String = ""
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = DocRegPalette.White,
-        border = BorderStroke(1.dp, DocRegPalette.Border),
-        modifier = modifier.heightIn(min = 42.dp)
+        shape = RoundedCornerShape(12.dp),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        modifier = modifier.heightIn(min = 44.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 9.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = DocRegPalette.DarkGreen.copy(alpha = 0.6f),
+                tint = EmPalette.Muted,
                 modifier = Modifier.size(15.dp)
             )
             Spacer(modifier = Modifier.width(5.dp))
@@ -1772,7 +1555,7 @@ private fun CompactInlineTextBox(
                 if (value.isEmpty()) {
                     Text(
                         text = placeholder,
-                        style = docTextStyle(13.sp, FontWeight.Normal, DocRegPalette.Placeholder, lineHeight = 16.sp),
+                        style = partnerTextStyle(lang, 13.sp, FontWeight.Normal, EmPalette.Muted.copy(alpha = 0.7f), lineHeight = 17.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1781,8 +1564,8 @@ private fun CompactInlineTextBox(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
-                    textStyle = docTextStyle(13.5.sp, FontWeight.Medium, DocRegPalette.DarkGreen, lineHeight = 16.sp),
-                    cursorBrush = SolidColor(DocRegPalette.Orange),
+                    textStyle = partnerTextStyle(lang, 13.5.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 18.sp),
+                    cursorBrush = SolidColor(EmPalette.Orange),
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
@@ -1792,7 +1575,7 @@ private fun CompactInlineTextBox(
             Icon(
                 imageVector = trailingIcon,
                 contentDescription = null,
-                tint = DocRegPalette.DarkGreen.copy(alpha = 0.55f),
+                tint = EmPalette.Muted,
                 modifier = Modifier.size(15.dp)
             )
         }
@@ -1803,6 +1586,7 @@ private fun CompactInlineTextBox(
 private fun DoctorUploadDocumentsCard(
     selectedFileName: String?,
     docError: String?,
+    lang: AppLanguage,
     onDocumentSelected: (Uri, String, String) -> Unit,
     onClearDocument: () -> Unit,
     onError: (String?) -> Unit
@@ -1824,10 +1608,10 @@ private fun DoctorUploadDocumentsCard(
                     onDocumentSelected(prep.localUri, prep.displayName, prep.mimeType)
                 }
                 DocumentPrepareResult.TooLarge -> {
-                    onError("Document must be less than 5 MB")
+                    onError(pt(lang, "Document must be less than 5 MB", "డాక్యుమెంట్ 5 MB కంటే తక్కువ ఉండాలి", "दस्तावेज़ 5 MB से कम होना चाहिए", "ஆவணம் 5 MB க்கு குறைவாக இருக்க வேண்டும்", "ದಾಖಲೆ 5 MB ಗಿಂತ ಕಡಿಮೆ ಇರಬೇಕು", "El documento debe pesar menos de 5 MB"))
                 }
                 DocumentPrepareResult.InvalidDocument -> {
-                    onError("Please select a valid PDF, JPG, or PNG file.")
+                    onError(pt(lang, "Please select a valid PDF, JPG, or PNG file.", "సరైన PDF, JPG లేదా PNG ఫైల్ ఎంచుకోండి.", "कृपया मान्य PDF, JPG या PNG फ़ाइल चुनें।", "சரியான PDF, JPG அல்லது PNG கோப்பைத் தேர்ந்தெடுக்கவும்.", "ದಯವಿಟ್ಟು ಸರಿಯಾದ PDF, JPG ಅಥವಾ PNG ಫೈಲ್ ಆಯ್ಕೆಮಾಡಿ.", "Selecciona un archivo PDF, JPG o PNG válido."))
                 }
             }
         }
@@ -1849,7 +1633,7 @@ private fun DoctorUploadDocumentsCard(
             pendingCameraUri = uri
             cameraLauncher.launch(uri)
         } else {
-            onError("Camera permission is required to capture document.")
+            onError(pt(lang, "Camera permission is required.", "కెమెరా అనుమతి అవసరం.", "कैमरा अनुमति आवश्यक है।", "கேமரா அனுமதி தேவை.", "ಕ್ಯಾಮೆರಾ ಅನುಮತಿ ಅಗತ್ಯ.", "Se requiere permiso de cámara."))
         }
     }
 
@@ -1858,8 +1642,8 @@ private fun DoctorUploadDocumentsCard(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = if (hasDoc) DocRegPalette.LightGreen else DocRegPalette.White,
-            border = BorderStroke(1.dp, if (hasDoc) DocRegPalette.DarkGreen else DocRegPalette.CardBorder),
+            color = if (hasDoc) EmPalette.Mint else EmPalette.White,
+            border = BorderStroke(1.dp, if (hasDoc) EmPalette.Deep else EmPalette.Border),
             shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1874,12 +1658,12 @@ private fun DoctorUploadDocumentsCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(if (hasDoc) DocRegPalette.DarkGreen else DocRegPalette.SoftOrange),
+                        .background(if (hasDoc) EmPalette.Deep else EmPalette.CardPeach),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isProcessing) {
                         CircularProgressIndicator(
-                            color = DocRegPalette.Orange,
+                            color = EmPalette.Orange,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1887,7 +1671,7 @@ private fun DoctorUploadDocumentsCard(
                         Icon(
                             imageVector = if (hasDoc) Icons.Rounded.Check else Icons.Outlined.UploadFile,
                             contentDescription = null,
-                            tint = if (hasDoc) DocRegPalette.White else DocRegPalette.Orange,
+                            tint = if (hasDoc) EmPalette.White else EmPalette.Orange,
                             modifier = Modifier.size(21.dp)
                         )
                     }
@@ -1895,12 +1679,20 @@ private fun DoctorUploadDocumentsCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Upload Documents",
-                        style = docTextStyle(15.sp, FontWeight.Bold, DocRegPalette.DarkGreen, lineHeight = 19.sp)
+                        text = pt(lang, "Upload Documents", "డాక్యుమెంట్లు అప్‌లోడ్", "दस्तावेज़ अपलोड करें", "ஆவணங்கள் பதிவேற்று", "ದಾಖಲೆಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ", "Subir documentos"),
+                        style = partnerTextStyle(lang, 15.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 20.sp)
                     )
                     Text(
-                        text = if (hasDoc) selectedFileName.orEmpty() else "Medical license, degree certificate (PDF, JPG up to 5 MB)",
-                        style = docTextStyle(12.sp, FontWeight.Medium, DocRegPalette.Muted, lineHeight = 15.sp),
+                        text = if (hasDoc) selectedFileName.orEmpty() else pt(
+                            lang,
+                            "Medical license, degree certificate (PDF, JPG up to 5 MB)",
+                            "మెడికల్ లైసెన్స్, డిగ్రీ సర్టిఫికేట్ (PDF, JPG 5 MB వరకు)",
+                            "मेडिकल लाइसेंस, डिग्री प्रमाणपत्र (PDF, JPG 5 MB तक)",
+                            "மருத்துவ உரிமம், சான்றிதழ் (PDF, JPG 5 MB வரை)",
+                            "ವೈದ್ಯಕೀಯ ಪರವಾನಗಿ, ಪ್ರಮಾಣಪತ್ರ (PDF, JPG 5 MB ವರೆಗೆ)",
+                            "Licencia médica y título (PDF, JPG hasta 5 MB)"
+                        ),
+                        style = partnerTextStyle(lang, 12.sp, FontWeight.Medium, EmPalette.Muted, lineHeight = 16.sp),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1908,14 +1700,18 @@ private fun DoctorUploadDocumentsCard(
 
                 if (hasDoc) {
                     IconButton(onClick = onClearDocument) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Remove document", tint = DocRegPalette.Orange)
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = pt(lang, "Remove document", "డాక్యుమెంట్ తొలగించు", "दस्तावेज़ हटाएं", "ஆவணத்தை நீக்கு", "ದಾಖಲೆ ತೆಗೆಯಿರಿ", "Quitar documento"),
+                            tint = EmPalette.Orange
+                        )
                     }
                 } else {
                     OutlinedButton(
                         onClick = { showChooser = true },
                         enabled = !isProcessing,
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.2.dp, DocRegPalette.DarkGreen),
+                        border = BorderStroke(1.2.dp, EmPalette.Deep),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -1924,13 +1720,13 @@ private fun DoctorUploadDocumentsCard(
                         Icon(
                             imageVector = Icons.Rounded.UploadFile,
                             contentDescription = null,
-                            tint = DocRegPalette.DarkGreen,
+                            tint = EmPalette.Deep,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "Upload",
-                            style = docTextStyle(13.sp, FontWeight.Bold, DocRegPalette.DarkGreen)
+                            text = pt(lang, "Upload", "అప్‌లోడ్", "अपलोड", "பதிவேற்று", "ಅಪ್‌ಲೋಡ್", "Subir"),
+                            style = partnerTextStyle(lang, 13.sp, FontWeight.Bold, EmPalette.Deep)
                         )
                     }
                 }
@@ -1940,7 +1736,7 @@ private fun DoctorUploadDocumentsCard(
         if (!docError.isNullOrBlank()) {
             Text(
                 text = docError,
-                style = docTextStyle(12.sp, FontWeight.Bold, DocRegPalette.Orange),
+                style = partnerTextStyle(lang, 12.sp, FontWeight.Bold, EmPalette.Orange),
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
         }
@@ -1949,9 +1745,12 @@ private fun DoctorUploadDocumentsCard(
     if (showChooser) {
         AlertDialog(
             onDismissRequest = { showChooser = false },
-            containerColor = DocRegPalette.White,
+            containerColor = EmPalette.White,
             title = {
-                Text("Upload Documents", style = docTextStyle(17.sp, FontWeight.Bold, DocRegPalette.DarkGreen))
+                Text(
+                    pt(lang, "Upload Documents", "డాక్యుమెంట్లు అప్‌లోడ్", "दस्तावेज़ अपलोड करें", "ஆவணங்கள் பதிவேற்று", "ದಾಖಲೆ ಅಪ್‌ಲೋಡ್", "Subir documentos"),
+                    style = partnerTextStyle(lang, 17.sp, FontWeight.Bold, EmPalette.Deep)
+                )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1968,8 +1767,8 @@ private fun DoctorUploadDocumentsCard(
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = DocRegPalette.Cream,
-                        border = BorderStroke(1.dp, DocRegPalette.CardBorder),
+                        color = EmPalette.MintBg,
+                        border = BorderStroke(1.dp, EmPalette.Border),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -1977,8 +1776,11 @@ private fun DoctorUploadDocumentsCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = DocRegPalette.DarkGreen)
-                            Text("Take Photo with Camera", style = docTextStyle(14.sp, FontWeight.SemiBold, DocRegPalette.DarkGreen))
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = EmPalette.Deep)
+                            Text(
+                                pt(lang, "Take Photo with Camera", "కెమెరాతో ఫోటో తీయండి", "कैमरे से फोटो लें", "கேமராவில் படம் எடுக்கவும்", "ಕ್ಯಾಮೆರಾದಿಂದ ಫೋಟೋ ತೆಗೆಯಿರಿ", "Tomar foto"),
+                                style = partnerTextStyle(lang, 14.sp, FontWeight.SemiBold, EmPalette.Ink)
+                            )
                         }
                     }
 
@@ -1988,8 +1790,8 @@ private fun DoctorUploadDocumentsCard(
                             galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = DocRegPalette.Cream,
-                        border = BorderStroke(1.dp, DocRegPalette.CardBorder),
+                        color = EmPalette.MintBg,
+                        border = BorderStroke(1.dp, EmPalette.Border),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -1997,8 +1799,11 @@ private fun DoctorUploadDocumentsCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = DocRegPalette.Orange)
-                            Text("Select Image from Gallery", style = docTextStyle(14.sp, FontWeight.SemiBold, DocRegPalette.DarkGreen))
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = EmPalette.Orange)
+                            Text(
+                                pt(lang, "Select Image from Gallery", "గ్యాలరీ నుండి ఎంచుకోండి", "गैलरी से चुनें", "கேலரியில் தேர்வு செய்க", "ಗ್ಯಾಲರಿಯಿಂದ ಆಯ್ಕೆಮಾಡಿ", "Elegir de galería"),
+                                style = partnerTextStyle(lang, 14.sp, FontWeight.SemiBold, EmPalette.Ink)
+                            )
                         }
                     }
 
@@ -2008,8 +1813,8 @@ private fun DoctorUploadDocumentsCard(
                             pdfLauncher.launch(arrayOf("application/pdf", "image/*"))
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = DocRegPalette.Cream,
-                        border = BorderStroke(1.dp, DocRegPalette.CardBorder),
+                        color = EmPalette.MintBg,
+                        border = BorderStroke(1.dp, EmPalette.Border),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -2017,8 +1822,11 @@ private fun DoctorUploadDocumentsCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = DocRegPalette.DarkGreen)
-                            Text("Choose PDF Document", style = docTextStyle(14.sp, FontWeight.SemiBold, DocRegPalette.DarkGreen))
+                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = EmPalette.Deep)
+                            Text(
+                                pt(lang, "Choose PDF Document", "PDF డాక్యుమెంట్ ఎంచుకోండి", "PDF दस्तावेज़ चुनें", "PDF ஆவணம் தேர்வு", "PDF ದಾಖಲೆ ಆಯ್ಕೆಮಾಡಿ", "Elegir PDF"),
+                                style = partnerTextStyle(lang, 14.sp, FontWeight.SemiBold, EmPalette.Ink)
+                            )
                         }
                     }
                 }
@@ -2026,7 +1834,10 @@ private fun DoctorUploadDocumentsCard(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showChooser = false }) {
-                    Text("Cancel", style = docTextStyle(13.5.sp, FontWeight.Bold, DocRegPalette.DarkGreen))
+                    Text(
+                        pt(lang, "Cancel", "రద్దు", "रद्द करें", "ரத்து", "ರದ್ದು", "Cancelar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.Deep)
+                    )
                 }
             }
         )

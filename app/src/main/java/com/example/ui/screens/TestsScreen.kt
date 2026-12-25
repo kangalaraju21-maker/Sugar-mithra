@@ -95,6 +95,7 @@ import com.example.utils.pickLangPair
 import com.example.firebase.PartnerDiagnosticCenter
 import com.example.firebase.PartnerRepository
 import com.example.ui.partner.ApprovedDiagnosticPartnerCard
+import com.example.ui.partner.DiagnosticTestBookingDialog
 import com.example.ui.partner.pt
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -110,7 +111,10 @@ fun TestsScreen(
     reminders: List<TestReminderEntity>,
     onSaveReminder: (TestReminderEntity) -> Unit,
     onBack: () -> Unit,
-    onSelectTab: ((SahayamTab) -> Unit)? = null
+    onSelectTab: ((SahayamTab) -> Unit)? = null,
+    preselectedPartnerLab: PartnerDiagnosticCenter? = null,
+    userName: String = "",
+    onClearPreselectedLab: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -126,6 +130,7 @@ fun TestsScreen(
 
     val partnerRepository = remember(context) { PartnerRepository(context) }
     var approvedLabs by remember { mutableStateOf<List<PartnerDiagnosticCenter>>(emptyList()) }
+    var activeBookingLab by remember(preselectedPartnerLab) { mutableStateOf(preselectedPartnerLab) }
     val firebaseUid = remember { runCatching { Firebase.auth.currentUser?.uid }.getOrNull() }
     LaunchedEffect(firebaseUid) {
         if (firebaseUid.isNullOrBlank()) return@LaunchedEffect
@@ -354,6 +359,18 @@ fun TestsScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
+
+    activeBookingLab?.let { lab ->
+        DiagnosticTestBookingDialog(
+            lab = lab,
+            patientName = userName,
+            lang = lang,
+            onDismiss = {
+                activeBookingLab = null
+                onClearPreselectedLab()
+            }
+        )
     }
 }
 

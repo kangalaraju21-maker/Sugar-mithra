@@ -122,6 +122,8 @@ import com.example.utils.LocationUtils
 import com.example.utils.locText
 import com.example.firebase.PartnerDoctor
 import com.example.firebase.PartnerRepository
+import com.example.firebase.PartnerType
+import com.example.firebase.partnerCurrencySymbol
 import com.example.ui.partner.ApprovedDoctorPartnerCard
 import com.example.ui.partner.pt
 import com.google.firebase.Firebase
@@ -175,7 +177,10 @@ fun TelemedicineScreen(
     language: AppLanguage,
     onBookDoctor: (doctorName: String, speciality: String, dateLabel: String, timeSlot: String) -> Unit,
     onDeleteBooking: (Long) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    preselectedPartnerDoctor: PartnerDoctor? = null,
+    preselectedPartnerIsVideo: Boolean = false,
+    onClearPreselectedPartner: () -> Unit = {}
 ) {
     BackHandler { onBack() }
 
@@ -196,11 +201,34 @@ fun TelemedicineScreen(
     var locationError by remember { mutableStateOf<String?>(null) }
 
     var activeBookingDoctor by remember { mutableStateOf<NearbyDoctor?>(null) }
+    var activePartnerDoctorForBooking by remember { mutableStateOf<PartnerDoctor?>(null) }
     var activeBookingType by remember { mutableStateOf("APPOINTMENT") } // "APPOINTMENT" or "VIDEO"
     var justBooked by remember { mutableStateOf<ConfirmedBannerInfo?>(null) }
     var activeVideoRoom by remember { mutableStateOf<VideoConsultRoomData?>(null) }
     var activeVideoSaveKey by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var detailsVersion by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(preselectedPartnerDoctor, preselectedPartnerIsVideo) {
+        val partner = preselectedPartnerDoctor ?: return@LaunchedEffect
+        val fee = if (preselectedPartnerIsVideo) partner.videoFee else partner.clinicFee
+        activePartnerDoctorForBooking = partner
+        activeBookingType = if (preselectedPartnerIsVideo) "VIDEO" else "APPOINTMENT"
+        activeBookingDoctor = NearbyDoctor(
+            id = "partner_${partner.id}",
+            name = partner.ownerName,
+            speciality = listOf(partner.speciality, partner.qualification).filter { it.isNotBlank() }.joinToString(" • "),
+            address = listOf(partner.address, partner.city).filter { it.isNotBlank() }.distinct().joinToString(", "),
+            areaName = partner.city,
+            phone = partner.mobile,
+            openingHours = "${partner.openingTime} - ${partner.closingTime}",
+            latitude = 0.0,
+            longitude = 0.0,
+            distanceKm = 0.0,
+            isDoctorOrClinic = true,
+            isGovernment = false,
+            estimatedFeeInr = fee.roundToInt()
+        )
+    }
 
     val partnerRepository = remember(context) { PartnerRepository(context) }
     var approvedPartnerDoctors by remember { mutableStateOf<List<PartnerDoctor>>(emptyList()) }
@@ -1237,12 +1265,20 @@ fun TelemedicineScreen(
 
     // Booking Sheet Modal (Date, Time, Disease Message Box, Summary + Fee/Platform/Tax, Pay Now, Reminder Call)
     activeBookingDoctor?.let { doc ->
+        val bookingPartner = activePartnerDoctorForBooking
+        val currencySym = bookingPartner?.let { partnerCurrencySymbol(it.country) } ?: "₹"
         DoctorBookingDialog(
             doctor = doc,
             consultationType = activeBookingType,
             language = language,
             fontFamily = fontFamily,
-            onDismiss = { activeBookingDoctor = null },
+            currencySymbol = currencySym,
+            isApprovedPartner = bookingPartner != null,
+            onDismiss = {
+                activeBookingDoctor = null
+                activePartnerDoctorForBooking = null
+                onClearPreselectedPartner()
+            },
             onPayAndConfirm = { dateLabel, timeSlot, appointmentMillis, symptoms, consultancyFee, platformFee, taxAmount, totalAmount, reminderEnabled ->
                 val reqCode = ((System.currentTimeMillis() / 1000L) % 90_000L).toInt() + 10_000
 
@@ -1263,6 +1299,24 @@ fun TelemedicineScreen(
                 }
 
                 onBookDoctor(doc.name, doc.speciality, dateLabel, timeSlot)
+
+                if (bookingPartner != null) {
+                    scope.launch {
+                        val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
+                        if (!uid.isNullOrBlank()) {
+                            partnerRepository.createBooking(
+                                userName = emergencyCard.name.ifBlank { "Patient" },
+                                partnerId = bookingPartner.id,
+                                partnerName = bookingPartner.ownerName,
+                                partnerType = PartnerType.DOCTOR,
+                                countryCode = bookingPartner.country,
+                                dateLabel = dateLabel,
+                                timeLabel = timeSlot,
+                                totalAmount = totalAmount.toDouble()
+                            )
+                        }
+                    }
+                }
 
                 BookingDetailsStore.save(
                     context = context,
@@ -1313,6 +1367,8 @@ fun TelemedicineScreen(
                 )
                 detailsVersion += 1
                 activeBookingDoctor = null
+                activePartnerDoctorForBooking = null
+                onClearPreselectedPartner()
             }
         )
     }
@@ -1670,6 +1726,8 @@ private fun DoctorBookingDialog(
     consultationType: String,
     language: AppLanguage,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
+    currencySymbol: String = "₹",
+    isApprovedPartner: Boolean = false,
     onDismiss: () -> Unit,
     onPayAndConfirm: (
         dateLabel: String,
@@ -1707,8 +1765,8 @@ private fun DoctorBookingDialog(
     }
 
     val consultancyFee = doctor.estimatedFeeInr
-    val platformFee = if (doctor.isGovernment) 0 else PLATFORM_FEE_INR
-    val taxAmount = if (doctor.isGovernment) 0 else ((consultancyFee + platformFee) * GST_RATE).roundToInt()
+    val platformFee = if (doctor.isGovernment || isApprovedPartner) 0 else PLATFORM_FEE_INR
+    val taxAmount = if (doctor.isGovernment || isApprovedPartner) 0 else ((consultancyFee + platformFee) * GST_RATE).roundToInt()
     val totalAmount = consultancyFee + platformFee + taxAmount
 
     val quickDates = listOf(
@@ -2103,20 +2161,27 @@ private fun DoctorBookingDialog(
                             color = EmPalette.Deep
                         )
                         SummaryRow(
-                            label = locText(language, "Consultancy Fee (est.)", "కన్సల్టెన్సీ ఫీజు (అంచనా)", "परामर्श शुल्क (अनुमानित)", "ஆலோசனைக் கட்டணம்", "ಸಮಾಲೋಚನೆ ಶುಲ್ಕ"),
-                            value = if (doctor.isGovernment) locText(language, "Free", "ఉచితం", "निःशुल्क", "இலவசம்", "ಉಚಿತ") else "₹$consultancyFee",
+                            label = if (isApprovedPartner) {
+                                if (isVideo) pt(language, "Video Consultation Fee", "వీడియో కన్సల్టేషన్ ఫీజు", "वीडियो परामर्श शुल्क", "வீடியோ கட்டணம்", "ವೀಡಿಯೊ ಶುಲ್ಕ", "Tarifa video")
+                                else pt(language, "Clinic Consultation Fee", "క్లినిక్ కన్సల్టేషన్ ఫీజు", "क्लिनिक परामर्श शुल्क", "நேரடி கட்டணம்", "ಕ್ಲಿನಿಕ್ ಶುಲ್ಕ", "Tarifa clínica")
+                            } else {
+                                locText(language, "Consultancy Fee (est.)", "కన్సల్టెన్సీ ఫీజు (అంచనా)", "परामर्श शुल्क (अनुमानित)", "ஆலோசனைக் கட்டணம்", "ಸಮಾಲೋಚನೆ ಶುಲ್ಕ")
+                            },
+                            value = if (doctor.isGovernment) locText(language, "Free", "ఉచితం", "निःशुल्क", "இலவசம்", "ಉಚಿತ") else "$currencySymbol$consultancyFee",
                             fontFamily = fontFamily
                         )
-                        SummaryRow(
-                            label = locText(language, "Platform Fee", "ప్లాట్‌ఫారమ్ ఫీజు", "प्लेटफ़ॉर्म शुल्क", "தளக் கட்டணம்", "ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಶುಲ್ಕ"),
-                            value = "₹$platformFee",
-                            fontFamily = fontFamily
-                        )
-                        SummaryRow(
-                            label = locText(language, "Tax (GST 18%)", "పన్ను (GST 18%)", "टैक्स (GST 18%)", "வரி (GST 18%)", "ತೆರಿಗೆ (GST 18%)"),
-                            value = "₹$taxAmount",
-                            fontFamily = fontFamily
-                        )
+                        if (!isApprovedPartner) {
+                            SummaryRow(
+                                label = locText(language, "Platform Fee", "ప్లాట్‌ఫారమ్ ఫీజు", "प्लेटफ़ॉर्म शुल्क", "தளக் கட்டணம்", "ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಶುಲ್ಕ"),
+                                value = "$currencySymbol$platformFee",
+                                fontFamily = fontFamily
+                            )
+                            SummaryRow(
+                                label = locText(language, "Tax (GST 18%)", "పన్ను (GST 18%)", "टैक्स (GST 18%)", "வரி (GST 18%)", "ತೆರಿಗೆ (GST 18%)"),
+                                value = "$currencySymbol$taxAmount",
+                                fontFamily = fontFamily
+                            )
+                        }
                         HorizontalDivider(color = EmPalette.Border)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -2131,7 +2196,7 @@ private fun DoctorBookingDialog(
                                 color = EmPalette.Deep
                             )
                             Text(
-                                text = "₹$totalAmount",
+                                text = "$currencySymbol$totalAmount",
                                 fontFamily = JakartaFont,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.5.sp,
@@ -2189,11 +2254,11 @@ private fun DoctorBookingDialog(
                     Text(
                         text = locText(
                             language,
-                            en = "Pay Now • ₹$totalAmount",
-                            te = "Pay Now • ₹$totalAmount",
-                            hi = "अभी भुगतान करें • ₹$totalAmount",
-                            ta = "பணம் செலுத்து • ₹$totalAmount",
-                            kn = "ಈಗ ಪಾವತಿಸಿ • ₹$totalAmount"
+                            en = "Pay Now • $currencySymbol$totalAmount",
+                            te = "చెల్లించండి • $currencySymbol$totalAmount",
+                            hi = "अभी भुगतान करें • $currencySymbol$totalAmount",
+                            ta = "பணம் செலுத்து • $currencySymbol$totalAmount",
+                            kn = "ಈಗ ಪಾವತಿಸಿ • $currencySymbol$totalAmount"
                         ),
                         fontFamily = JakartaFont,
                         fontWeight = FontWeight.ExtraBold,

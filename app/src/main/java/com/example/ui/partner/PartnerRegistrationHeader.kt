@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.firebase.PartnerType
+import com.example.ui.sahayam.EmPalette
 import com.example.ui.sahayam.VelaCareLogo
 import com.example.ui.sahayam.VelaCareWordmark
 import com.example.utils.AppLanguage
@@ -63,21 +64,20 @@ private const val REG_SUPPORT_PHONE = "9441900505"
 private const val REG_SUPPORT_EMAIL = "knrtechgroup@gmail.com"
 
 /**
- * Locked VelaCare Partner Registration tokens:
- * dark green #0B4D2E, cream #FFFDF0, orange #F97316, white #FFFFFF.
+ * Shared VelaCare Partner Registration tokens aligned 1:1 with app-wide EmPalette.
  */
 object RegColors {
-    val DarkGreen = Color(0xFF0B4D2E)
-    val Cream = Color(0xFFFFFDF0)
-    val Orange = Color(0xFFF97316)
-    val White = Color(0xFFFFFFFF)
-    val SoftGreen = DarkGreen.copy(alpha = 0.08f)
-    val SoftGreenTint = DarkGreen.copy(alpha = 0.12f)
-    val SoftOrange = Orange.copy(alpha = 0.14f)
-    val SoftOrangeBorder = Orange.copy(alpha = 0.32f)
-    val Border = DarkGreen.copy(alpha = 0.14f)
-    val Muted = DarkGreen.copy(alpha = 0.72f)
-    val Subtle = DarkGreen.copy(alpha = 0.45f)
+    val DarkGreen = EmPalette.Deep
+    val Cream = EmPalette.MintBg
+    val Orange = EmPalette.Orange
+    val White = EmPalette.White
+    val SoftGreen = EmPalette.Mint
+    val SoftGreenTint = EmPalette.Mint
+    val SoftOrange = EmPalette.CardPeach
+    val SoftOrangeBorder = EmPalette.Orange.copy(alpha = 0.35f)
+    val Border = EmPalette.Border
+    val Muted = EmPalette.Muted
+    val Subtle = EmPalette.Muted.copy(alpha = 0.65f)
 }
 
 @Composable

@@ -302,6 +302,11 @@ fun extractFirebaseAuthCode(err: Throwable): String {
         msgUpper.contains("OPERATION_NOT_ALLOWED") -> return "auth/operation-not-allowed"
         msgUpper.contains("QUOTA_EXCEEDED") -> return "auth/quota-exceeded"
         msgUpper.contains("TOO_MANY_REQUESTS") -> return "auth/too-many-requests"
+        msgUpper.contains("INTEGRITY API ERROR (-9)") ||
+            msgUpper.contains("CANNOT_BIND_TO_SERVICE") ||
+            msgUpper.contains("BINDING TO THE SERVICE IN THE PLAY STORE HAS FAILED") -> return "auth/play-store-integrity-unavailable"
+        msgUpper.contains("NO RECAPTCHA ENTERPRISE SITEKEY") ||
+            msgUpper.contains("FAILED TO INITIALIZE RECAPTCHA CONFIG") -> return "auth/recaptcha-not-configured"
         msgUpper.contains("INVALID_APP_CREDENTIAL") -> return "auth/invalid-app-credential"
         msgUpper.contains("CAPTCHA_CHECK_FAILED") -> return "auth/captcha-check-failed"
         msgUpper.contains("APP_NOT_AUTHORIZED") -> return "auth/app-not-authorized"
@@ -340,6 +345,11 @@ fun extractFirebaseAuthCode(err: Throwable): String {
         msgUpper.contains("CONFIGURATION_NOT_FOUND") -> "auth/configuration-not-found"
         msgUpper.contains("QUOTA_EXCEEDED") -> "auth/quota-exceeded"
         msgUpper.contains("TOO_MANY_REQUESTS") -> "auth/too-many-requests"
+        msgUpper.contains("INTEGRITY API ERROR (-9)") ||
+            msgUpper.contains("CANNOT_BIND_TO_SERVICE") ||
+            msgUpper.contains("BINDING TO THE SERVICE IN THE PLAY STORE HAS FAILED") -> "auth/play-store-integrity-unavailable"
+        msgUpper.contains("NO RECAPTCHA ENTERPRISE SITEKEY") ||
+            msgUpper.contains("FAILED TO INITIALIZE RECAPTCHA CONFIG") -> "auth/recaptcha-not-configured"
         msgUpper.contains("INVALID_APP_CREDENTIAL") -> "auth/invalid-app-credential"
         msgUpper.contains("CAPTCHA_CHECK_FAILED") -> "auth/captcha-check-failed"
         msgUpper.contains("APP_NOT_AUTHORIZED") -> "auth/app-not-authorized"
@@ -407,6 +417,18 @@ fun mapPhoneAuthError(err: Throwable): PhoneAuthErrorText {
             PhoneAuthErrorText(
                 messageEn = "This app is not authorized for Phone Auth. Check package name and SHA-1 in Firebase Console. ($authCode)",
                 messageTe = "ఈ యాప్‌కు Phone Auth అనుమతి లేదు. Firebase Console లో package name మరియు SHA-1 తనిఖీ చేయండి. ($authCode)"
+            )
+
+        "auth/play-store-integrity-unavailable" ->
+            PhoneAuthErrorText(
+                messageEn = "Google Play Store is unavailable or outdated for SMS verification. Update Play Store on a real device, or use a Firebase test phone number in the emulator. ($authCode)",
+                messageTe = "SMS ధృవీకరణకు Google Play Store అందుబాటులో లేదు లేదా పాత వెర్షన్‌లో ఉంది. అసలు ఫోన్‌లో Play Store అప్‌డేట్ చేయండి లేదా ఎమ్యులేటర్‌లో Firebase టెస్ట్ నంబర్ వాడండి. ($authCode)"
+            )
+
+        "auth/recaptcha-not-configured" ->
+            PhoneAuthErrorText(
+                messageEn = "reCAPTCHA fallback is not configured for this Firebase project. Update Google Play Store or enable reCAPTCHA Enterprise in Firebase / Google Cloud Console. ($authCode)",
+                messageTe = "ఈ Firebase ప్రాజెక్ట్‌లో reCAPTCHA ఫాల్‌బ్యాక్ సెటప్ చేయలేదు. Google Play Store అప్‌డేట్ చేయండి లేదా Firebase / Google Cloud Console లో reCAPTCHA Enterprise ఆన్ చేయండి. ($authCode)"
             )
 
         "auth/missing-client-identifier" ->

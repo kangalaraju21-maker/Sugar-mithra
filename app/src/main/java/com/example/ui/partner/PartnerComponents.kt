@@ -267,9 +267,9 @@ fun PartnerTextField(
     trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     testTag: String = ""
 ) {
-    val darkGreen = Color(0xFF0B4D2E)
-    val orange = Color(0xFFF97316)
-    val border = darkGreen.copy(alpha = 0.16f)
+    val darkGreen = EmPalette.Deep
+    val orange = EmPalette.Orange
+    val border = EmPalette.Border
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = label,
@@ -288,7 +288,7 @@ fun PartnerTextField(
                 lang = lang,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Medium,
-                color = darkGreen,
+                color = EmPalette.Ink,
                 lineHeight = 20.sp
             ),
             placeholder = if (placeholder.isNotBlank()) {
@@ -298,7 +298,7 @@ fun PartnerTextField(
                         style = partnerTextStyle(
                             lang = lang,
                             fontSize = 13.5.sp,
-                            color = darkGreen.copy(alpha = 0.45f),
+                            color = EmPalette.Muted.copy(alpha = 0.72f),
                             lineHeight = 19.sp
                         )
                     )
@@ -309,7 +309,7 @@ fun PartnerTextField(
                     Icon(
                         imageVector = trailingIcon,
                         contentDescription = null,
-                        tint = darkGreen.copy(alpha = 0.55f),
+                        tint = EmPalette.Muted,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -321,10 +321,10 @@ fun PartnerTextField(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = darkGreen,
                 unfocusedBorderColor = border,
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
-                focusedTextColor = darkGreen,
-                unfocusedTextColor = darkGreen,
+                focusedContainerColor = EmPalette.White,
+                unfocusedContainerColor = EmPalette.White,
+                focusedTextColor = EmPalette.Ink,
+                unfocusedTextColor = EmPalette.Ink,
                 cursorColor = orange
             ),
             modifier = Modifier

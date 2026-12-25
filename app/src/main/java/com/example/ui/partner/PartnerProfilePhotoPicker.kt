@@ -68,20 +68,21 @@ import com.example.firebase.PhotoPrepareResult
 import com.example.utils.AppLanguage
 import kotlinx.coroutines.launch
 
+import com.example.ui.sahayam.EmPalette
+
 /**
- * Strict VelaCare Partner photo tokens requested:
- * dark green #0B4D2E, cream #FFFDF0, orange #F97316, white #FFFFFF.
+ * Shared VelaCare Partner photo tokens aligned 1:1 with the app's locked EmPalette.
  */
 private object PhotoCardColors {
-    val DarkGreen = Color(0xFF0B4D2E)
-    val LightGreenBg = Color(0xFF0B4D2E).copy(alpha = 0.06f)
-    val InnerCircleBg = Color(0xFF0B4D2E).copy(alpha = 0.09f)
-    val Border = Color(0xFF0B4D2E).copy(alpha = 0.16f)
-    val DashedRing = Color(0xFF0B4D2E).copy(alpha = 0.42f)
-    val Muted = Color(0xFF0B4D2E).copy(alpha = 0.72f)
-    val Orange = Color(0xFFF97316)
-    val Cream = Color(0xFFFFFDF0)
-    val White = Color(0xFFFFFFFF)
+    val DarkGreen = EmPalette.Deep
+    val LightGreenBg = EmPalette.Mint
+    val InnerCircleBg = EmPalette.White
+    val Border = EmPalette.Border
+    val DashedRing = EmPalette.Deep.copy(alpha = 0.42f)
+    val Muted = EmPalette.Muted
+    val Orange = EmPalette.Orange
+    val Cream = EmPalette.MintBg
+    val White = EmPalette.White
 }
 
 /**

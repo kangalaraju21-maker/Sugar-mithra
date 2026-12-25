@@ -262,15 +262,18 @@ object PartnerSecurityHelper {
         resendToken: com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken? = null,
         onCodeSent: (String, com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken) -> Unit,
         onAutoVerified: () -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        onErrorCode: ((String) -> Unit)? = null
     ) {
         val activity = findHostActivity(context)
         if (activity == null) {
+            onErrorCode?.invoke("auth/missing-activity")
             onError("Unable to start SMS OTP on this screen. Please try again.")
             return
         }
         val user = runCatching { Firebase.auth.currentUser }.getOrNull()
         if (user == null) {
+            onErrorCode?.invoke("auth/requires-sign-in")
             onError("Please sign in with Google first.")
             return
         }
@@ -286,13 +289,19 @@ object PartnerSecurityHelper {
                         if (isPhoneCurrentlyVerified(e164Phone)) {
                             onAutoVerified()
                         } else {
-                            onError(err.localizedMessage ?: "OTP verification failed. Please try again.")
+                            val code = extractFirebaseAuthCode(err)
+                            android.util.Log.e("PartnerSecurity", "Partner OTP link failed [$code]", err)
+                            onErrorCode?.invoke(code)
+                            onError(mapPhoneAuthError(err).messageEn)
                         }
                     }
             }
 
             override fun onVerificationFailed(e: com.google.firebase.FirebaseException) {
-                onError(e.localizedMessage ?: "Could not send OTP. Check the number and try again.")
+                val code = extractFirebaseAuthCode(e)
+                android.util.Log.e("PartnerSecurity", "Partner OTP verification failed [$code]", e)
+                onErrorCode?.invoke(code)
+                onError(mapPhoneAuthError(e).messageEn)
             }
 
             override fun onCodeSent(
@@ -313,7 +322,10 @@ object PartnerSecurityHelper {
             }
             com.google.firebase.auth.PhoneAuthProvider.verifyPhoneNumber(builder.build())
         }.onFailure { err ->
-            onError(err.localizedMessage ?: "Unable to request OTP right now.")
+            val code = extractFirebaseAuthCode(err)
+            android.util.Log.e("PartnerSecurity", "Could not start partner OTP [$code]", err)
+            onErrorCode?.invoke(code)
+            onError(mapPhoneAuthError(err).messageEn)
         }
     }
 

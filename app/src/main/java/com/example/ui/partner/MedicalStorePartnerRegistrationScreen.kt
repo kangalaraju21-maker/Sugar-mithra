@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -39,8 +38,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Email
@@ -76,6 +73,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,7 +98,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -120,10 +117,7 @@ import com.example.firebase.PartnerSecurityHelper
 import com.example.firebase.PartnerSubmissionResult
 import com.example.firebase.PhotoPrepareResult
 import com.example.firebase.partnerCurrencySymbol
-import com.example.ui.sahayam.VelaCareLogo
-import com.example.ui.sahayam.VelaCareWordmark
-import com.example.ui.theme.JakartaFont
-import com.example.ui.theme.NotoTeluguFont
+import com.example.ui.sahayam.EmPalette
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
 import kotlinx.coroutines.launch
@@ -132,84 +126,10 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * Exact 5-color palette requested for the Medical Store Partner Registration screen:
- * dark green #0B4D2E, cream #FFFDF0, orange #F97316, light green #E8F5E9, white #FFFFFF.
+ * Medical Store Partner Registration screen aligned 1:1 with VelaCare's locked app-wide
+ * theme (EmPalette), crystal-clear typography (partnerTextStyle matching Type.kt),
+ * and pure single-language copy across all 6 app languages (EN, TE, HI, TA, KN, ES).
  */
-private object StoreRegPalette {
-    val DarkGreen = Color(0xFF0B4D2E)
-    val Cream = Color(0xFFFFFDF0)
-    val Orange = Color(0xFFF97316)
-    val LightGreen = Color(0xFFE8F5E9)
-    val White = Color(0xFFFFFFFF)
-    val SoftOrange = Orange.copy(alpha = 0.14f)
-    val SoftOrangeBorder = Orange.copy(alpha = 0.30f)
-    val Border = DarkGreen.copy(alpha = 0.16f)
-    val CardBorder = DarkGreen.copy(alpha = 0.12f)
-    val Muted = DarkGreen.copy(alpha = 0.65f)
-    val Placeholder = DarkGreen.copy(alpha = 0.44f)
-    val DashedRing = DarkGreen.copy(alpha = 0.42f)
-}
-
-private val STORE_DAYS_OPTIONS = listOf(
-    "Mon - Sun",
-    "Mon - Sat",
-    "Mon - Fri",
-    "Tue - Sun",
-    "24/7 Open"
-)
-
-private val DRUG_AUTHORITY_OPTIONS = listOf(
-    "Andhra Pradesh DCA",
-    "Telangana DCA",
-    "Maharashtra FDA",
-    "Karnataka Drugs Control Dept",
-    "Tamil Nadu Drugs Control Dept",
-    "Delhi Drugs Control Dept",
-    "CDSCO (India)",
-    "FDA (USA)",
-    "MHRA (UK)",
-    "DHA / MOH (UAE)",
-    "Health Canada",
-    "TGA (Australia)"
-)
-
-private fun storeCountryFlag(mode: CountryMode): String = when (mode) {
-    CountryMode.INDIA -> "🇮🇳"
-    CountryMode.USA -> "🇺🇸"
-    CountryMode.UK -> "🇬🇧"
-    CountryMode.UAE -> "🇦🇪"
-    CountryMode.CANADA -> "🇨🇦"
-    CountryMode.AUSTRALIA -> "🇦🇺"
-}
-
-private fun storeCountryName(mode: CountryMode, lang: AppLanguage): String = when (mode) {
-    CountryMode.INDIA -> if (lang == AppLanguage.TE) "భారతదేశం" else "India"
-    CountryMode.USA -> if (lang == AppLanguage.TE) "అమెరికా" else "USA"
-    CountryMode.UK -> if (lang == AppLanguage.TE) "యూకే" else "UK"
-    CountryMode.UAE -> if (lang == AppLanguage.TE) "యూఏఈ" else "UAE"
-    CountryMode.CANADA -> if (lang == AppLanguage.TE) "కెనడా" else "Canada"
-    CountryMode.AUSTRALIA -> if (lang == AppLanguage.TE) "ఆస్ట్రేలియా" else "Australia"
-}
-
-private fun msText(lang: AppLanguage, en: String, te: String): String =
-    if (lang == AppLanguage.TE) te else en
-
-private fun msStyle(
-    lang: AppLanguage,
-    size: androidx.compose.ui.unit.TextUnit,
-    weight: FontWeight,
-    color: Color,
-    lineHeight: androidx.compose.ui.unit.TextUnit = size * 1.28f,
-    textAlign: TextAlign = TextAlign.Unspecified
-): TextStyle = TextStyle(
-    fontFamily = if (lang == AppLanguage.TE) NotoTeluguFont else JakartaFont,
-    fontSize = size,
-    fontWeight = weight,
-    color = color,
-    lineHeight = lineHeight,
-    textAlign = textAlign
-)
-
 @Composable
 fun MedicalStorePartnerRegistrationScreen(
     lang: AppLanguage,
@@ -223,7 +143,10 @@ fun MedicalStorePartnerRegistrationScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // Rule 14: ALL fields open EMPTY with placeholder text only (no demo values).
+    val daysOptions = remember(lang) { partnerDaysOptions(lang, includeWeekendsOnly = false, include247 = true) }
+    val authorityOptions = remember(lang) { storeAuthorityOptions(lang) }
+
+    // ALL fields open EMPTY with localized placeholders only (no demo values).
     var ownerName by remember { mutableStateOf("") }
     var storeName by remember { mutableStateOf("") }
     var mobile by remember { mutableStateOf("") }
@@ -323,18 +246,45 @@ fun MedicalStorePartnerRegistrationScreen(
                 onSubmitted(submission)
             }.onFailure { err ->
                 errorMsg = if (err is DuplicatePartnerFieldException) {
-                    val field = when (err.fieldKey) {
-                        "license" -> msText(lang, "drug license number", "డ్రగ్ లైసెన్స్ నంబర్")
-                        "mobile" -> msText(lang, "mobile number", "మొబైల్ నంబర్")
-                        else -> msText(lang, "email address", "ఇమెయిల్")
+                    when (err.fieldKey) {
+                        "license" -> pt(
+                            lang,
+                            "A store is already registered with this drug license number.",
+                            "ఈ డ్రగ్ లైసెన్స్ నంబర్‌తో స్టోర్ ఇప్పటికే నమోదు అయింది.",
+                            "इस ड्रग लाइसेंस नंबर से एक स्टोर पहले ही पंजीकृत है।",
+                            "இந்த மருந்து உரிம எண்ணுடன் மருந்தகம் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது.",
+                            "ಈ ಔಷಧ ಪರವಾನಗಿ ಸಂಖ್ಯೆಯೊಂದಿಗೆ ಅಂಗಡಿ ಈಗಾಗಲೇ ನೋಂದಾಯಿತವಾಗಿದೆ.",
+                            "Ya existe una farmacia registrada con este número de licencia."
+                        )
+                        "mobile" -> pt(
+                            lang,
+                            "A partner is already registered with this mobile number.",
+                            "ఈ మొబైల్ నంబర్‌తో పార్ట్‌నర్ ఇప్పటికే నమోదు అయ్యారు.",
+                            "इस मोबाइल नंबर से एक पार्टनर पहले ही पंजीकृत हैं।",
+                            "இந்த மொபைல் எண்ணுடன் கூட்டாளர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார்.",
+                            "ಈ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ ಪಾಲುದಾರರು ಈಗಾಗಲೇ ನೋಂದಾಯಿತರಾಗಿದ್ದಾರೆ.",
+                            "Ya existe un socio registrado con este número móvil."
+                        )
+                        else -> pt(
+                            lang,
+                            "A partner is already registered with this email address.",
+                            "ఈ ఇమెయిల్ చిరునామాతో పార్ట్‌నర్ ఇప్పటికే నమోదు అయ్యారు.",
+                            "इस ईमेल पते से एक पार्टनर पहले ही पंजीकृत हैं।",
+                            "இந்த மின்னஞ்சல் முகவரியுடன் கூட்டாளர் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளார்.",
+                            "ಈ ಇಮೇಲ್ ವಿಳಾಸದೊಂದಿಗೆ ಪಾಲುದಾರರು ಈಗಾಗಲೇ ನೋಂದಾಯಿತರಾಗಿದ್ದಾರೆ.",
+                            "Ya existe un socio registrado con este correo electrónico."
+                        )
                     }
-                    msText(
-                        lang,
-                        "Already registered with this $field.",
-                        "ఈ $field తో ఇప్పటికే పార్ట్‌నర్ నమోదు అయింది."
-                    )
                 } else {
-                    err.message ?: msText(lang, "Submission failed. Please try again.", "సబ్మిట్ విఫలమైంది. మళ్లీ ప్రయత్నించండి.")
+                    err.message ?: pt(
+                        lang,
+                        "Submission failed. Please try again.",
+                        "సబ్మిట్ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+                        "सबमिट विफल रहा। कृपया पुनः प्रयास करें।",
+                        "சமர்ப்பிப்பு தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.",
+                        "ಸಲ್ಲಿಕೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+                        "Error al enviar. Inténtalo de nuevo."
+                    )
                 }
             }
         }
@@ -346,59 +296,59 @@ fun MedicalStorePartnerRegistrationScreen(
 
         when {
             ownerName.trim().length < 2 -> {
-                errorMsg = msText(lang, "Please enter owner name.", "యజమాని పేరు నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter owner name.", "యజమాని పేరు నమోదు చేయండి.", "कृपया मालिक का नाम दर्ज करें।", "உரிமையாளர் பெயரை உள்ளிடவும்.", "ಮಾಲೀಕರ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.", "Ingresa el nombre del propietario.")
                 return
             }
             storeName.trim().length < 2 -> {
-                errorMsg = msText(lang, "Please enter store name.", "స్టోర్ పేరు నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter store name.", "స్టోర్ పేరు నమోదు చేయండి.", "कृपया स्टोर का नाम दर्ज करें।", "மருந்தகப் பெயரை உள்ளிடவும்.", "ಅಂಗಡಿ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.", "Ingresa el nombre de la farmacia.")
                 return
             }
             mobile.trim().length < 6 -> {
-                errorMsg = msText(lang, "Please enter a valid mobile number.", "సరైన మొబైల్ నంబర్ నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter a valid mobile number.", "సరైన మొబైల్ నంబర్ నమోదు చేయండి.", "कृपया मान्य मोबाइल नंबर दर्ज करें।", "சரியான மொபைல் எண்ணை உள்ளிடவும்.", "ಸರಿಯಾದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.", "Ingresa un número móvil válido.")
                 return
             }
             !email.trim().contains("@") || email.trim().length < 5 -> {
-                errorMsg = msText(lang, "Please enter a valid email address.", "సరైన ఇమెయిల్ చిరునామా నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter a valid email address.", "సరైన ఇమెయిల్ చిరునామా నమోదు చేయండి.", "कृपया मान्य ईमेल पता दर्ज करें।", "சரியான மின்னஞ்சலை உள்ளிடவும்.", "ಸರಿಯಾದ ಇಮೇಲ್ ವಿಳಾಸ ನಮೂದಿಸಿ.", "Ingresa un correo electrónico válido.")
                 return
             }
             storeAddress.trim().length < 4 -> {
-                errorMsg = msText(lang, "Please enter full store address.", "పూర్తి స్టోర్ చిరునామా నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter full store address.", "పూర్తి స్టోర్ చిరునామా నమోదు చేయండి.", "कृपया पूरा स्टोर पता दर्ज करें।", "முழு மருந்தக முகவரியை உள்ளிடவும்.", "ಪೂರ್ಣ ಅಂಗಡಿ ವಿಳಾಸ ನಮೂದಿಸಿ.", "Ingresa la dirección completa de la farmacia.")
                 return
             }
             city.trim().length < 2 -> {
-                errorMsg = msText(lang, "Please enter city name.", "నగరం పేరు నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter city name.", "నగరం పేరు నమోదు చేయండి.", "कृपया शहर का नाम दर्ज करें।", "நகரத்தின் பெயரை உள்ளிடவும்.", "ನಗರದ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.", "Ingresa el nombre de la ciudad.")
                 return
             }
             storeDays.trim().isEmpty() || storeTimeRange.trim().isEmpty() -> {
-                errorMsg = msText(lang, "Please enter store days and timings.", "స్టోర్ రోజులు మరియు సమయాలు నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter store days and timings.", "స్టోర్ రోజులు మరియు సమయాలు నమోదు చేయండి.", "कृपया स्टोर के दिन और समय दर्ज करें।", "மருந்தக நாட்கள் மற்றும் நேரத்தை உள்ளிடவும்.", "ಅಂಗಡಿ ದಿನಗಳು ಮತ್ತು ಸಮಯವನ್ನು ನಮೂದಿಸಿ.", "Ingresa los días y el horario de la farmacia.")
                 return
             }
             drugLicenseNo.trim().length < 2 -> {
-                errorMsg = msText(lang, "Please enter drug license number.", "డ్రగ్ లైసెన్స్ నంబర్ నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter drug license number.", "డ్రగ్ లైసెన్స్ నంబర్ నమోదు చేయండి.", "कृपया ड्रग लाइसेंस नंबर दर्ज करें।", "மருந்து உரிம எண்ணை உள்ளிடவும்.", "ಔಷಧ ಪರವಾನಗಿ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.", "Ingresa el número de licencia sanitaria.")
                 return
             }
             licenseValidity.trim().isEmpty() -> {
-                errorMsg = msText(lang, "Please select license validity date.", "లైసెన్స్ గడువు తేదీని ఎంచుకోండి.")
+                errorMsg = pt(lang, "Please select license validity date.", "లైసెన్స్ గడువు తేదీని ఎంచుకోండి.", "कृपया लाइसेंस वैधता तिथि चुनें।", "உரிம செல்லுபடியாகும் தேதியைத் தேர்ந்தெடுக்கவும்.", "ಪರವಾನಗಿ ಅವಧಿ ದಿನಾಂಕವನ್ನು ಆಯ್ಕೆಮಾಡಿ.", "Selecciona la fecha de validez de la licencia.")
                 return
             }
             drugAuthority.trim().isEmpty() -> {
-                errorMsg = msText(lang, "Please select State Drug Authority.", "స్టేట్ డ్రగ్ అథారిటీని ఎంచుకోండి.")
+                errorMsg = pt(lang, "Please select State Drug Authority.", "స్టేట్ డ్రగ్ అథారిటీని ఎంచుకోండి.", "कृपया राज्य औषधि प्राधिकरण चुनें।", "மாநில மருந்து ஆணையத்தைத் தேர்ந்தெடுக்கவும்.", "ರಾಜ್ಯ ಔಷಧ ಪ್ರಾಧಿಕಾರವನ್ನು ಆಯ್ಕೆಮಾಡಿ.", "Selecciona la autoridad farmacéutica.")
                 return
             }
             homeDeliveryAvailable && (deliveryChargeText.trim().toDoubleOrNull() == null || deliveryChargeText.trim().toDouble() < 0) -> {
-                errorMsg = msText(lang, "Please enter valid delivery charge.", "సరైన డెలివరీ ఛార్జ్ నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter valid delivery charge.", "సరైన డెలివరీ ఛార్జ్ నమోదు చేయండి.", "कृपया मान्य डिलीवरी शुल्क दर्ज करें।", "சரியான டெலிவரி கட்டணத்தை உள்ளிடவும்.", "ಸರಿಯಾದ ವಿತರಣಾ ಶುಲ್ಕ ನಮೂದಿಸಿ.", "Ingresa un costo de entrega válido.")
                 return
             }
             homeDeliveryAvailable && (minOrderAmountText.trim().toDoubleOrNull() == null || minOrderAmountText.trim().toDouble() < 0) -> {
-                errorMsg = msText(lang, "Please enter valid minimum order amount.", "సరైన కనీస ఆర్డర్ మొత్తం నమోదు చేయండి.")
+                errorMsg = pt(lang, "Please enter valid minimum order amount.", "సరైన కనీస ఆర్డర్ మొత్తం నమోదు చేయండి.", "कृपया मान्य न्यूनतम ऑर्डर राशि दर्ज करें।", "சரியான குறைந்தபட்ச ஆர்டர் தொகையை உள்ளிடவும்.", "ಸರಿಯಾದ ಕನಿಷ್ಠ ಆರ್ಡರ್ ಮೊತ್ತ ನಮೂದಿಸಿ.", "Ingresa un monto mínimo de pedido válido.")
                 return
             }
             localLicenseDocUri == null -> {
-                errorMsg = msText(lang, "Drug license document upload is compulsory.", "డ్రగ్ లైసెన్స్ డాక్యుమెంట్ అప్‌లోడ్ తప్పనిసరి.")
+                errorMsg = pt(lang, "Drug license document upload is compulsory.", "డ్రగ్ లైసెన్స్ డాక్యుమెంట్ అప్‌లోడ్ తప్పనిసరి.", "ड्रग लाइसेंस दस्तावेज़ अपलोड करना अनिवार्य है।", "மருந்து உரிம ஆவணப் பதிவேற்றம் கட்டாயம்.", "ಔಷಧ ಪರವಾನಗಿ ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಕಡ್ಡಾಯ.", "Subir la licencia sanitaria es obligatorio.")
                 return
             }
             !termsAccepted -> {
-                errorMsg = msText(lang, "Please agree to the VelaCare Partner Terms.", "దయచేసి VelaCare పార్ట్‌నర్ నిబంధనలను అంగీకరించండి.")
+                errorMsg = pt(lang, "Please agree to the VelaCare Partner Terms.", "దయచేసి VelaCare పార్ట్‌నర్ నిబంధనలను అంగీకరించండి.", "कृपया VelaCare पार्टनर शर्तों से सहमत हों।", "தயவுசெய்து VelaCare கூட்டாளர் விதிகளை ஏற்கவும்.", "ದಯವಿಟ್ಟು VelaCare ಪಾಲುದಾರ ನಿಯಮಗಳಿಗೆ ಒಪ್ಪಿಕೊಳ್ಳಿ.", "Acepta los términos de socio de VelaCare.")
                 return
             }
         }
@@ -417,12 +367,12 @@ fun MedicalStorePartnerRegistrationScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(StoreRegPalette.Cream)
+            .background(EmPalette.MintBg)
             .navigationBarsPadding()
             .testTag("medical_store_registration_screen")
     ) {
-        // 1. Top row
-        StoreRegTopBar(
+        // 1. App-consistent Top bar
+        PartnerRegistrationTopBar(
             lang = lang,
             onBack = onBack,
             onHelp = { showHelpDialog = true }
@@ -435,63 +385,32 @@ fun MedicalStorePartnerRegistrationScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 2. Heading row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = msText(lang, "Partner Registration", "పార్ట్‌నర్ నమోదు"),
-                        style = msStyle(lang, 28.sp, FontWeight.ExtraBold, StoreRegPalette.DarkGreen, lineHeight = 33.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Canvas(modifier = Modifier.width(68.dp).height(5.dp)) {
-                        val swoosh = Path().apply {
-                            moveTo(0f, size.height * 0.72f)
-                            quadraticTo(size.width * 0.5f, 0f, size.width, size.height * 0.55f)
-                        }
-                        drawPath(
-                            path = swoosh,
-                            color = StoreRegPalette.Orange,
-                            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = msText(lang, "Complete details\nfor quick approval", "త్వరిత ఆమోదానికి\nవివరాలు పూర్తి చేయండి"),
-                    style = msStyle(lang, 12.sp, FontWeight.Medium, StoreRegPalette.Muted, lineHeight = 16.sp, textAlign = TextAlign.End),
-                    maxLines = 2
-                )
-            }
+            // 2. App-consistent Heading row
+            PartnerRegistrationHeadingRow(lang = lang)
 
-            // 3. White Selected Partner Type Card
+            // 3. White Selected Partner Type Card with Pharmacy Vector Illustration
             StoreSelectedTypeCard(lang = lang)
 
-            // 4. Step indicator row
-            StoreStepIndicatorRow(lang = lang)
+            // 4. App-consistent Step indicator row
+            PartnerRegistrationStepper(lang = lang)
 
             // 5. White Card: "Store & Owner Details"
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = StoreRegPalette.White,
-                border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    StoreCardHeaderRow(
+                    PartnerSectionHeaderRow(
                         icon = Icons.Outlined.Storefront,
-                        title = msText(lang, "Store & Owner Details", "స్టోర్ & యజమాని వివరాలు"),
+                        title = pt(lang, "Store & Owner Details", "స్టోర్ & యజమాని వివరాలు", "स्टोर और मालिक का विवरण", "மருந்தகம் & உரிமையாளர் விவரம்", "ಅಂಗಡಿ & ಮಾಲೀಕರ ವಿವರಗಳು", "Datos de farmacia y titular"),
                         lang = lang,
-                        badgeText = msText(lang, "Step 1 of 1", "దశ 1 / 1")
+                        badgeText = pt(lang, "Step 1 of 1", "దశ 1 / 1", "चरण 1 / 1", "படி 1 / 1", "ಹಂತ 1 / 1", "Paso 1 de 1")
                     )
 
                     StorePhotoPickerCard(
@@ -508,22 +427,22 @@ fun MedicalStorePartnerRegistrationScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         StoreTextField(
-                            label = msText(lang, "Owner Name", "యజమాని పేరు"),
+                            label = pt(lang, "Owner Name", "యజమాని పేరు", "मालिक का नाम", "உரிமையாளர் பெயர்", "ಮಾಲೀಕರ ಹೆಸರು", "Nombre del titular"),
                             required = true,
                             value = ownerName,
                             onValueChange = { ownerName = it },
-                            placeholder = msText(lang, "Enter owner name", "యజమాని పేరు"),
+                            placeholder = pt(lang, "Enter owner name", "యజమాని పేరు", "मालिक का नाम", "உரிமையாளர் பெயர்", "ಮಾಲೀಕರ ಹೆಸರು", "Nombre del titular"),
                             lang = lang,
                             trailingIcon = Icons.Outlined.Person,
                             modifier = Modifier.weight(1f),
                             testTag = "store_owner_name_input"
                         )
                         StoreTextField(
-                            label = msText(lang, "Store Name", "స్టోర్ పేరు"),
+                            label = pt(lang, "Store Name", "స్టోర్ పేరు", "स्टोर का नाम", "மருந்தகப் பெயர்", "ಅಂಗಡಿ ಹೆಸರು", "Nombre de farmacia"),
                             required = true,
                             value = storeName,
                             onValueChange = { storeName = it },
-                            placeholder = msText(lang, "Enter store name", "స్టోర్ పేరు"),
+                            placeholder = pt(lang, "Enter store name", "స్టోర్ పేరు", "स्टोर का नाम", "மருந்தகப் பெயர்", "ಅಂಗಡಿ ಹೆಸರು", "Nombre de farmacia"),
                             lang = lang,
                             trailingIcon = Icons.Outlined.Storefront,
                             modifier = Modifier.weight(1f),
@@ -537,14 +456,14 @@ fun MedicalStorePartnerRegistrationScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         StoreTextField(
-                            label = msText(lang, "Mobile Number", "మొబైల్ నంబర్"),
+                            label = pt(lang, "Mobile Number", "మొబైల్ నంబర్", "मोबाइल नंबर", "மொபைல் எண்", "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "Número móvil"),
                             required = true,
                             value = mobile,
                             onValueChange = {
                                 mobile = it
                                 mobileVerified = PartnerSecurityHelper.isPhoneCurrentlyVerified(it)
                             },
-                            placeholder = "+${country.dialCode} Mobile no.",
+                            placeholder = "+${country.dialCode} " + pt(lang, "Mobile no.", "మొబైల్ నం.", "मोबाइल नं.", "எண்", "ಸಂಖ್ಯೆ", "Móvil"),
                             lang = lang,
                             keyboardType = KeyboardType.Phone,
                             trailingIcon = Icons.Outlined.Phone,
@@ -552,7 +471,7 @@ fun MedicalStorePartnerRegistrationScreen(
                             testTag = "store_mobile_input"
                         )
                         StoreTextField(
-                            label = msText(lang, "Email Address", "ఇమెయిల్ చిరునామా"),
+                            label = pt(lang, "Email Address", "ఇమెయిల్ చిరునామా", "ईमेल पता", "மின்னஞ்சல் முகவரி", "ಇಮೇಲ್ ವಿಳಾಸ", "Correo electrónico"),
                             required = true,
                             value = email,
                             onValueChange = {
@@ -570,11 +489,19 @@ fun MedicalStorePartnerRegistrationScreen(
 
                     // Store Address* full width
                     StoreTextField(
-                        label = msText(lang, "Store Address", "స్టోర్ చిరునామా"),
+                        label = pt(lang, "Store Address", "స్టోర్ చిరునామా", "स्टोर का पता", "மருந்தக முகவரி", "ಅಂಗಡಿ ವಿಳಾಸ", "Dirección de la farmacia"),
                         required = true,
                         value = storeAddress,
                         onValueChange = { storeAddress = it },
-                        placeholder = msText(lang, "Shop no., street, area & postal code", "షాప్ నం., వీధి, ప్రాంతం & పిన్ కోడ్"),
+                        placeholder = pt(
+                            lang,
+                            "Shop no., street, area & postal code",
+                            "షాప్ నం., వీధి, ప్రాంతం & పిన్ కోడ్",
+                            "दुकान सं., गली, क्षेत्र और पिन कोड",
+                            "கடை எண், தெரு, பகுதி & அஞ்சல் குறியீடு",
+                            "ಅಂಗಡಿ ಸಂ., ರಸ್ತೆ, ಪ್ರದೇಶ ಮತ್ತು ಪಿನ್ ಕೋಡ್",
+                            "Local, calle, zona y código postal"
+                        ),
                         lang = lang,
                         singleLine = false,
                         minHeightDp = 64,
@@ -594,11 +521,11 @@ fun MedicalStorePartnerRegistrationScreen(
                             modifier = Modifier.weight(1f)
                         )
                         StoreTextField(
-                            label = msText(lang, "City", "నగరం"),
+                            label = pt(lang, "City", "నగరం", "शहर", "நகரம்", "ನಗರ", "Ciudad"),
                             required = true,
                             value = city,
                             onValueChange = { city = it },
-                            placeholder = msText(lang, "Enter city", "నగరం పేరు"),
+                            placeholder = pt(lang, "Enter city", "నగరం పేరు", "शहर का नाम", "நகரம்", "ನಗರ", "Ciudad"),
                             lang = lang,
                             trailingIcon = Icons.Outlined.LocationOn,
                             modifier = Modifier.weight(1f),
@@ -609,7 +536,7 @@ fun MedicalStorePartnerRegistrationScreen(
                     // Store Timings*: day dropdown and time
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         StoreRequiredLabel(
-                            text = msText(lang, "Store Timings", "స్టోర్ సమయాలు"),
+                            text = pt(lang, "Store Timings", "స్టోర్ సమయాలు", "स्टोर का समय", "மருந்தக நேரம்", "ಅಂಗಡಿ ಸಮಯ", "Horario de atención"),
                             required = true,
                             lang = lang
                         )
@@ -620,8 +547,8 @@ fun MedicalStorePartnerRegistrationScreen(
                         ) {
                             StoreInlineDropdown(
                                 selectedValue = storeDays,
-                                placeholder = msText(lang, "Days", "రోజులు"),
-                                options = STORE_DAYS_OPTIONS,
+                                placeholder = pt(lang, "Days", "రోజులు", "दिन", "நாட்கள்", "ದಿನಗಳು", "Días"),
+                                options = daysOptions,
                                 leadingIcon = Icons.Outlined.Schedule,
                                 lang = lang,
                                 onSelect = { storeDays = it },
@@ -645,18 +572,18 @@ fun MedicalStorePartnerRegistrationScreen(
             // 6. White Card: "Drug License Information"
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = StoreRegPalette.White,
-                border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    StoreCardHeaderRow(
+                    PartnerSectionHeaderRow(
                         icon = Icons.Outlined.Shield,
-                        title = msText(lang, "Drug License Information", "డ్రగ్ లైసెన్స్ వివరాలు"),
+                        title = pt(lang, "Drug License Information", "డ్రగ్ లైసెన్స్ వివరాలు", "ड्रग लाइसेंस जानकारी", "மருந்து உரிம விவரம்", "ಔಷಧ ಪರವಾನಗಿ ವಿವರಗಳು", "Información de licencia sanitaria"),
                         lang = lang,
                         showTrailingCheck = true
                     )
@@ -667,21 +594,21 @@ fun MedicalStorePartnerRegistrationScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         StoreTextField(
-                            label = msText(lang, "Drug License No.", "డ్రగ్ లైసెన్స్ నం."),
+                            label = pt(lang, "Drug License No.", "డ్రగ్ లైసెన్స్ నం.", "ड्रग लाइसेंस नं.", "மருந்து உரிம எண்", "ಔಷಧ ಪರವಾನಗಿ ಸಂ.", "N.º de licencia"),
                             required = true,
                             value = drugLicenseNo,
                             onValueChange = { drugLicenseNo = it },
-                            placeholder = msText(lang, "License number", "లైసెన్స్ నంబర్"),
+                            placeholder = pt(lang, "License number", "లైసెన్స్ నంబర్", "लाइसेंस नंबर", "உரிம எண்", "ಪರವಾನಗಿ ಸಂಖ್ಯೆ", "Número de licencia"),
                             lang = lang,
                             trailingIcon = Icons.Outlined.Description,
                             modifier = Modifier.weight(1f),
                             testTag = "store_license_input"
                         )
                         StoreDateField(
-                            label = msText(lang, "License Validity", "లైసెన్స్ గడువు"),
+                            label = pt(lang, "License Validity", "లైసెన్స్ గడువు", "लाइसेंस वैधता", "உரிம செல்லுபடி", "ಪರವಾನಗಿ ಅವಧಿ", "Validez de licencia"),
                             required = true,
                             value = licenseValidity,
-                            placeholder = msText(lang, "Select date", "తేదీ ఎంచుకోండి"),
+                            placeholder = pt(lang, "Select date", "తేదీ ఎంచుకోండి", "तिथि चुनें", "தேதி தேர்ந்தெடு", "ದಿನಾಂಕ ಆಯ್ಕೆ", "Elegir fecha"),
                             lang = lang,
                             onClick = { openValidityDatePicker() },
                             modifier = Modifier.weight(1f),
@@ -695,22 +622,22 @@ fun MedicalStorePartnerRegistrationScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         StoreDropdownField(
-                            label = msText(lang, "State Drug Authority", "స్టేట్ డ్రగ్ అథారిటీ"),
+                            label = pt(lang, "State Drug Authority", "స్టేట్ డ్రగ్ అథారిటీ", "राज्य औषधि प्राधिकरण", "மாநில மருந்து ஆணையம்", "ರಾಜ್ಯ ಔಷಧ ಪ್ರಾಧಿಕಾರ", "Autoridad farmacéutica"),
                             required = true,
                             selectedValue = drugAuthority,
-                            placeholder = msText(lang, "Select authority", "అథారిటీ ఎంచుకోండి"),
-                            options = DRUG_AUTHORITY_OPTIONS,
+                            placeholder = pt(lang, "Select authority", "అథారిటీ ఎంచుకోండి", "प्राधिकरण चुनें", "ஆணையம் தேர்ந்தெடு", "ಪ್ರಾಧಿಕಾರ ಆಯ್ಕೆ", "Elegir autoridad"),
+                            options = authorityOptions,
                             lang = lang,
                             onSelect = { drugAuthority = it },
                             modifier = Modifier.weight(1f),
                             testTag = "store_authority_dropdown"
                         )
                         StoreTextField(
-                            label = msText(lang, "GST Number (Optional)", "GST నంబర్ (ఐచ్ఛికం)"),
+                            label = pt(lang, "GST Number (Optional)", "జీఎస్‌టీ నంబర్ (ఐచ్ఛికం)", "जीएसटी नंबर (वैकल्पिक)", "ஜிஎஸ்டி எண் (விருப்பம்)", "ಜಿಎಸ್‌ಟಿ ಸಂಖ್ಯೆ (ಐಚ್ಛಿಕ)", "N.º fiscal (opcional)"),
                             required = false,
                             value = gstNumber,
                             onValueChange = { gstNumber = it.uppercase() },
-                            placeholder = msText(lang, "Enter GST number", "GST నంబర్"),
+                            placeholder = pt(lang, "Enter GST number", "జీఎస్‌టీ నంబర్", "जीएसटी नंबर", "ஜிஎஸ்டி எண்", "ಜಿಎಸ್‌ಟಿ ಸಂಖ್ಯೆ", "Número fiscal"),
                             lang = lang,
                             trailingIcon = Icons.Outlined.Description,
                             modifier = Modifier.weight(1f),
@@ -720,10 +647,14 @@ fun MedicalStorePartnerRegistrationScreen(
 
                     StoreMintNoteStrip(
                         icon = Icons.Rounded.VerifiedUser,
-                        text = msText(
+                        text = pt(
                             lang,
                             "Your drug license will be verified by our admin team before approval.",
-                            "ఆమోదానికి ముందు మా అడ్మిన్ బృందం మీ డ్రగ్ లైసెన్స్‌ను ధృవీకరిస్తుంది."
+                            "ఆమోదానికి ముందు మా అడ్మిన్ బృందం మీ డ్రగ్ లైసెన్స్‌ను ధృవీకరిస్తుంది.",
+                            "स्वीकृति से पहले हमारी एडमिन टीम आपके ड्रग लाइसेंस की जांच करेगी।",
+                            "ஒப்புதலுக்கு முன் எங்கள் நிர்வாகக் குழு உங்கள் மருந்து உரிமத்தைச் சரிபார்க்கும்.",
+                            "ಅನುಮೋದನೆಯ ಮೊದಲು ನಮ್ಮ ಆಡ್ಮಿನ್ ತಂಡ ನಿಮ್ಮ ಔಷಧ ಪರವಾನಗಿ ಪರಿಶೀಲಿಸುತ್ತದೆ.",
+                            "Nuestro equipo verificará tu licencia sanitaria antes de aprobarla."
                         ),
                         lang = lang
                     )
@@ -733,18 +664,18 @@ fun MedicalStorePartnerRegistrationScreen(
             // 7. White Card: "Home Delivery"
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = StoreRegPalette.White,
-                border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    StoreCardHeaderRow(
+                    PartnerSectionHeaderRow(
                         icon = Icons.Outlined.LocalShipping,
-                        title = msText(lang, "Home Delivery", "హోమ్ డెలివరీ"),
+                        title = pt(lang, "Home Delivery", "హోమ్ డెలివరీ", "होम डिलीवरी", "வீட்டு விநியோகம்", "ಮನೆ ವಿತರಣೆ", "Entrega a domicilio"),
                         lang = lang,
                         showTrailingCheck = true
                     )
@@ -755,7 +686,7 @@ fun MedicalStorePartnerRegistrationScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         StoreRequiredLabel(
-                            text = msText(lang, "Home Delivery Available", "హోమ్ డెలివరీ ఉందా"),
+                            text = pt(lang, "Home Delivery Available", "హోమ్ డెలివరీ ఉందా", "होम डिलीवरी उपलब्ध", "வீட்டு விநியோகம் உள்ளதா", "ಮನೆ ವಿತರಣೆ ಲಭ್ಯವಿದೆಯೇ", "Entrega a domicilio disponible"),
                             required = true,
                             lang = lang,
                             modifier = Modifier.weight(1f)
@@ -775,10 +706,14 @@ fun MedicalStorePartnerRegistrationScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             StoreTextField(
-                                label = msText(
+                                label = pt(
                                     lang,
                                     "Delivery Charge (${currencySymbol.trim()})",
-                                    "డెలివరీ ఛార్జ్ (${currencySymbol.trim()})"
+                                    "డెలివరీ ఛార్జ్ (${currencySymbol.trim()})",
+                                    "डिलीवरी शुल्क (${currencySymbol.trim()})",
+                                    "டெலிவரி கட்டணம் (${currencySymbol.trim()})",
+                                    "ವಿತರಣಾ ಶುಲ್ಕ (${currencySymbol.trim()})",
+                                    "Costo de entrega (${currencySymbol.trim()})"
                                 ),
                                 required = true,
                                 value = deliveryChargeText,
@@ -791,10 +726,14 @@ fun MedicalStorePartnerRegistrationScreen(
                                 testTag = "store_delivery_charge_input"
                             )
                             StoreTextField(
-                                label = msText(
+                                label = pt(
                                     lang,
-                                    "Minimum Order Amount (${currencySymbol.trim()})",
-                                    "కనీస ఆర్డర్ (${currencySymbol.trim()})"
+                                    "Minimum Order (${currencySymbol.trim()})",
+                                    "కనీస ఆర్డర్ (${currencySymbol.trim()})",
+                                    "न्यूनतम ऑर्डर (${currencySymbol.trim()})",
+                                    "குறைந்தபட்ச ஆர்டர் (${currencySymbol.trim()})",
+                                    "ಕನಿಷ್ಠ ಆರ್ಡರ್ (${currencySymbol.trim()})",
+                                    "Pedido mínimo (${currencySymbol.trim()})"
                                 ),
                                 required = true,
                                 value = minOrderAmountText,
@@ -811,10 +750,14 @@ fun MedicalStorePartnerRegistrationScreen(
 
                     StoreMintNoteStrip(
                         icon = Icons.Outlined.LocalShipping,
-                        text = msText(
+                        text = pt(
                             lang,
                             "Orders above the minimum amount qualify for home delivery.",
-                            "కనీస ఆర్డర్ మొత్తానికి మించిన ఆర్డర్లు హోమ్ డెలివరీకి అర్హులు."
+                            "కనీస ఆర్డర్ మొత్తానికి మించిన ఆర్డర్లు హోమ్ డెలివరీకి అర్హులు.",
+                            "न्यूनतम राशि से अधिक के ऑर्डर होम डिलीवरी के योग्य हैं।",
+                            "குறைந்தபட்ச தொகைக்கு மேல் உள்ள ஆர்டர்கள் வீட்டு விநியோகத்திற்கு தகுதியானவை.",
+                            "ಕನಿಷ್ಠ ಮೊತ್ತಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ಆರ್ಡರ್‌ಗಳು ಮನೆ ವಿತರಣೆಗೆ ಅರ್ಹವಾಗಿವೆ.",
+                            "Los pedidos superiores al monto mínimo aplican para entrega."
                         ),
                         lang = lang
                     )
@@ -852,41 +795,38 @@ fun MedicalStorePartnerRegistrationScreen(
                     checked = termsAccepted,
                     onCheckedChange = { termsAccepted = it },
                     colors = CheckboxDefaults.colors(
-                        checkedColor = StoreRegPalette.DarkGreen,
-                        uncheckedColor = StoreRegPalette.DarkGreen.copy(alpha = 0.55f),
-                        checkmarkColor = StoreRegPalette.White
+                        checkedColor = EmPalette.Deep,
+                        uncheckedColor = EmPalette.Deep.copy(alpha = 0.55f),
+                        checkmarkColor = EmPalette.White
                     ),
                     modifier = Modifier.testTag("store_terms_checkbox")
                 )
+                val termsPrefix = pt(lang, "I agree to the VelaCare ", "నేను VelaCare ", "मैं VelaCare ", "நான் VelaCare ", "ನಾನು VelaCare ", "Acepto los ")
+                val termsLink = pt(lang, "Partner Terms", "పార్ట్‌నర్ నిబంధనలకు", "पार्टनर शर्तों", "கூட்டாளர் விதிகளை", "ಪಾಲುದಾರ ನಿಯಮಗಳಿಗೆ", "Términos de socio")
+                val termsSuffix = pt(
+                    lang,
+                    " & verify that the details provided are correct.",
+                    " అంగీకరిస్తున్నాను & ఇచ్చిన వివరాలు సరైనవని ధృవీకరిస్తున్నాను.",
+                    " से सहमत हूँ और पुष्टि करता हूँ कि दिए गए विवरण सही हैं।",
+                    " ஏற்கிறேன் மற்றும் வழங்கிய விவரங்கள் சரியானவை என உறுதிப்படுத்துகிறேன்.",
+                    " ಒಪ್ಪುತ್ತೇನೆ ಮತ್ತು ನೀಡಿದ ವಿವರಗಳು ಸರಿಯಾಗಿವೆ ಎಂದು ದೃಢೀಕರಿಸುತ್ತೇನೆ.",
+                    " de VelaCare y confirmo que los datos son correctos."
+                )
                 Text(
                     text = buildAnnotatedString {
-                        if (lang == AppLanguage.TE) {
-                            append("నేను VelaCare ")
-                            withStyle(
-                                SpanStyle(
-                                    color = StoreRegPalette.DarkGreen,
-                                    fontWeight = FontWeight.Bold,
-                                    textDecoration = TextDecoration.Underline
-                                )
-                            ) {
-                                append("పార్ట్‌నర్ నిబంధనలకు")
-                            }
-                            append(" అంగీకరిస్తున్నాను & ఇచ్చిన వివరాలు సరైనవని ధృవీకరిస్తున్నాను.")
-                        } else {
-                            append("I agree to the VelaCare ")
-                            withStyle(
-                                SpanStyle(
-                                    color = StoreRegPalette.DarkGreen,
-                                    fontWeight = FontWeight.Bold,
-                                    textDecoration = TextDecoration.Underline
-                                )
-                            ) {
-                                append("Partner Terms")
-                            }
-                            append(" & verify that the details provided are correct.")
+                        append(termsPrefix)
+                        withStyle(
+                            SpanStyle(
+                                color = EmPalette.Deep,
+                                fontWeight = FontWeight.Bold,
+                                textDecoration = TextDecoration.Underline
+                            )
+                        ) {
+                            append(termsLink)
                         }
+                        append(termsSuffix)
                     },
-                    style = msStyle(lang, 12.5.sp, FontWeight.Medium, StoreRegPalette.DarkGreen, lineHeight = 17.sp),
+                    style = partnerTextStyle(lang, 12.5.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 18.sp),
                     modifier = Modifier
                         .weight(1f)
                         .clickable { showTermsDialog = true }
@@ -896,13 +836,13 @@ fun MedicalStorePartnerRegistrationScreen(
             if (!errorMsg.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = StoreRegPalette.SoftOrange,
-                    border = BorderStroke(1.dp, StoreRegPalette.Orange),
+                    color = EmPalette.CardPeach,
+                    border = BorderStroke(1.dp, EmPalette.Orange),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = errorMsg.orEmpty(),
-                        style = msStyle(lang, 12.5.sp, FontWeight.Bold, StoreRegPalette.DarkGreen, lineHeight = 17.sp),
+                        style = partnerTextStyle(lang, 12.5.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 18.sp),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                     )
                 }
@@ -914,10 +854,10 @@ fun MedicalStorePartnerRegistrationScreen(
                 enabled = !isSubmitting,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = StoreRegPalette.Orange,
-                    contentColor = StoreRegPalette.White,
-                    disabledContainerColor = StoreRegPalette.Orange.copy(alpha = 0.55f),
-                    disabledContentColor = StoreRegPalette.White
+                    containerColor = EmPalette.Orange,
+                    contentColor = EmPalette.White,
+                    disabledContainerColor = EmPalette.Orange.copy(alpha = 0.55f),
+                    disabledContentColor = EmPalette.White
                 ),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
                 modifier = Modifier
@@ -927,34 +867,35 @@ fun MedicalStorePartnerRegistrationScreen(
             ) {
                 if (isSubmitting) {
                     CircularProgressIndicator(
-                        color = StoreRegPalette.White,
+                        color = EmPalette.White,
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = msText(lang, "Submit for Approval", "ఆమోదం కోసం సమర్పించండి"),
-                    style = msStyle(lang, 16.sp, FontWeight.Bold, StoreRegPalette.White, lineHeight = 20.sp)
+                    text = pt(lang, "Submit for Approval", "ఆమోదం కోసం సమర్పించండి", "स्वीकृति हेतु सबमिट करें", "ஒப்புதலுக்குச் சமர்ப்பிக்கவும்", "ಅನುಮೋದನೆಗಾಗಿ ಸಲ್ಲಿಸಿ", "Enviar para aprobación"),
+                    style = partnerTextStyle(lang, 16.sp, FontWeight.Bold, EmPalette.White, lineHeight = 21.sp)
                 )
                 if (!isSubmitting) {
                     Spacer(modifier = Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
                             .size(26.dp)
-                            .background(StoreRegPalette.White.copy(alpha = 0.24f), CircleShape),
+                            .background(EmPalette.White.copy(alpha = 0.24f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
-                            tint = StoreRegPalette.White,
+                            tint = EmPalette.White,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                 }
             }
 
+            // 11. Footer
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -965,17 +906,21 @@ fun MedicalStorePartnerRegistrationScreen(
                 Icon(
                     imageVector = Icons.Rounded.VerifiedUser,
                     contentDescription = null,
-                    tint = StoreRegPalette.DarkGreen,
+                    tint = EmPalette.Deep,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = msText(
+                    text = pt(
                         lang,
                         "Admin approval required • Usually within 24-48 hours",
-                        "అడ్మిన్ ఆమోదం అవసరం • సాధారణంగా 24-48 గంటల్లో"
+                        "అడ్మిన్ ఆమోదం అవసరం • సాధారణంగా 24-48 గంటల్లో",
+                        "एडमिन स्वीकृति आवश्यक • प्रायः 24-48 घंटे में",
+                        "நிர்வாக ஒப்புதல் தேவை • பொதுவாக 24-48 மணிநேரம்",
+                        "ಆಡ್ಮಿನ್ ಅನುಮೋದನೆ ಅಗತ್ಯ • ಸಾಮಾನ್ಯವಾಗಿ 24-48 ಗಂಟೆ",
+                        "Aprobación admin requerida • Normalmente 24-48 horas"
                     ),
-                    style = msStyle(lang, 12.sp, FontWeight.Medium, StoreRegPalette.Muted, lineHeight = 16.sp),
+                    style = partnerTextStyle(lang, 12.sp, FontWeight.Medium, EmPalette.Muted, lineHeight = 16.sp),
                     textAlign = TextAlign.Center
                 )
             }
@@ -989,21 +934,25 @@ fun MedicalStorePartnerRegistrationScreen(
     if (showTermsDialog) {
         AlertDialog(
             onDismissRequest = { showTermsDialog = false },
-            containerColor = StoreRegPalette.White,
+            containerColor = EmPalette.White,
             title = {
                 Text(
-                    msText(lang, "VelaCare Partner Terms", "VelaCare పార్ట్‌నర్ నిబంధనలు"),
-                    style = msStyle(lang, 17.sp, FontWeight.Bold, StoreRegPalette.DarkGreen)
+                    pt(lang, "VelaCare Partner Terms", "VelaCare పార్ట్‌నర్ నిబంధనలు", "VelaCare पार्टनर शर्तें", "VelaCare கூட்டாளர் விதிகள்", "VelaCare ಪಾಲುದಾರ ನಿಯಮಗಳು", "Términos de VelaCare"),
+                    style = partnerTextStyle(lang, 17.sp, FontWeight.Bold, EmPalette.Deep)
                 )
             },
             text = {
                 Text(
-                    text = msText(
+                    text = pt(
                         lang,
-                        "I confirm that all store details, drug license number, validity date, delivery charges, and documents provided are accurate and genuine. I understand VelaCare will verify my drug license before activation.",
-                        "నేను ఇచ్చిన స్టోర్ వివరాలు, డ్రగ్ లైసెన్స్ నంబర్, గడువు తేదీ, డెలివరీ ఛార్జీలు మరియు డాక్యుమెంట్లు నిజమైనవి అని ధృవీకరిస్తున్నాను. ఆమోదానికి ముందు VelaCare మా లైసెన్స్‌ను పరిశీలిస్తుంది."
+                        "I confirm that all store details, owner information, drug license number, validity date, delivery charges, and uploaded documents are accurate and genuine. VelaCare will verify my license before activating my store listing.",
+                        "నేను ఇచ్చిన స్టోర్ వివరాలు, యజమాని వివరాలు, డ్రగ్ లైసెన్స్ నంబర్, గడువు తేదీ, డెలివరీ ఛార్జీలు మరియు అప్‌లోడ్ చేసిన డాక్యుమెంట్లు నిజమైనవి అని ధృవీకరిస్తున్నాను. ఆమోదానికి ముందు VelaCare నా లైసెన్స్‌ను పరిశీలిస్తుంది.",
+                        "मैं पुष्टि करता हूँ कि दिए गए सभी स्टोर विवरण, मालिक जानकारी, ड्रग लाइसेंस नंबर, वैधता तिथि, डिलीवरी शुल्क और दस्तावेज़ सही हैं। सक्रिय करने से पहले VelaCare लाइसेंस की जांच करेगा।",
+                        "நான் அளித்த மருந்தக விவரங்கள், உரிமையாளர் தகவல், மருந்து உரிம எண், செல்லுபடி தேதி, டெலிவரி கட்டணம் மற்றும் ஆவணங்கள் சரியானவை என உறுதிப்படுத்துகிறேன். செயல்பாட்டிற்கு முன் VelaCare உரிமத்தைச் சரிபார்க்கும்.",
+                        "ನಾನು ನೀಡಿದ ಅಂಗಡಿ ವಿವರಗಳು, ಮಾಲೀಕರ ಮಾಹಿತಿ, ಔಷಧ ಪರವಾನಗಿ ಸಂಖ್ಯೆ, ಅವಧಿ ದಿನಾಂಕ, ವಿತರಣಾ ಶುಲ್ಕ ಮತ್ತು ದಾಖಲೆಗಳು ನಿಜವೆಂದು ದೃಢೀಕರಿಸುತ್ತೇನೆ. ಸಕ್ರಿಯಗೊಳಿಸುವ ಮೊದಲು VelaCare ಪರವಾನಗಿ ಪರಿಶೀಲಿಸುತ್ತದೆ.",
+                        "Confirmo que todos los datos de la farmacia, titular, número de licencia sanitaria, vigencia, costos de entrega y documentos son reales. VelaCare verificará la licencia antes de activar el perfil."
                     ),
-                    style = msStyle(lang, 13.5.sp, FontWeight.Medium, StoreRegPalette.DarkGreen, lineHeight = 20.sp)
+                    style = partnerTextStyle(lang, 13.5.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 20.sp)
                 )
             },
             confirmButton = {
@@ -1013,14 +962,20 @@ fun MedicalStorePartnerRegistrationScreen(
                         showTermsDialog = false
                     },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = StoreRegPalette.DarkGreen)
+                    colors = ButtonDefaults.buttonColors(containerColor = EmPalette.Deep)
                 ) {
-                    Text(msText(lang, "I Agree", "అంగీకరిస్తున్నాను"), style = msStyle(lang, 13.5.sp, FontWeight.Bold, StoreRegPalette.White))
+                    Text(
+                        pt(lang, "I Agree", "అంగీకరిస్తున్నాను", "सहमत हूँ", "ஒப்புக்கொள்கிறேன்", "ಒಪ್ಪುತ್ತೇನೆ", "Acepto"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.White)
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTermsDialog = false }) {
-                    Text(msText(lang, "Close", "మూసివేయి"), style = msStyle(lang, 13.5.sp, FontWeight.Bold, StoreRegPalette.DarkGreen))
+                    Text(
+                        pt(lang, "Close", "మూసివేయి", "बंद करें", "மூடு", "ಮುಚ್ಚಿ", "Cerrar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.Deep)
+                    )
                 }
             }
         )
@@ -1029,11 +984,11 @@ fun MedicalStorePartnerRegistrationScreen(
     if (showVerifyDialog) {
         AlertDialog(
             onDismissRequest = { showVerifyDialog = false },
-            containerColor = StoreRegPalette.White,
+            containerColor = EmPalette.White,
             title = {
                 Text(
-                    text = msText(lang, "Quick Identity Verification", "గుర్తింపు ధృవీకరణ"),
-                    style = msStyle(lang, 17.sp, FontWeight.Bold, StoreRegPalette.DarkGreen)
+                    pt(lang, "Quick Identity Verification", "గుర్తింపు ధృవీకరణ", "पहचान सत्यापन", "அடையாளச் சரிபார்ப்பு", "ಗುರುತು ಪರಿಶೀಲನೆ", "Verificación de identidad"),
+                    style = partnerTextStyle(lang, 17.sp, FontWeight.Bold, EmPalette.Deep)
                 )
             },
             text = {
@@ -1042,12 +997,16 @@ fun MedicalStorePartnerRegistrationScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = msText(
+                        text = pt(
                             lang,
                             "Please verify your mobile number via OTP and email before submitting your medical store.",
-                            "మీ మెడికల్ స్టోర్ సబ్మిట్ చేయడానికి ముందు మొబైల్ OTP మరియు ఇమెయిల్ ధృవీకరించండి."
+                            "మీ మెడికల్ స్టోర్ సబ్మిట్ చేయడానికి ముందు మొబైల్ OTP మరియు ఇమెయిల్ ధృవీకరించండి.",
+                            "मेडिकल स्टोर सबमिट करने से पहले कृपया मोबाइल OTP और ईमेल सत्यापित करें।",
+                            "மருந்தகத்தைச் சமர்ப்பிக்கும் முன் மொபைல் OTP மற்றும் மின்னஞ்சலைச் சரிபார்க்கவும்.",
+                            "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್ ಸಲ್ಲಿಸುವ ಮೊದಲು ಮೊಬೈಲ್ OTP ಮತ್ತು ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ.",
+                            "Verifica tu móvil por OTP y correo antes de enviar tu farmacia."
                         ),
-                        style = msStyle(lang, 12.5.sp, FontWeight.Medium, StoreRegPalette.Muted, lineHeight = 18.sp)
+                        style = partnerTextStyle(lang, 12.5.sp, FontWeight.Medium, EmPalette.Muted, lineHeight = 18.sp)
                     )
                     PartnerMobileOtpSection(
                         mobile = mobile,
@@ -1073,7 +1032,7 @@ fun MedicalStorePartnerRegistrationScreen(
                         } else {
                             Toast.makeText(
                                 context,
-                                msText(lang, "Complete both OTP and email verification.", "OTP మరియు ఇమెయిల్ ధృవీకరణ పూర్తి చేయండి."),
+                                pt(lang, "Complete both OTP and email verification.", "OTP మరియు ఇమెయిల్ ధృవీకరణ పూర్తి చేయండి.", "OTP और ईमेल सत्यापन पूरा करें।", "OTP மற்றும் மின்னஞ்சல் சரிபார்ப்பை முடிக்கவும்.", "OTP ಮತ್ತು ಇಮೇಲ್ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳಿಸಿ.", "Completa la verificación OTP y correo."),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -1081,16 +1040,22 @@ fun MedicalStorePartnerRegistrationScreen(
                     enabled = mobileVerified && emailVerified,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = StoreRegPalette.Orange,
-                        disabledContainerColor = StoreRegPalette.Orange.copy(alpha = 0.4f)
+                        containerColor = EmPalette.Orange,
+                        disabledContainerColor = EmPalette.Orange.copy(alpha = 0.4f)
                     )
                 ) {
-                    Text(msText(lang, "Complete & Submit", "సబ్మిట్ చేయండి"), style = msStyle(lang, 13.5.sp, FontWeight.Bold, StoreRegPalette.White))
+                    Text(
+                        pt(lang, "Complete & Submit", "సబ్మిట్ చేయండి", "पूरा करें और भेजें", "சமர்ப்பிக்கவும்", "ಸಲ್ಲಿಸಿ", "Enviar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.White)
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showVerifyDialog = false }) {
-                    Text(msText(lang, "Cancel", "రద్దు"), style = msStyle(lang, 13.5.sp, FontWeight.Bold, StoreRegPalette.DarkGreen))
+                    Text(
+                        pt(lang, "Cancel", "రద్దు", "रद्द करें", "ரத்து", "ರದ್ದು", "Cancelar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.Deep)
+                    )
                 }
             }
         )
@@ -1098,82 +1063,11 @@ fun MedicalStorePartnerRegistrationScreen(
 }
 
 @Composable
-private fun StoreRegTopBar(
-    lang: AppLanguage,
-    onBack: () -> Unit,
-    onHelp: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(StoreRegPalette.Cream)
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Surface(
-            onClick = onBack,
-            shape = CircleShape,
-            color = StoreRegPalette.White,
-            shadowElevation = 2.dp,
-            border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("store_reg_back_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = msText(lang, "Back", "వెనక్కి"),
-                    tint = StoreRegPalette.DarkGreen,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                VelaCareLogo(size = 36.dp, showBorder = true)
-                VelaCareWordmark(fontSize = 23.sp, onDark = false)
-            }
-            Text(
-                text = "SUGAR • BP • TABLETS",
-                style = msStyle(AppLanguage.EN, 11.sp, FontWeight.Bold, StoreRegPalette.Muted, lineHeight = 14.sp)
-            )
-        }
-
-        Surface(
-            onClick = onHelp,
-            shape = CircleShape,
-            color = StoreRegPalette.White,
-            shadowElevation = 2.dp,
-            border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("store_reg_help_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                    contentDescription = msText(lang, "Help", "సహాయం"),
-                    tint = StoreRegPalette.DarkGreen,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun StoreSelectedTypeCard(lang: AppLanguage) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = StoreRegPalette.White,
-        border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1188,7 +1082,8 @@ private fun StoreSelectedTypeCard(lang: AppLanguage) {
                 modifier = Modifier
                     .size(64.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(StoreRegPalette.LightGreen),
+                    .background(EmPalette.Mint)
+                    .border(1.dp, EmPalette.Border, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 PharmacyStoreIllustration(modifier = Modifier.size(46.dp))
@@ -1200,11 +1095,18 @@ private fun StoreSelectedTypeCard(lang: AppLanguage) {
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = StoreRegPalette.SoftOrange
+                    color = EmPalette.CardPeach
                 ) {
                     Text(
-                        text = msText(lang, "SELECTED PARTNER TYPE", "ఎంచుకున్న పార్ట్‌నర్ రకం"),
-                        style = msStyle(lang, 11.sp, FontWeight.ExtraBold, StoreRegPalette.Orange, lineHeight = 13.sp),
+                        text = pt(lang, "SELECTED PARTNER TYPE", "ఎంచుకున్న పార్ట్‌నర్ రకం", "चयनित पार्टनर प्रकार", "தேர்ந்தெடுத்த வகை", "ಆಯ್ಕೆಮಾಡಿದ ಪಾಲುದಾರ ಪ್ರಕಾರ", "TIPO DE SOCIO"),
+                        style = partnerTextStyle(
+                            lang,
+                            11.sp,
+                            FontWeight.ExtraBold,
+                            EmPalette.Orange,
+                            lineHeight = 14.sp,
+                            letterSpacing = if (lang == AppLanguage.EN || lang == AppLanguage.ES) 0.5.sp else 0.sp
+                        ),
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
@@ -1215,18 +1117,18 @@ private fun StoreSelectedTypeCard(lang: AppLanguage) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = msText(lang, "Medical Store", "మెడికల్ స్టోర్"),
-                        style = msStyle(lang, 20.sp, FontWeight.ExtraBold, StoreRegPalette.DarkGreen, lineHeight = 24.sp),
+                        text = pt(lang, "Medical Store", "మెడికల్ స్టోర్", "मेडिकल स्टोर", "மருந்தகம்", "ಮೆಡಿಕಲ್ ಸ್ಟೋರ್", "Farmacia"),
+                        style = partnerTextStyle(lang, 19.sp, FontWeight.ExtraBold, EmPalette.Deep, lineHeight = 24.sp),
                         maxLines = 1
                     )
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = StoreRegPalette.SoftOrange,
-                        border = BorderStroke(0.6.dp, StoreRegPalette.SoftOrangeBorder)
+                        color = EmPalette.CardPeach,
+                        border = BorderStroke(0.6.dp, EmPalette.Orange.copy(alpha = 0.30f))
                     ) {
                         Text(
-                            text = msText(lang, "For Stores & Pharmacies", "స్టోర్లు & ఫార్మసీలకు"),
-                            style = msStyle(lang, 11.sp, FontWeight.Bold, StoreRegPalette.Orange, lineHeight = 13.sp),
+                            text = pt(lang, "For Stores & Pharmacies", "స్టోర్లు & ఫార్మసీలకు", "स्टोर और फार्मेसी हेतु", "மருந்தகங்கள் & கடைகளுக்கு", "ಅಂಗಡಿ & ಫಾರ್ಮಸಿಗಳಿಗೆ", "Para farmacias"),
+                            style = partnerTextStyle(lang, 11.sp, FontWeight.Bold, EmPalette.Orange, lineHeight = 14.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1235,34 +1137,39 @@ private fun StoreSelectedTypeCard(lang: AppLanguage) {
                 }
 
                 Text(
-                    text = msText(
+                    text = pt(
                         lang,
                         "Serve customers, manage orders & grow\nyour medicine business.",
-                        "కస్టమర్లకు సేవ అందించండి, ఆర్డర్లు నిర్వహించండి\n& మీ మందుల వ్యాపారం పెంచుకోండి."
+                        "కస్టమర్లకు సేవ అందించండి, ఆర్డర్లు నిర్వహించండి\n& మీ మందుల వ్యాపారం పెంచుకోండి.",
+                        "ग्राहकों की सेवा करें, ऑर्डर संभालें और\nअपना दवा व्यवसाय बढ़ाएं।",
+                        "வாடிக்கையாளர்களுக்கு சேவை செய்து,\nமருந்து வணிகத்தை வளர்க்கவும்.",
+                        "ಗ್ರಾಹಕರಿಗೆ ಸೇವೆ ನೀಡಿ, ಆರ್ಡರ್ ನಿರ್ವಹಿಸಿ\nಮತ್ತು ವ್ಯಾಪಾರ ಬೆಳೆಸಿ.",
+                        "Atiende clientes, gestiona pedidos y\nhaz crecer tu farmacia."
                     ),
-                    style = msStyle(lang, 12.sp, FontWeight.Medium, StoreRegPalette.Muted, lineHeight = 16.sp),
-                    maxLines = 2
+                    style = partnerTextStyle(lang, 12.sp, FontWeight.Medium, EmPalette.Muted, lineHeight = 16.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(StoreRegPalette.LightGreen),
+                    .background(EmPalette.Mint),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(29.dp)
                         .clip(CircleShape)
-                        .background(StoreRegPalette.DarkGreen),
+                        .background(EmPalette.Deep),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = StoreRegPalette.White,
+                        tint = EmPalette.White,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1277,9 +1184,8 @@ private fun PharmacyStoreIllustration(modifier: Modifier = Modifier) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val fillMint = StoreRegPalette.DarkGreen.copy(alpha = 0.14f)
+        val fillMint = EmPalette.Deep.copy(alpha = 0.14f)
 
-        // Roof awning
         val awning = Path().apply {
             moveTo(w * 0.12f, h * 0.34f)
             lineTo(w * 0.22f, h * 0.14f)
@@ -1288,203 +1194,30 @@ private fun PharmacyStoreIllustration(modifier: Modifier = Modifier) {
             close()
         }
         drawPath(awning, color = fillMint)
-        drawPath(awning, color = StoreRegPalette.DarkGreen, style = stroke)
+        drawPath(awning, color = EmPalette.Deep, style = stroke)
 
-        // Awning scallop dividers
         for (i in 1..3) {
             val x = w * (0.12f + i * 0.19f)
-            drawLine(
-                color = StoreRegPalette.DarkGreen,
-                start = Offset(x, h * 0.14f),
-                end = Offset(x, h * 0.34f),
-                strokeWidth = 1.6.dp.toPx()
-            )
+            drawLine(EmPalette.Deep, Offset(x, h * 0.14f), Offset(x, h * 0.34f), 1.6.dp.toPx())
         }
 
-        // Store body
-        drawRoundRect(
-            color = fillMint,
-            topLeft = Offset(w * 0.16f, h * 0.38f),
-            size = Size(w * 0.68f, h * 0.46f),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-        )
-        drawRoundRect(
-            color = StoreRegPalette.DarkGreen,
-            topLeft = Offset(w * 0.16f, h * 0.38f),
-            size = Size(w * 0.68f, h * 0.46f),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-            style = stroke
-        )
+        drawRoundRect(fillMint, Offset(w * 0.16f, h * 0.38f), Size(w * 0.68f, h * 0.46f), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+        drawRoundRect(EmPalette.Deep, Offset(w * 0.16f, h * 0.38f), Size(w * 0.68f, h * 0.46f), CornerRadius(4.dp.toPx(), 4.dp.toPx()), style = stroke)
 
-        // Plus cross on left window
-        drawLine(
-            color = StoreRegPalette.DarkGreen,
-            start = Offset(w * 0.35f, h * 0.50f),
-            end = Offset(w * 0.35f, h * 0.72f),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = StoreRegPalette.DarkGreen,
-            start = Offset(w * 0.24f, h * 0.61f),
-            end = Offset(w * 0.46f, h * 0.61f),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
-        )
+        drawLine(EmPalette.Deep, Offset(w * 0.35f, h * 0.50f), Offset(w * 0.35f, h * 0.72f), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(EmPalette.Deep, Offset(w * 0.24f, h * 0.61f), Offset(w * 0.46f, h * 0.61f), 3.dp.toPx(), StrokeCap.Round)
 
-        // Shelf / pill bottles on right
-        drawRect(
-            color = StoreRegPalette.DarkGreen,
-            topLeft = Offset(w * 0.58f, h * 0.54f),
-            size = Size(w * 0.14f, h * 0.22f),
-            style = Stroke(width = 1.8.dp.toPx())
-        )
-        // Base ground line
-        drawLine(
-            color = StoreRegPalette.DarkGreen,
-            start = Offset(w * 0.10f, h * 0.86f),
-            end = Offset(w * 0.90f, h * 0.86f),
-            strokeWidth = 2.2.dp.toPx(),
-            cap = StrokeCap.Round
-        )
+        drawRect(EmPalette.Deep, Offset(w * 0.58f, h * 0.54f), Size(w * 0.14f, h * 0.22f), style = Stroke(width = 1.8.dp.toPx()))
+        drawLine(EmPalette.Deep, Offset(w * 0.10f, h * 0.86f), Offset(w * 0.90f, h * 0.86f), 2.2.dp.toPx(), StrokeCap.Round)
     }
 }
 
 @Composable
-private fun StoreStepIndicatorRow(lang: AppLanguage) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 26.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(StoreRegPalette.DarkGreen),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = StoreRegPalette.White, modifier = Modifier.size(16.dp))
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(2.dp)
-                    .padding(horizontal = 6.dp)
-                    .background(StoreRegPalette.DarkGreen, RoundedCornerShape(999.dp))
-            )
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(StoreRegPalette.Orange),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("2", style = msStyle(AppLanguage.EN, 13.sp, FontWeight.ExtraBold, StoreRegPalette.White, lineHeight = 14.sp))
-            }
-            Canvas(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(4.dp)
-                    .padding(horizontal = 6.dp)
-            ) {
-                drawLine(
-                    color = StoreRegPalette.DarkGreen.copy(alpha = 0.26f),
-                    start = Offset(0f, size.height / 2f),
-                    end = Offset(size.width, size.height / 2f),
-                    strokeWidth = 2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(StoreRegPalette.White)
-                    .border(1.5.dp, StoreRegPalette.DarkGreen.copy(alpha = 0.22f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("3", style = msStyle(AppLanguage.EN, 13.sp, FontWeight.Bold, StoreRegPalette.Muted, lineHeight = 14.sp))
-            }
-        }
-        Spacer(modifier = Modifier.height(5.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = msText(lang, "Your Details", "మీ వివరాలు"),
-                style = msStyle(lang, 12.sp, FontWeight.Bold, StoreRegPalette.DarkGreen, lineHeight = 15.sp),
-                modifier = Modifier.weight(1f)
-            )
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(msText(lang, "Verification", "ధృవీకరణ"), style = msStyle(lang, 12.sp, FontWeight.Bold, StoreRegPalette.DarkGreen, lineHeight = 15.sp))
-                Text(msText(lang, "Under review", "పరిశీలనలో"), style = msStyle(lang, 11.sp, FontWeight.Medium, StoreRegPalette.Muted, lineHeight = 13.sp))
-            }
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(msText(lang, "Approval", "ఆమోదం"), style = msStyle(lang, 12.sp, FontWeight.SemiBold, StoreRegPalette.Muted, lineHeight = 15.sp))
-                Text(msText(lang, "Admin review", "అడ్మిన్ సమీక్ష"), style = msStyle(lang, 11.sp, FontWeight.Medium, StoreRegPalette.Placeholder, lineHeight = 13.sp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun StoreCardHeaderRow(
-    icon: ImageVector,
-    title: String,
-    lang: AppLanguage,
-    badgeText: String? = null,
-    showTrailingCheck: Boolean = false
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(StoreRegPalette.LightGreen),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = StoreRegPalette.DarkGreen, modifier = Modifier.size(17.dp))
-        }
-        Text(
-            text = title,
-            style = msStyle(lang, 17.sp, FontWeight.Bold, StoreRegPalette.DarkGreen, lineHeight = 21.sp),
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (!badgeText.isNullOrBlank()) {
-            Surface(shape = RoundedCornerShape(8.dp), color = StoreRegPalette.SoftOrange) {
-                Text(
-                    text = badgeText,
-                    style = msStyle(lang, 11.sp, FontWeight.Bold, StoreRegPalette.Orange, lineHeight = 14.sp),
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-        } else if (showTrailingCheck) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = StoreRegPalette.DarkGreen, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
-@Composable
-private fun StoreMintNoteStrip(
-    icon: ImageVector,
-    text: String,
-    lang: AppLanguage
-) {
+private fun StoreMintNoteStrip(icon: ImageVector, text: String, lang: AppLanguage) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = StoreRegPalette.LightGreen,
+        color = EmPalette.Mint,
+        border = BorderStroke(1.dp, EmPalette.Deep.copy(alpha = 0.12f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1494,10 +1227,10 @@ private fun StoreMintNoteStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = StoreRegPalette.DarkGreen, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = EmPalette.Deep, modifier = Modifier.size(16.dp))
             Text(
                 text = text,
-                style = msStyle(lang, 12.sp, FontWeight.Medium, StoreRegPalette.DarkGreen, lineHeight = 16.sp)
+                style = partnerTextStyle(lang, 12.sp, FontWeight.Medium, EmPalette.Deep, lineHeight = 16.sp)
             )
         }
     }
@@ -1511,8 +1244,8 @@ private fun HomeDeliveryYesNoPill(
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = StoreRegPalette.White,
-        border = BorderStroke(1.dp, StoreRegPalette.Border)
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border)
     ) {
         Row(
             modifier = Modifier.padding(2.dp),
@@ -1521,9 +1254,9 @@ private fun HomeDeliveryYesNoPill(
             Surface(
                 onClick = { onSelect(true) },
                 shape = RoundedCornerShape(999.dp),
-                color = if (selectedYes) StoreRegPalette.DarkGreen else Color.Transparent,
+                color = if (selectedYes) EmPalette.Deep else Color.Transparent,
                 modifier = Modifier
-                    .heightIn(min = 34.dp)
+                    .heightIn(min = 36.dp)
                     .testTag("store_home_delivery_yes")
             ) {
                 Row(
@@ -1532,20 +1265,20 @@ private fun HomeDeliveryYesNoPill(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = msText(lang, "Yes", "అవును"),
-                        style = msStyle(lang, 12.5.sp, FontWeight.Bold, if (selectedYes) StoreRegPalette.White else StoreRegPalette.DarkGreen)
+                        text = partnerYesNo(lang, true),
+                        style = partnerTextStyle(lang, 12.5.sp, FontWeight.Bold, if (selectedYes) EmPalette.White else EmPalette.Deep, lineHeight = 15.sp)
                     )
                     if (selectedYes) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = StoreRegPalette.White, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = EmPalette.White, modifier = Modifier.size(14.dp))
                     }
                 }
             }
             Surface(
                 onClick = { onSelect(false) },
                 shape = RoundedCornerShape(999.dp),
-                color = if (!selectedYes) StoreRegPalette.DarkGreen else Color.Transparent,
+                color = if (!selectedYes) EmPalette.Deep else Color.Transparent,
                 modifier = Modifier
-                    .heightIn(min = 34.dp)
+                    .heightIn(min = 36.dp)
                     .testTag("store_home_delivery_no")
             ) {
                 Box(
@@ -1553,8 +1286,8 @@ private fun HomeDeliveryYesNoPill(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = msText(lang, "No", "కాదు"),
-                        style = msStyle(lang, 12.5.sp, FontWeight.Bold, if (!selectedYes) StoreRegPalette.White else StoreRegPalette.Muted)
+                        text = partnerYesNo(lang, false),
+                        style = partnerTextStyle(lang, 12.5.sp, FontWeight.Bold, if (!selectedYes) EmPalette.White else EmPalette.Muted, lineHeight = 15.sp)
                     )
                 }
             }
@@ -1576,26 +1309,54 @@ private fun StorePhotoPickerCard(
     var isProcessing by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
-    fun handlePhoto(rawUri: Uri) {
+    val tooLargeMsg = pt(
+        lang,
+        "Photo must be less than 5 MB",
+        "ఫోటో 5 MB కంటే తక్కువ ఉండాలి",
+        "फोटो 5 MB से कम होनी चाहिए",
+        "புகைப்படம் 5 MB-க்கும் குறைவாக இருக்க வேண்டும்",
+        "ಫೋಟೋ 5 MB ಗಿಂತ ಕಡಿಮೆ ಇರಬೇಕು",
+        "La foto debe pesar menos de 5 MB"
+    )
+    val invalidMsg = pt(
+        lang,
+        "Unable to read this photo. Please try JPG or PNG.",
+        "ఈ ఫోటోను చదవలేకపోయాము. దయచేసి JPG లేదా PNG ప్రయత్నించండి.",
+        "यह फोटो पढ़ी नहीं जा सकी। कृपया JPG या PNG चुनें।",
+        "இந்தப் புகைப்படத்தைப் படிக்க முடியவில்லை. JPG அல்லது PNG முயற்சிக்கவும்.",
+        "ಈ ಫೋಟೋವನ್ನು ಓದಲಾಗಲಿಲ್ಲ. JPG ಅಥವಾ PNG ಪ್ರಯತ್ನಿಸಿ.",
+        "No se pudo leer la foto. Usa JPG o PNG."
+    )
+    val cameraPermissionMsg = pt(
+        lang,
+        "Camera permission is required.",
+        "కెమెరా అనుమతి అవసరం.",
+        "कैमरा अनुमति आवश्यक है।",
+        "கேமரா அனுமதி தேவை.",
+        "ಕ್ಯಾಮೆರಾ ಅನುಮತಿ ಅಗತ್ಯವಿದೆ.",
+        "Se requiere permiso de cámara."
+    )
+
+    fun processUri(rawUri: Uri) {
         isProcessing = true
         onPhotoError(null)
         scope.launch {
-            val res = PartnerPhotoHelper.validateAndSquareCrop(context, rawUri)
-            isProcessing = false
-            when (res) {
+            when (val res = PartnerPhotoHelper.validateAndSquareCrop(context, rawUri)) {
                 is PhotoPrepareResult.Success -> onLocalPhotoSelected(res.croppedUri)
-                PhotoPrepareResult.TooLarge -> onPhotoError(msText(lang, "Photo must be less than 5 MB", "ఫోటో 5 MB కంటే తక్కువ ఉండాలి"))
-                PhotoPrepareResult.InvalidImage -> onPhotoError(msText(lang, "Please choose a valid JPG or PNG photo.", "సరైన JPG లేదా PNG ఫోటో ఎంచుకోండి."))
+                PhotoPrepareResult.TooLarge -> onPhotoError(tooLargeMsg)
+                PhotoPrepareResult.InvalidImage -> onPhotoError(invalidMsg)
             }
+            isProcessing = false
         }
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) handlePhoto(uri)
+        if (uri != null) processUri(uri)
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val uri = pendingCameraUri
-        if (ok && uri != null) handlePhoto(uri)
+        val captured = pendingCameraUri
+        pendingCameraUri = null
+        if (ok && captured != null) processUri(captured)
     }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -1603,77 +1364,107 @@ private fun StorePhotoPickerCard(
             pendingCameraUri = uri
             cameraLauncher.launch(uri)
         } else {
-            onPhotoError(msText(lang, "Camera permission is required.", "కెమెరా అనుమతి అవసరం."))
+            onPhotoError(cameraPermissionMsg)
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = StoreRegPalette.LightGreen,
-            border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
+            shape = RoundedCornerShape(16.dp),
+            color = EmPalette.Mint,
+            border = BorderStroke(1.dp, EmPalette.Border),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(modifier = Modifier.size(66.dp)) {
+                Box(modifier = Modifier.size(72.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(68.dp)
+                            .align(Alignment.Center)
                             .clip(CircleShape)
-                            .background(StoreRegPalette.White.copy(alpha = 0.72f))
-                            .clickable { showSourceDialog = true },
+                            .background(EmPalette.White)
+                            .clickable(enabled = !isProcessing) { showSourceDialog = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.matchParentSize()) {
+                            val strokePx = 1.5.dp.toPx()
                             drawCircle(
-                                color = StoreRegPalette.DashedRing,
+                                color = if (localPhotoUri != null) EmPalette.Deep else EmPalette.Deep.copy(alpha = 0.42f),
+                                radius = (size.minDimension - strokePx) / 2f,
                                 style = Stroke(
-                                    width = 1.6.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f), 0f)
+                                    width = strokePx,
+                                    pathEffect = if (localPhotoUri != null) null else PathEffect.dashPathEffect(floatArrayOf(9f, 7f), 0f)
                                 )
                             )
                         }
-                        if (localPhotoUri != null) {
+                        if (isProcessing) {
+                            CircularProgressIndicator(color = EmPalette.Deep, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                        } else if (localPhotoUri != null) {
                             SubcomposeAsyncImage(
                                 model = localPhotoUri,
-                                contentDescription = msText(lang, "Store photo preview", "స్టోర్ ఫోటో"),
+                                contentDescription = pt(lang, "Store photo preview", "స్టోర్ ఫోటో", "स्टोर फ़ोटो", "மருந்தகப் படம்", "ಅಂಗಡಿ ಫೋಟೋ", "Foto de farmacia"),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(56.dp)
+                                    .size(62.dp)
                                     .clip(CircleShape)
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Outlined.Person,
                                 contentDescription = null,
-                                tint = StoreRegPalette.DarkGreen.copy(alpha = 0.55f),
-                                modifier = Modifier.size(32.dp)
+                                tint = EmPalette.Deep.copy(alpha = 0.62f),
+                                modifier = Modifier.size(34.dp)
                             )
                         }
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(22.dp)
+                            .size(24.dp)
                             .align(Alignment.BottomEnd)
                             .offset(x = (-1).dp, y = (-1).dp)
                             .clip(CircleShape)
-                            .background(StoreRegPalette.DarkGreen)
-                            .border(1.5.dp, StoreRegPalette.White, CircleShape),
+                            .background(EmPalette.Deep)
+                            .border(2.dp, EmPalette.White, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
                             contentDescription = null,
-                            tint = StoreRegPalette.White,
-                            modifier = Modifier.size(12.dp)
+                            tint = EmPalette.White,
+                            modifier = Modifier.size(13.dp)
                         )
+                    }
+
+                    if (localPhotoUri != null && !isProcessing) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 6.dp, y = (-6).dp)
+                                .minimumInteractiveComponentSize()
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(EmPalette.Orange)
+                                .clickable {
+                                    onLocalPhotoSelected(null)
+                                    onPhotoError(null)
+                                }
+                                .testTag("store_remove_photo_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = pt(lang, "Remove photo", "ఫోటో తొలగించు", "फोटो हटाएं", "படத்தை நீக்கு", "ಫೋಟೋ ತೆಗೆಯಿರಿ", "Quitar foto"),
+                                tint = EmPalette.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1682,69 +1473,71 @@ private fun StorePhotoPickerCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = msText(lang, "Add Store Photo", "స్టోర్ ఫోటో జోడించండి"),
-                        style = msStyle(lang, 15.sp, FontWeight.Bold, StoreRegPalette.DarkGreen, lineHeight = 19.sp)
+                        text = pt(lang, "Add Store Photo", "స్టోర్ ఫోటో జోడించండి", "स्टोर फ़ोटो जोड़ें", "மருந்தகப் படம் சேர்க்கவும்", "ಅಂಗಡಿ ಫೋಟೋ ಸೇರಿಸಿ", "Añadir foto de farmacia"),
+                        style = partnerTextStyle(lang, 15.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 19.sp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = msText(lang, "Shown to customers after approval", "ఆమోదం తర్వాత కస్టమర్లకు కనిపిస్తుంది"),
-                        style = msStyle(lang, 12.sp, FontWeight.Medium, StoreRegPalette.Muted, lineHeight = 15.sp),
-                        maxLines = 1,
+                        text = pt(lang, "Shown to customers after approval", "ఆమోదం తర్వాత కస్టమర్లకు కనిపిస్తుంది", "स्वीकृति के बाद ग्राहकों को दिखेगी", "ஒப்புதலுக்குப் பிறகு வாடிக்கையாளர்களுக்குக் காட்டப்படும்", "ಅನುಮೋದನೆಯ ನಂತರ ಗ್ರಾಹಕರಿಗೆ ಕಾಣಿಸುತ್ತದೆ", "Visible para clientes tras aprobar"),
+                        style = partnerTextStyle(lang, 11.5.sp, FontWeight.Medium, EmPalette.Muted, lineHeight = 15.sp),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Outlined.Image, contentDescription = null, tint = StoreRegPalette.Muted, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Outlined.Image, contentDescription = null, tint = EmPalette.Muted, modifier = Modifier.size(13.dp))
                         Text(
-                            text = "JPG, PNG up to 5 MB",
-                            style = msStyle(AppLanguage.EN, 11.sp, FontWeight.Medium, StoreRegPalette.Muted, lineHeight = 14.sp)
+                            text = pt(lang, "JPG, PNG up to 5 MB", "JPG, PNG గరిష్టంగా 5 MB", "JPG, PNG अधिकतम 5 MB", "JPG, PNG அதிகபட்சம் 5 MB", "JPG, PNG ಗರಿಷ್ಠ 5 MB", "JPG, PNG hasta 5 MB"),
+                            style = partnerTextStyle(lang, 11.sp, FontWeight.Normal, EmPalette.Muted, lineHeight = 14.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                if (localPhotoUri != null) {
-                    IconButton(onClick = { onLocalPhotoSelected(null) }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Remove photo", tint = StoreRegPalette.Orange)
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = { showSourceDialog = true },
-                        enabled = !isProcessing,
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.2.dp, StoreRegPalette.DarkGreen),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = StoreRegPalette.White,
-                            contentColor = StoreRegPalette.DarkGreen
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("store_add_photo_button")
-                    ) {
-                        if (isProcessing) {
-                            CircularProgressIndicator(color = StoreRegPalette.DarkGreen, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                OutlinedButton(
+                    onClick = { showSourceDialog = true },
+                    enabled = !isProcessing,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.2.dp, EmPalette.Deep),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = EmPalette.White,
+                        contentColor = EmPalette.Deep
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("store_add_photo_button")
+                ) {
+                    Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = EmPalette.Deep, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (localPhotoUri != null) {
+                            pt(lang, "Change Photo", "ఫోటో మార్చండి", "फोटो बदलें", "படத்தை மாற்று", "ಫೋಟೋ ಬದಲಿಸಿ", "Cambiar")
                         } else {
-                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = msText(lang, "Add Photo", "ఫోటో"),
-                                style = msStyle(lang, 12.sp, FontWeight.Bold, StoreRegPalette.DarkGreen),
-                                maxLines = 1
-                            )
-                        }
-                    }
+                            pt(lang, "Add Photo", "ఫోటో జోడించు", "फोटो जोड़ें", "படம் சேர்", "ಫೋಟೋ ಸೇರಿಸಿ", "Añadir")
+                        },
+                        style = partnerTextStyle(lang, 11.5.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 14.sp),
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }
         if (!photoError.isNullOrBlank()) {
-            Text(photoError, style = msStyle(lang, 12.sp, FontWeight.Bold, StoreRegPalette.Orange))
+            Text(photoError, style = partnerTextStyle(lang, 12.sp, FontWeight.Bold, EmPalette.Orange))
         }
     }
 
     if (showSourceDialog) {
         AlertDialog(
             onDismissRequest = { showSourceDialog = false },
-            containerColor = StoreRegPalette.White,
+            containerColor = EmPalette.White,
             title = {
-                Text(msText(lang, "Add Store Photo", "స్టోర్ ఫోటో ఎంచుకోండి"), style = msStyle(lang, 17.sp, FontWeight.Bold, StoreRegPalette.DarkGreen))
+                Text(
+                    pt(lang, "Add Store Photo", "స్టోర్ ఫోటో ఎంచుకోండి", "स्टोर फ़ोटो चुनें", "மருந்தகப் படம் தேர்ந்தெடுக்கவும்", "ಅಂಗಡಿ ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ", "Elegir foto de farmacia"),
+                    style = partnerTextStyle(lang, 17.sp, FontWeight.Bold, EmPalette.Deep)
+                )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1761,13 +1554,16 @@ private fun StorePhotoPickerCard(
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = StoreRegPalette.Cream,
-                        border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        color = EmPalette.MintBg,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     ) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = StoreRegPalette.DarkGreen)
-                            Text(msText(lang, "Take Photo with Camera", "కెమెరాతో ఫోటో తీయండి"), style = msStyle(lang, 14.sp, FontWeight.SemiBold, StoreRegPalette.DarkGreen))
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = EmPalette.Deep)
+                            Text(
+                                pt(lang, "Take Photo with Camera", "కెమెరాతో ఫోటో తీయండి", "कैमरे से फोटो लें", "கேமராவில் புகைப்படம் எடுக்கவும்", "ಕ್ಯಾಮೆರಾದಿಂದ ಫೋಟೋ ತೆಗೆಯಿರಿ", "Tomar foto con la cámara"),
+                                style = partnerTextStyle(lang, 14.sp, FontWeight.SemiBold, EmPalette.Deep)
+                            )
                         }
                     }
                     Surface(
@@ -1776,13 +1572,16 @@ private fun StorePhotoPickerCard(
                             galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = StoreRegPalette.Cream,
-                        border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        color = EmPalette.MintBg,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     ) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = StoreRegPalette.Orange)
-                            Text(msText(lang, "Select from Gallery", "గ్యాలరీ నుండి ఎంచుకోండి"), style = msStyle(lang, 14.sp, FontWeight.SemiBold, StoreRegPalette.DarkGreen))
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = EmPalette.Orange)
+                            Text(
+                                pt(lang, "Select from Gallery", "గ్యాలరీ నుండి ఎంచుకోండి", "गैलरी से चुनें", "கேலரியில் இருந்து தேர்ந்தெடுக்கவும்", "ಗ್ಯಾಲರಿಯಿಂದ ಆಯ್ಕೆಮಾಡಿ", "Seleccionar de la galería"),
+                                style = partnerTextStyle(lang, 14.sp, FontWeight.SemiBold, EmPalette.Deep)
+                            )
                         }
                     }
                 }
@@ -1790,7 +1589,10 @@ private fun StorePhotoPickerCard(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showSourceDialog = false }) {
-                    Text(msText(lang, "Cancel", "రద్దు"), style = msStyle(lang, 13.5.sp, FontWeight.Bold, StoreRegPalette.DarkGreen))
+                    Text(
+                        pt(lang, "Cancel", "రద్దు", "रद्द करें", "ரத்து செய்", "ರದ್ದುಮಾಡಿ", "Cancelar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.Deep)
+                    )
                 }
             }
         )
@@ -1808,12 +1610,12 @@ private fun StoreRequiredLabel(
         text = buildAnnotatedString {
             append(text)
             if (required) {
-                withStyle(SpanStyle(color = StoreRegPalette.Orange, fontWeight = FontWeight.Bold)) {
+                withStyle(SpanStyle(color = EmPalette.Orange, fontWeight = FontWeight.Bold)) {
                     append("*")
                 }
             }
         },
-        style = msStyle(lang, 13.sp, FontWeight.Bold, StoreRegPalette.DarkGreen, lineHeight = 16.sp),
+        style = partnerTextStyle(lang, 12.5.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 16.sp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
@@ -1831,7 +1633,7 @@ private fun StoreTextField(
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
-    minHeightDp: Int = 42,
+    minHeightDp: Int = 44,
     trailingIcon: ImageVector? = null,
     trailingTextBadge: String? = null,
     testTag: String = ""
@@ -1840,21 +1642,23 @@ private fun StoreTextField(
         StoreRequiredLabel(text = label, required = required, lang = lang)
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = StoreRegPalette.White,
-            border = BorderStroke(1.dp, StoreRegPalette.Border),
-            modifier = Modifier.fillMaxWidth().heightIn(min = minHeightDp.dp)
+            color = EmPalette.White,
+            border = BorderStroke(1.dp, EmPalette.Border),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = minHeightDp.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = if (singleLine) 9.dp else 10.dp),
+                    .padding(horizontal = 10.dp, vertical = if (singleLine) 10.dp else 10.dp),
                 verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = msStyle(lang, 14.sp, FontWeight.Normal, StoreRegPalette.Placeholder, lineHeight = 18.sp),
+                            style = partnerTextStyle(lang, 13.5.sp, FontWeight.Normal, EmPalette.Muted.copy(alpha = 0.72f), lineHeight = 18.sp),
                             maxLines = if (singleLine) 1 else 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1864,9 +1668,9 @@ private fun StoreTextField(
                         onValueChange = onValueChange,
                         singleLine = singleLine,
                         maxLines = if (singleLine) 1 else 3,
-                        textStyle = msStyle(lang, 14.sp, FontWeight.Medium, StoreRegPalette.DarkGreen, lineHeight = 18.sp),
-                        cursorBrush = SolidColor(StoreRegPalette.Orange),
                         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                        textStyle = partnerTextStyle(lang, 13.5.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 18.sp),
+                        cursorBrush = SolidColor(EmPalette.Orange),
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
@@ -1876,14 +1680,14 @@ private fun StoreTextField(
                     Spacer(modifier = Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
-                            .border(1.dp, StoreRegPalette.DarkGreen.copy(alpha = 0.45f), CircleShape),
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .border(1.2.dp, EmPalette.Deep.copy(alpha = 0.55f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = trailingTextBadge.take(2),
-                            style = msStyle(AppLanguage.EN, 10.5.sp, FontWeight.Bold, StoreRegPalette.DarkGreen, lineHeight = 12.sp),
-                            maxLines = 1
+                            text = trailingTextBadge,
+                            style = partnerTextStyle(AppLanguage.EN, 11.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 12.sp)
                         )
                     }
                 } else if (trailingIcon != null) {
@@ -1891,8 +1695,8 @@ private fun StoreTextField(
                     Icon(
                         imageVector = trailingIcon,
                         contentDescription = null,
-                        tint = StoreRegPalette.DarkGreen.copy(alpha = 0.55f),
-                        modifier = Modifier.size(16.dp)
+                        tint = EmPalette.Muted,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -1914,34 +1718,38 @@ private fun StoreDateField(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         StoreRequiredLabel(text = label, required = required, lang = lang)
         Surface(
+            onClick = onClick,
             shape = RoundedCornerShape(10.dp),
-            color = StoreRegPalette.White,
-            border = BorderStroke(1.dp, StoreRegPalette.Border),
+            color = EmPalette.White,
+            border = BorderStroke(1.dp, EmPalette.Border),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 42.dp)
-                .clickable(onClick = onClick)
+                .heightIn(min = 44.dp)
                 .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = value.ifBlank { placeholder },
-                    style = msStyle(
-                        lang,
-                        14.sp,
-                        if (value.isBlank()) FontWeight.Normal else FontWeight.Medium,
-                        if (value.isBlank()) StoreRegPalette.Placeholder else StoreRegPalette.DarkGreen,
+                    text = value.ifEmpty { placeholder },
+                    style = partnerTextStyle(
+                        lang = if (value.isNotEmpty()) AppLanguage.EN else lang,
+                        fontSize = 13.5.sp,
+                        fontWeight = if (value.isNotEmpty()) FontWeight.Medium else FontWeight.Normal,
+                        color = if (value.isNotEmpty()) EmPalette.Ink else EmPalette.Muted.copy(alpha = 0.72f),
                         lineHeight = 18.sp
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = StoreRegPalette.DarkGreen.copy(alpha = 0.6f), modifier = Modifier.size(15.dp))
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = StoreRegPalette.DarkGreen.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = EmPalette.Muted, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(2.dp))
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = EmPalette.Deep, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -1953,67 +1761,70 @@ private fun StoreDropdownField(
     required: Boolean,
     selectedValue: String,
     placeholder: String,
-    options: List<String>,
+    options: List<LocalizedOption>,
     lang: AppLanguage,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     testTag: String = ""
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val displayText = localizedOptionLabel(options, selectedValue)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         StoreRequiredLabel(text = label, required = required, lang = lang)
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
+                onClick = { expanded = true },
                 shape = RoundedCornerShape(10.dp),
-                color = StoreRegPalette.White,
-                border = BorderStroke(1.dp, StoreRegPalette.Border),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 42.dp)
-                    .clickable { expanded = true }
+                    .heightIn(min = 44.dp)
                     .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = selectedValue.ifBlank { placeholder },
-                        style = msStyle(
-                            lang,
-                            14.sp,
-                            if (selectedValue.isBlank()) FontWeight.Normal else FontWeight.Medium,
-                            if (selectedValue.isBlank()) StoreRegPalette.Placeholder else StoreRegPalette.DarkGreen,
+                        text = displayText.ifEmpty { placeholder },
+                        style = partnerTextStyle(
+                            lang = lang,
+                            fontSize = 13.5.sp,
+                            fontWeight = if (displayText.isNotEmpty()) FontWeight.Medium else FontWeight.Normal,
+                            color = if (displayText.isNotEmpty()) EmPalette.Ink else EmPalette.Muted.copy(alpha = 0.72f),
                             lineHeight = 18.sp
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = StoreRegPalette.DarkGreen.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = EmPalette.Deep, modifier = Modifier.size(19.dp))
                 }
             }
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.background(StoreRegPalette.White)
+                modifier = Modifier.background(EmPalette.White)
             ) {
-                options.forEach { opt ->
+                options.forEach { option ->
                     DropdownMenuItem(
                         text = {
                             Text(
-                                opt,
-                                style = msStyle(
-                                    AppLanguage.EN,
+                                text = option.label,
+                                style = partnerTextStyle(
+                                    lang,
                                     13.5.sp,
-                                    if (opt == selectedValue) FontWeight.Bold else FontWeight.Medium,
-                                    if (opt == selectedValue) StoreRegPalette.Orange else StoreRegPalette.DarkGreen
+                                    if (option.value == selectedValue) FontWeight.Bold else FontWeight.Medium,
+                                    if (option.value == selectedValue) EmPalette.Orange else EmPalette.Deep
                                 )
                             )
                         },
                         onClick = {
-                            onSelect(opt)
+                            onSelect(option.value)
                             expanded = false
                         }
                     )
@@ -2032,50 +1843,65 @@ private fun StoreCountryDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        StoreRequiredLabel(text = msText(lang, "Country", "దేశం"), required = true, lang = lang)
+        StoreRequiredLabel(
+            text = pt(lang, "Country", "దేశం", "देश", "நாடு", "ದೇಶ", "País"),
+            required = true,
+            lang = lang
+        )
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
+                onClick = { expanded = true },
                 shape = RoundedCornerShape(10.dp),
-                color = StoreRegPalette.White,
-                border = BorderStroke(1.dp, StoreRegPalette.Border),
+                color = EmPalette.White,
+                border = BorderStroke(1.dp, EmPalette.Border),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 42.dp)
-                    .clickable { expanded = true }
+                    .heightIn(min = 44.dp)
                     .testTag("store_country_dropdown")
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "${storeCountryFlag(selectedCountry)}  ${storeCountryName(selectedCountry, lang)}",
-                        style = msStyle(lang, 14.sp, FontWeight.Medium, StoreRegPalette.DarkGreen, lineHeight = 18.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.weight(1f)
-                    )
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = StoreRegPalette.DarkGreen.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
+                    ) {
+                        Text(text = partnerCountryFlagEmoji(selectedCountry), fontSize = 15.sp)
+                        Text(
+                            text = partnerCountryShortName(selectedCountry, lang),
+                            style = partnerTextStyle(lang, 13.5.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 18.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = EmPalette.Deep, modifier = Modifier.size(19.dp))
                 }
             }
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.background(StoreRegPalette.White)
+                modifier = Modifier.background(EmPalette.White)
             ) {
                 CountryMode.entries.forEach { mode ->
                     DropdownMenuItem(
                         text = {
-                            Text(
-                                "${storeCountryFlag(mode)}  ${storeCountryName(mode, lang)} (+${mode.dialCode})",
-                                style = msStyle(
-                                    lang,
-                                    13.5.sp,
-                                    if (mode == selectedCountry) FontWeight.Bold else FontWeight.Medium,
-                                    if (mode == selectedCountry) StoreRegPalette.Orange else StoreRegPalette.DarkGreen
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(text = partnerCountryFlagEmoji(mode), fontSize = 15.sp)
+                                Text(
+                                    text = "${partnerCountryShortName(mode, lang)} (+${mode.dialCode})",
+                                    style = partnerTextStyle(
+                                        lang,
+                                        13.5.sp,
+                                        if (mode == selectedCountry) FontWeight.Bold else FontWeight.Medium,
+                                        if (mode == selectedCountry) EmPalette.Orange else EmPalette.Deep
+                                    )
                                 )
-                            )
+                            }
                         },
                         onClick = {
                             onSelectCountry(mode)
@@ -2092,7 +1918,7 @@ private fun StoreCountryDropdown(
 private fun StoreInlineDropdown(
     selectedValue: String,
     placeholder: String,
-    options: List<String>,
+    options: List<LocalizedOption>,
     leadingIcon: ImageVector,
     lang: AppLanguage,
     onSelect: (String) -> Unit,
@@ -2100,59 +1926,67 @@ private fun StoreInlineDropdown(
     testTag: String = ""
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val displayText = localizedOptionLabel(options, selectedValue)
     Box(modifier = modifier) {
         Surface(
+            onClick = { expanded = true },
             shape = RoundedCornerShape(10.dp),
-            color = StoreRegPalette.White,
-            border = BorderStroke(1.dp, StoreRegPalette.Border),
+            color = EmPalette.White,
+            border = BorderStroke(1.dp, EmPalette.Border),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 42.dp)
-                .clickable { expanded = true }
+                .heightIn(min = 44.dp)
                 .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 9.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(leadingIcon, contentDescription = null, tint = StoreRegPalette.DarkGreen.copy(alpha = 0.6f), modifier = Modifier.size(15.dp))
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = selectedValue.ifBlank { placeholder },
-                    style = msStyle(
-                        lang,
-                        13.5.sp,
-                        if (selectedValue.isBlank()) FontWeight.Normal else FontWeight.Medium,
-                        if (selectedValue.isBlank()) StoreRegPalette.Placeholder else StoreRegPalette.DarkGreen,
-                        lineHeight = 16.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier.weight(1f)
-                )
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = StoreRegPalette.DarkGreen.copy(alpha = 0.65f), modifier = Modifier.size(17.dp))
+                ) {
+                    Icon(leadingIcon, contentDescription = null, tint = EmPalette.Muted, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = displayText.ifEmpty { placeholder },
+                        style = partnerTextStyle(
+                            lang,
+                            13.sp,
+                            if (displayText.isNotEmpty()) FontWeight.Medium else FontWeight.Normal,
+                            if (displayText.isNotEmpty()) EmPalette.Ink else EmPalette.Muted.copy(alpha = 0.72f),
+                            lineHeight = 16.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = EmPalette.Deep, modifier = Modifier.size(18.dp))
             }
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(StoreRegPalette.White)
+            modifier = Modifier.background(EmPalette.White)
         ) {
-            options.forEach { opt ->
+            options.forEach { option ->
                 DropdownMenuItem(
                     text = {
                         Text(
-                            opt,
-                            style = msStyle(
-                                AppLanguage.EN,
+                            text = option.label,
+                            style = partnerTextStyle(
+                                lang,
                                 13.5.sp,
-                                if (opt == selectedValue) FontWeight.Bold else FontWeight.Medium,
-                                if (opt == selectedValue) StoreRegPalette.Orange else StoreRegPalette.DarkGreen
+                                if (option.value == selectedValue) FontWeight.Bold else FontWeight.Medium,
+                                if (option.value == selectedValue) EmPalette.Orange else EmPalette.Deep
                             )
                         )
                     },
                     onClick = {
-                        onSelect(opt)
+                        onSelect(option.value)
                         expanded = false
                     }
                 )
@@ -2173,19 +2007,21 @@ private fun StoreInlineTextInput(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = StoreRegPalette.White,
-        border = BorderStroke(1.dp, StoreRegPalette.Border),
-        modifier = modifier.heightIn(min = 42.dp)
+        color = EmPalette.White,
+        border = BorderStroke(1.dp, EmPalette.Border),
+        modifier = modifier.heightIn(min = 44.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 9.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 if (value.isEmpty()) {
                     Text(
                         text = placeholder,
-                        style = msStyle(lang, 13.sp, FontWeight.Normal, StoreRegPalette.Placeholder, lineHeight = 16.sp),
+                        style = partnerTextStyle(lang, 13.sp, FontWeight.Normal, EmPalette.Muted.copy(alpha = 0.72f), lineHeight = 16.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2194,15 +2030,15 @@ private fun StoreInlineTextInput(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
-                    textStyle = msStyle(AppLanguage.EN, 13.5.sp, FontWeight.Medium, StoreRegPalette.DarkGreen, lineHeight = 16.sp),
-                    cursorBrush = SolidColor(StoreRegPalette.Orange),
+                    textStyle = partnerTextStyle(lang, 13.5.sp, FontWeight.Medium, EmPalette.Ink, lineHeight = 18.sp),
+                    cursorBrush = SolidColor(EmPalette.Orange),
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(trailingIcon, contentDescription = null, tint = StoreRegPalette.DarkGreen.copy(alpha = 0.55f), modifier = Modifier.size(15.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(trailingIcon, contentDescription = null, tint = EmPalette.Muted, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -2222,29 +2058,57 @@ private fun StoreUploadDocumentsCard(
     var isProcessing by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
-    fun handleUri(rawUri: Uri) {
+    val tooLargeMsg = pt(
+        lang,
+        "File must be under 5 MB.",
+        "ఫైల్ 5 MB లోపు ఉండాలి.",
+        "फ़ाइल 5 MB से कम होनी चाहिए।",
+        "கோப்பு 5 MB-க்கும் குறைவாக இருக்க வேண்டும்.",
+        "ಫೈಲ್ 5 MB ಒಳಗೆ ಇರಬೇಕು.",
+        "El archivo debe pesar menos de 5 MB."
+    )
+    val invalidMsg = pt(
+        lang,
+        "Please select a PDF, JPG, or PNG file.",
+        "దయచేసి PDF, JPG లేదా PNG ఫైల్ ఎంచుకోండి.",
+        "कृपया PDF, JPG या PNG फ़ाइल चुनें।",
+        "PDF, JPG அல்லது PNG கோப்பைத் தேர்ந்தெடுக்கவும்.",
+        "PDF, JPG ಅಥವಾ PNG ಫೈಲ್ ಆಯ್ಕೆಮಾಡಿ.",
+        "Selecciona un archivo PDF, JPG o PNG."
+    )
+    val cameraPermissionMsg = pt(
+        lang,
+        "Camera permission required.",
+        "కెమెరా అనుమతి అవసరం.",
+        "कैमरा अनुमति आवश्यक है।",
+        "கேமரா அனுமதி தேவை.",
+        "ಕ್ಯಾಮೆರಾ ಅನುಮತಿ ಅಗತ್ಯವಿದೆ.",
+        "Se requiere permiso de cámara."
+    )
+
+    fun processDoc(uri: Uri) {
         isProcessing = true
         onError(null)
         scope.launch {
-            val prep = PartnerSecurityHelper.validateAndCopyDocument(context, rawUri)
-            isProcessing = false
-            when (prep) {
-                is DocumentPrepareResult.Success -> onDocumentSelected(prep.localUri, prep.displayName, prep.mimeType)
-                DocumentPrepareResult.TooLarge -> onError(msText(lang, "Document must be less than 5 MB", "డాక్యుమెంట్ 5 MB కంటే తక్కువ ఉండాలి"))
-                DocumentPrepareResult.InvalidDocument -> onError(msText(lang, "Please select a valid PDF, JPG, or PNG file.", "సరైన PDF, JPG లేదా PNG ఫైల్ ఎంచుకోండి."))
+            when (val res = PartnerSecurityHelper.validateAndCopyDocument(context, uri)) {
+                is DocumentPrepareResult.Success -> onDocumentSelected(res.localUri, res.displayName, res.mimeType)
+                DocumentPrepareResult.TooLarge -> onError(tooLargeMsg)
+                DocumentPrepareResult.InvalidDocument -> onError(invalidMsg)
             }
+            isProcessing = false
         }
     }
 
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) handleUri(uri)
+        if (uri != null) processDoc(uri)
     }
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) handleUri(uri)
+    val imageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) processDoc(uri)
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val uri = pendingCameraUri
-        if (ok && uri != null) handleUri(uri)
+        val captured = pendingCameraUri
+        pendingCameraUri = null
+        if (ok && captured != null) processDoc(captured)
     }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -2252,17 +2116,15 @@ private fun StoreUploadDocumentsCard(
             pendingCameraUri = uri
             cameraLauncher.launch(uri)
         } else {
-            onError(msText(lang, "Camera permission is required.", "కెమెరా అనుమతి అవసరం."))
+            onError(cameraPermissionMsg)
         }
     }
-
-    val hasDoc = !selectedFileName.isNullOrBlank()
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = if (hasDoc) StoreRegPalette.LightGreen else StoreRegPalette.White,
-            border = BorderStroke(1.dp, if (hasDoc) StoreRegPalette.DarkGreen else StoreRegPalette.CardBorder),
+            color = EmPalette.White,
+            border = BorderStroke(1.dp, if (selectedFileName != null) EmPalette.Deep.copy(alpha = 0.35f) else EmPalette.Border),
             shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -2277,78 +2139,136 @@ private fun StoreUploadDocumentsCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(if (hasDoc) StoreRegPalette.DarkGreen else StoreRegPalette.SoftOrange),
+                        .background(EmPalette.CardPeach),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isProcessing) {
-                        CircularProgressIndicator(color = StoreRegPalette.Orange, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                    } else {
-                        Icon(
-                            imageVector = if (hasDoc) Icons.Rounded.Check else Icons.Outlined.UploadFile,
-                            contentDescription = null,
-                            tint = if (hasDoc) StoreRegPalette.White else StoreRegPalette.Orange,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = if (selectedFileName != null) Icons.Rounded.Check else Icons.Outlined.UploadFile,
+                        contentDescription = null,
+                        tint = if (selectedFileName != null) EmPalette.Deep else EmPalette.Orange,
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
 
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = msText(lang, "Upload Documents", "డాక్యుమెంట్లు అప్‌లోడ్"),
-                        style = msStyle(lang, 15.sp, FontWeight.Bold, StoreRegPalette.DarkGreen, lineHeight = 19.sp)
+                        text = pt(lang, "Upload Documents", "డాక్యుమెంట్లు అప్‌లోడ్", "दस्तावेज़ अपलोड करें", "ஆவணங்களைப் பதிவேற்று", "ದಾಖಲೆಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ", "Subir documentos"),
+                        style = partnerTextStyle(lang, 14.5.sp, FontWeight.Bold, EmPalette.Deep, lineHeight = 18.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (hasDoc) {
-                            selectedFileName.orEmpty()
-                        } else {
-                            msText(
-                                lang,
-                                "Drug license, store photo, GST certificate (PDF, JPG up to 5 MB)",
-                                "డ్రగ్ లైసెన్స్, స్టోర్ ఫోటో, GST సర్టిఫికేట్ (PDF, JPG గరిష్టంగా 5 MB)"
-                            )
-                        },
-                        style = msStyle(lang, 12.sp, FontWeight.Medium, StoreRegPalette.Muted, lineHeight = 15.sp),
+                        text = selectedFileName ?: pt(
+                            lang,
+                            "Drug license, store photo, GST certificate (PDF, JPG up to 5 MB)",
+                            "డ్రగ్ లైసెన్స్, స్టోర్ ఫోటో, జీఎస్‌టీ (PDF, JPG గరిష్టంగా 5 MB)",
+                            "ड्रग लाइसेंस, स्टोर फ़ोटो, जीएसटी (PDF, JPG अधिकतम 5 MB)",
+                            "மருந்து உரிமம், கடை படம், ஜிஎஸ்டி (PDF, JPG 5 MB வரை)",
+                            "ಔಷಧ ಪರವಾನಗಿ, ಅಂಗಡಿ ಫೋಟೋ, ಜಿಎಸ್‌ಟಿ (PDF, JPG 5 MB)",
+                            "Licencia sanitaria, foto, fiscal (PDF, JPG hasta 5 MB)"
+                        ),
+                        style = partnerTextStyle(
+                            lang,
+                            11.5.sp,
+                            if (selectedFileName != null) FontWeight.SemiBold else FontWeight.Medium,
+                            if (selectedFileName != null) EmPalette.Deep else EmPalette.Muted,
+                            lineHeight = 15.sp
+                        ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                if (hasDoc) {
+                if (selectedFileName != null) {
                     IconButton(onClick = onClearDocument) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Remove document", tint = StoreRegPalette.Orange)
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = pt(lang, "Remove document", "డాక్యుమెంట్ తొలగించు", "दस्तावेज़ हटाएं", "ஆவணத்தை நீக்கு", "ದಾಖಲೆ ತೆಗೆಯಿರಿ", "Quitar documento"),
+                            tint = EmPalette.Orange
+                        )
                     }
                 } else {
                     OutlinedButton(
                         onClick = { showChooser = true },
                         enabled = !isProcessing,
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.2.dp, StoreRegPalette.DarkGreen),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        border = BorderStroke(1.2.dp, EmPalette.Deep),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = EmPalette.White,
+                            contentColor = EmPalette.Deep
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("store_upload_documents_button")
                     ) {
-                        Icon(Icons.Rounded.UploadFile, contentDescription = null, tint = StoreRegPalette.DarkGreen, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(msText(lang, "Upload", "అప్‌లోడ్"), style = msStyle(lang, 13.sp, FontWeight.Bold, StoreRegPalette.DarkGreen))
+                        if (isProcessing) {
+                            CircularProgressIndicator(color = EmPalette.Deep, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                        } else {
+                            Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = pt(lang, "Upload", "అప్‌లోడ్", "अपलोड", "பதிவேற்று", "ಅಪ್‌ಲೋಡ್", "Subir"),
+                                style = partnerTextStyle(lang, 12.sp, FontWeight.Bold, EmPalette.Deep)
+                            )
+                        }
                     }
                 }
             }
         }
         if (!docError.isNullOrBlank()) {
-            Text(docError, style = msStyle(lang, 12.sp, FontWeight.Bold, StoreRegPalette.Orange), modifier = Modifier.padding(horizontal = 4.dp))
+            Text(docError, style = partnerTextStyle(lang, 12.sp, FontWeight.Bold, EmPalette.Orange))
         }
     }
 
     if (showChooser) {
         AlertDialog(
             onDismissRequest = { showChooser = false },
-            containerColor = StoreRegPalette.White,
+            containerColor = EmPalette.White,
             title = {
-                Text(msText(lang, "Upload Drug License", "డ్రగ్ లైసెన్స్ అప్‌లోడ్"), style = msStyle(lang, 17.sp, FontWeight.Bold, StoreRegPalette.DarkGreen))
+                Text(
+                    pt(lang, "Upload Drug License", "డ్రగ్ లైసెన్స్ అప్‌లోడ్", "ड्रग लाइसेंस अपलोड", "மருந்து உரிமப் பதிவேற்றம்", "ಔಷಧ ಪರವಾನಗಿ ಅಪ್‌ಲೋಡ್", "Subir licencia sanitaria"),
+                    style = partnerTextStyle(lang, 17.sp, FontWeight.Bold, EmPalette.Deep)
+                )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        onClick = {
+                            showChooser = false
+                            pdfLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = EmPalette.MintBg,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = EmPalette.Orange)
+                            Text(
+                                pt(lang, "Select PDF or File", "PDF లేదా ఫైల్ ఎంచుకోండి", "PDF या फ़ाइल चुनें", "PDF அல்லது கோப்பு தேர்வு", "PDF ಅಥವಾ ಫೈಲ್ ಆಯ್ಕೆ", "Seleccionar PDF o archivo"),
+                                style = partnerTextStyle(lang, 14.sp, FontWeight.SemiBold, EmPalette.Deep)
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = {
+                            showChooser = false
+                            imageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = EmPalette.MintBg,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = EmPalette.Deep)
+                            Text(
+                                pt(lang, "Select Photo from Gallery", "గ్యాలరీ నుండి ఫోటో", "गैलरी से फोटो चुनें", "கேலரியில் இருந்து படம்", "ಗ್ಯಾಲರಿಯಿಂದ ಫೋಟೋ", "Foto de la galería"),
+                                style = partnerTextStyle(lang, 14.sp, FontWeight.SemiBold, EmPalette.Deep)
+                            )
+                        }
+                    }
                     Surface(
                         onClick = {
                             showChooser = false
@@ -2362,43 +2282,16 @@ private fun StoreUploadDocumentsCard(
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = StoreRegPalette.Cream,
-                        border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        color = EmPalette.MintBg,
+                        border = BorderStroke(1.dp, EmPalette.Border),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     ) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = StoreRegPalette.DarkGreen)
-                            Text(msText(lang, "Take Photo with Camera", "కెమెరాతో ఫోటో తీయండి"), style = msStyle(lang, 14.sp, FontWeight.SemiBold, StoreRegPalette.DarkGreen))
-                        }
-                    }
-                    Surface(
-                        onClick = {
-                            showChooser = false
-                            galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = StoreRegPalette.Cream,
-                        border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = StoreRegPalette.Orange)
-                            Text(msText(lang, "Select Image from Gallery", "గ్యాలరీ నుండి ఎంచుకోండి"), style = msStyle(lang, 14.sp, FontWeight.SemiBold, StoreRegPalette.DarkGreen))
-                        }
-                    }
-                    Surface(
-                        onClick = {
-                            showChooser = false
-                            pdfLauncher.launch(arrayOf("application/pdf", "image/*"))
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = StoreRegPalette.Cream,
-                        border = BorderStroke(1.dp, StoreRegPalette.CardBorder),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = StoreRegPalette.DarkGreen)
-                            Text(msText(lang, "Choose PDF Document", "PDF డాక్యుమెంట్ ఎంచుకోండి"), style = msStyle(lang, 14.sp, FontWeight.SemiBold, StoreRegPalette.DarkGreen))
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = EmPalette.Deep)
+                            Text(
+                                pt(lang, "Take Photo with Camera", "కెమెరాతో ఫోటో తీయండి", "कैमरे से फोटो लें", "கேமராவில் புகைப்படம் எடுக்கவும்", "ಕ್ಯಾಮೆರಾದಿಂದ ಫೋಟೋ ತೆಗೆಯಿರಿ", "Tomar foto con la cámara"),
+                                style = partnerTextStyle(lang, 14.sp, FontWeight.SemiBold, EmPalette.Deep)
+                            )
                         }
                     }
                 }
@@ -2406,7 +2299,10 @@ private fun StoreUploadDocumentsCard(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showChooser = false }) {
-                    Text(msText(lang, "Cancel", "రద్దు"), style = msStyle(lang, 13.5.sp, FontWeight.Bold, StoreRegPalette.DarkGreen))
+                    Text(
+                        pt(lang, "Cancel", "రద్దు", "रद्द करें", "ரத்து செய்", "ರದ್ದುಮಾಡಿ", "Cancelar"),
+                        style = partnerTextStyle(lang, 13.5.sp, FontWeight.Bold, EmPalette.Deep)
+                    )
                 }
             }
         )

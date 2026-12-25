@@ -69,15 +69,17 @@ import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
+import com.example.ui.sahayam.EmPalette
+
 private object SecColors {
-    val DarkGreen = Color(0xFF0B4D2E)
-    val Cream = Color(0xFFFFFDF0)
-    val Orange = Color(0xFFF97316)
-    val White = Color(0xFFFFFFFF)
-    val SoftGreen = Color(0xFF0B4D2E).copy(alpha = 0.08f)
-    val SoftOrange = Color(0xFFF97316).copy(alpha = 0.12f)
-    val Border = Color(0xFF0B4D2E).copy(alpha = 0.18f)
-    val Muted = Color(0xFF0B4D2E).copy(alpha = 0.72f)
+    val DarkGreen = EmPalette.Deep
+    val Cream = EmPalette.MintBg
+    val Orange = EmPalette.Orange
+    val White = EmPalette.White
+    val SoftGreen = EmPalette.Mint
+    val SoftOrange = EmPalette.CardPeach
+    val Border = EmPalette.Border
+    val Muted = EmPalette.Muted
 }
 
 @Composable
@@ -179,9 +181,13 @@ fun PartnerMobileOtpSection(
                                     otpSent = false
                                     onVerifiedChanged(true)
                                 },
-                                onError = { msg ->
+                                onError = { fallback ->
                                     isBusy = false
-                                    otpError = msg
+                                    if (otpError.isNullOrBlank()) otpError = fallback
+                                },
+                                onErrorCode = { code ->
+                                    isBusy = false
+                                    otpError = localizePartnerOtpError(code, lang)
                                 }
                             )
                         },
@@ -282,9 +288,13 @@ fun PartnerMobileOtpSection(
                                 otpSent = false
                                 onVerifiedChanged(true)
                             },
-                            onError = { msg ->
+                            onError = { fallback ->
                                 isBusy = false
-                                otpError = msg
+                                if (otpError.isNullOrBlank()) otpError = fallback
+                            },
+                            onErrorCode = { code ->
+                                isBusy = false
+                                otpError = localizePartnerOtpError(code, lang)
                             }
                         )
                     },
@@ -306,6 +316,90 @@ fun PartnerMobileOtpSection(
             }
         }
     }
+}
+
+private fun localizePartnerOtpError(code: String, lang: AppLanguage): String = when (code) {
+    "auth/play-store-integrity-unavailable" -> pt(
+        lang,
+        "Play Store is unavailable or outdated for SMS verification. Update Play Store on a real device or use a Firebase test number.",
+        "SMS ధృవీకరణకు Play Store అందుబాటులో లేదు లేదా పాత వెర్షన్‌లో ఉంది. ఫోన్‌లో Play Store అప్‌డేట్ చేయండి లేదా టెస్ట్ నంబర్ వాడండి.",
+        "SMS सत्यापन के लिए Play Store अनुपलब्ध या पुराना है। Play Store अपडेट करें या Firebase टेस्ट नंबर उपयोग करें।",
+        "SMS சரிபார்ப்புக்கு Play Store கிடைக்கவில்லை அல்லது பழையது. Play Store ஐ புதுப்பிக்கவும் அல்லது சோதனை எண்ணைப் பயன்படுத்தவும்.",
+        "SMS ಪರಿಶೀಲನೆಗೆ Play Store ಲಭ್ಯವಿಲ್ಲ ಅಥವಾ ಹಳೆಯದಾಗಿದೆ. Play Store ನವೀಕರಿಸಿ ಅಥವಾ ಪರೀಕ್ಷಾ ಸಂಖ್ಯೆ ಬಳಸಿ.",
+        "Play Store no está disponible o está desactualizado para verificar por SMS. Actualízalo o usa un número de prueba."
+    )
+    "auth/recaptcha-not-configured" -> pt(
+        lang,
+        "reCAPTCHA fallback is not configured in Firebase Console. Update Play Store or enable reCAPTCHA Enterprise.",
+        "Firebase Console లో reCAPTCHA సెటప్ చేయలేదు. Play Store అప్‌డేట్ చేయండి లేదా reCAPTCHA Enterprise ఆన్ చేయండి.",
+        "Firebase Console में reCAPTCHA सेटअप नहीं है। Play Store अपडेट करें या reCAPTCHA Enterprise सक्षम करें।",
+        "Firebase Console இல் reCAPTCHA அமைக்கப்படவில்லை. Play Store புதுப்பிக்கவும் அல்லது reCAPTCHA Enterprise இயக்கவும்.",
+        "Firebase Console ನಲ್ಲಿ reCAPTCHA ಕಾನ್ಫಿಗರ್ ಆಗಿಲ್ಲ. Play Store ನವೀಕರಿಸಿ ಅಥವಾ reCAPTCHA Enterprise ಸಕ್ರಿಯಗೊಳಿಸಿ.",
+        "reCAPTCHA no está configurado en Firebase Console. Actualiza Play Store o activa reCAPTCHA Enterprise."
+    )
+    "auth/invalid-app-credential", "auth/captcha-check-failed", "auth/missing-client-identifier", "auth/app-not-authorized" -> pt(
+        lang,
+        "App verification failed. Please update Play Store and check SHA-1 / Play Integrity settings in Firebase Console.",
+        "యాప్ ధృవీకరణ విఫలమైంది. Play Store అప్‌డేట్ చేసి Firebase Console లో SHA-1 / Play Integrity తనిఖీ చేయండి.",
+        "ऐप सत्यापन विफल रहा। Play Store अपडेट करें और Firebase Console में SHA-1 / Play Integrity जांचें।",
+        "பயன்பாட்டுச் சரிபார்ப்பு தோல்வியடைந்தது. Play Store புதுப்பித்து Firebase Console இல் SHA-1 / Play Integrity சரிபார்க்கவும்.",
+        "ಅಪ್ಲಿಕೇಶನ್ ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ. Play Store ನವೀಕರಿಸಿ ಮತ್ತು Firebase Console ನಲ್ಲಿ SHA-1 / Play Integrity ಪರಿಶೀಲಿಸಿ.",
+        "Falló la verificación de la app. Actualiza Play Store y revisa SHA-1 / Play Integrity en Firebase Console."
+    )
+    "auth/operation-not-allowed", "auth/billing-not-enabled", "auth/sms-region-not-enabled" -> pt(
+        lang,
+        "SMS OTP service is not fully enabled in Firebase Console yet.",
+        "Firebase Console లో SMS OTP సేవ ఇంకా పూర్తిగా ఆన్ చేయలేదు.",
+        "Firebase Console में SMS OTP सेवा अभी पूरी तरह सक्षम नहीं है।",
+        "Firebase Console இல் SMS OTP சேவை இன்னும் முழுமையாக இயக்கப்படவில்லை.",
+        "Firebase Console ನಲ್ಲಿ SMS OTP ಸೇವೆ ಇನ್ನೂ ಪೂರ್ಣವಾಗಿ ಸಕ್ರಿಯವಾಗಿಲ್ಲ.",
+        "El servicio SMS OTP aún no está habilitado por completo en Firebase Console."
+    )
+    "auth/too-many-requests", "auth/quota-exceeded" -> pt(
+        lang,
+        "Too many OTP attempts. Please wait a while and try again.",
+        "చాలా సార్లు ప్రయత్నించారు. కొద్దిసేపు ఆగి మళ్లీ ప్రయత్నించండి.",
+        "बहुत अधिक प्रयास किए गए। थोड़ी देर प्रतीक्षा कर पुनः प्रयास करें।",
+        "பல முறை முயற்சி செய்யப்பட்டது. சற்று காத்திருந்து மீண்டும் முயற்சிக்கவும்.",
+        "ಹಲವು ಬಾರಿ ಪ್ರಯತ್ನಿಸಲಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯ ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        "Demasiados intentos. Espera un momento e inténtalo de nuevo."
+    )
+    "auth/network-request-failed" -> pt(
+        lang,
+        "No internet connection. Check your network and try again.",
+        "ఇంటర్నెట్ కనెక్షన్ లేదు. నెట్‌వర్క్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+        "इंटरनेट कनेक्शन नहीं है। नेटवर्क जांचकर पुनः प्रयास करें।",
+        "இணைய இணைப்பு இல்லை. நெட்வொர்க்கைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವಿಲ್ಲ. ನೆಟ್‌ವರ್ಕ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        "Sin conexión a internet. Revisa tu red e inténtalo de nuevo."
+    )
+    "auth/invalid-phone-number" -> pt(
+        lang,
+        "Invalid mobile number. Enter a valid number with country code.",
+        "సరైన మొబైల్ నంబర్ కాదు. కంట్రీ కోడ్‌తో సరైన నంబర్ నమోదు చేయండి.",
+        "अमान्य मोबाइल नंबर। कंट्री कोड के साथ सही नंबर दर्ज करें।",
+        "தவறான மொபைல் எண். நாட்டுக் குறியீட்டுடன் சரியான எண்ணை உள்ளிடவும்.",
+        "ತಪ್ಪಾದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ. ಕಂಟ್ರಿ ಕೋಡ್‌ನೊಂದಿಗೆ ಸರಿಯಾದ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
+        "Número móvil inválido. Ingresa un número válido con código de país."
+    )
+    "auth/requires-sign-in" -> pt(
+        lang,
+        "Please sign in with Google first.",
+        "దయచేసి ముందుగా Google తో సైన్ ఇన్ చేయండి.",
+        "कृपया पहले Google से साइन इन करें।",
+        "முதலில் Google மூலம் உள்நுழையவும்.",
+        "ದಯವಿಟ್ಟು ಮೊದಲು Google ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+        "Inicia sesión con Google primero."
+    )
+    else -> pt(
+        lang,
+        "Could not send OTP right now. Please try again on a device with updated Play Store.",
+        "ప్రస్తుతం OTP పంపలేకపోయాము. అప్‌డేట్ అయిన Play Store ఉన్న ఫోన్‌లో మళ్లీ ప్రయత్నించండి.",
+        "अभी OTP भेजा नहीं जा सका। कृपया अपडेटेड Play Store वाले डिवाइस पर पुनः प्रयास करें।",
+        "இப்போது OTP அனுப்ப முடியவில்லை. புதுப்பிக்கப்பட்ட Play Store கொண்ட சாதனத்தில் மீண்டும் முயற்சிக்கவும்.",
+        "ಈಗ OTP ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ನವೀಕರಿಸಿದ Play Store ಇರುವ ಸಾಧನದಲ್ಲಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        "No se pudo enviar el OTP ahora. Inténtalo en un dispositivo con Play Store actualizado."
+    )
 }
 
 @Composable

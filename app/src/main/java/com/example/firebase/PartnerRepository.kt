@@ -837,6 +837,49 @@ class PartnerRepository(context: Context) {
         Result.failure(e)
     }
 
+    // --- User Bookings (Doctor / Medical Store / Diagnostic Center) ---
+
+    suspend fun createBooking(
+        userName: String,
+        partnerId: String,
+        partnerName: String,
+        partnerType: PartnerType,
+        countryCode: String,
+        dateLabel: String,
+        timeLabel: String,
+        totalAmount: Double
+    ): Result<String> = try {
+        val uid = requireUserId()
+        val cleanCountry = countryCode.takeIf { it in VALID_COUNTRIES } ?: "INDIA"
+        val cleanDate = dateLabel.trim().let {
+            if (it.length >= 8) it.take(20)
+            else java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.US).format(java.util.Date())
+        }
+        val cleanTime = timeLabel.trim().ifBlank { "10:00 AM" }.take(30)
+        val docRef = db.collection(COLLECTION_BOOKINGS).document()
+        val payload = hashMapOf<String, Any>(
+            "userId" to uid,
+            "userName" to userName.trim().ifBlank { "Patient" }.take(100),
+            "partnerId" to partnerId.trim().ifBlank { "partner" }.take(128),
+            "partnerName" to partnerName.trim().ifBlank { "Partner" }.take(120),
+            "partnerType" to partnerType.name,
+            "country" to cleanCountry,
+            "date" to cleanDate,
+            "time" to cleanTime,
+            "totalAmount" to totalAmount.coerceIn(0.0, 1000000.0),
+            "status" to "Pending",
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        docRef.set(payload).await()
+        Result.success(docRef.id)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.CREATE, COLLECTION_BOOKINGS)
+        Result.failure(e)
+    }
+
     // --- Admin Approval / Rejection / Disable ---
 
     suspend fun setPartnerStatus(

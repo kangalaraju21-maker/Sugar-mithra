@@ -65,6 +65,8 @@ import com.example.ui.screens.SymptomCheckerScreen
 import com.example.ui.screens.TelemedicineScreen
 import com.example.ui.screens.TestsScreen
 import com.example.ui.screens.WalkingScreen
+import com.example.firebase.PartnerDiagnosticCenter
+import com.example.firebase.PartnerDoctor
 import com.example.ui.admin.AdminPanelScreen
 import com.example.ui.partner.PartnerHubScreen
 import com.example.ui.theme.SahayamTheme
@@ -124,6 +126,9 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
     var overlay by remember { mutableStateOf(SahayamOverlay.NONE) }
     var adminReturnOverlay by remember { mutableStateOf(SahayamOverlay.NONE) }
     var pendingRefillMedicine by remember { mutableStateOf<MedicineEntity?>(null) }
+    var pendingPartnerDoctor by remember { mutableStateOf<PartnerDoctor?>(null) }
+    var pendingPartnerDoctorIsVideo by remember { mutableStateOf(false) }
+    var pendingPartnerLab by remember { mutableStateOf<PartnerDiagnosticCenter?>(null) }
 
     val sugarLogs by viewModel.sugarLogs.collectAsStateWithLifecycle()
     val bpLogs by viewModel.bpLogs.collectAsStateWithLifecycle()
@@ -241,6 +246,8 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
             val goBack: () -> Unit = {
                 overlay = SahayamOverlay.NONE
                 pendingRefillMedicine = null
+                pendingPartnerDoctor = null
+                pendingPartnerLab = null
             }
             BackHandler(onBack = goBack)
 
@@ -253,7 +260,13 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     language = language,
                     onBookDoctor = viewModel::addBooking,
                     onDeleteBooking = viewModel::deleteBooking,
-                    onBack = goBack
+                    onBack = goBack,
+                    preselectedPartnerDoctor = pendingPartnerDoctor,
+                    preselectedPartnerIsVideo = pendingPartnerDoctorIsVideo,
+                    onClearPreselectedPartner = {
+                        pendingPartnerDoctor = null
+                        pendingPartnerDoctorIsVideo = false
+                    }
                 )
 
                 SahayamOverlay.WALKING -> WalkingScreen(
@@ -282,9 +295,13 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     onSaveReminder = viewModel::saveTestReminder,
                     onBack = goBack,
                     onSelectTab = { tab ->
+                        pendingPartnerLab = null
                         overlay = SahayamOverlay.NONE
                         activeTab = tab
-                    }
+                    },
+                    preselectedPartnerLab = pendingPartnerLab,
+                    userName = current.name,
+                    onClearPreselectedLab = { pendingPartnerLab = null }
                 )
 
                 SahayamOverlay.SYMPTOMS -> SymptomCheckerScreen(
@@ -335,6 +352,15 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                         pendingRefillMedicine = null
                         overlay = SahayamOverlay.NONE
                         activeTab = tab
+                    },
+                    onBookPartnerDoctor = { doctor, isVideo ->
+                        pendingPartnerDoctor = doctor
+                        pendingPartnerDoctorIsVideo = isVideo
+                        overlay = SahayamOverlay.DOCTOR
+                    },
+                    onBookPartnerDiagnostic = { lab ->
+                        pendingPartnerLab = lab
+                        overlay = SahayamOverlay.TESTS
                     }
                 )
 
