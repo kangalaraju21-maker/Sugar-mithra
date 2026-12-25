@@ -81,7 +81,7 @@ fun PartnerHubScreen(
 
     var authRefreshKey by remember { mutableIntStateOf(0) }
     val currentUser = remember(authRefreshKey) { runCatching { Firebase.auth.currentUser }.getOrNull() }
-    val isAdmin = remember(authRefreshKey, currentUser?.uid) { isCurrentUserVerifiedAdmin() }
+    val isAdmin = rememberIsVerifiedAdmin()
 
     var currentView by remember { mutableStateOf(PartnerHubView.JOIN_LANDING) }
     var selectedTypeForNew by remember { mutableStateOf<PartnerType?>(null) }
@@ -183,6 +183,34 @@ fun PartnerHubScreen(
         }
         selectedTypeForNew == PartnerType.DOCTOR -> {
             DoctorPartnerRegistrationScreen(
+                lang = lang,
+                defaultCountry = defaultCountry,
+                repository = repository,
+                onBack = { selectedTypeForNew = null },
+                onSubmitted = { result ->
+                    selectedTypeForNew = null
+                    submittedTrackMode = false
+                    submittedApplication = result
+                }
+            )
+            return
+        }
+        selectedTypeForNew == PartnerType.MEDICAL_STORE -> {
+            MedicalStorePartnerRegistrationScreen(
+                lang = lang,
+                defaultCountry = defaultCountry,
+                repository = repository,
+                onBack = { selectedTypeForNew = null },
+                onSubmitted = { result ->
+                    selectedTypeForNew = null
+                    submittedTrackMode = false
+                    submittedApplication = result
+                }
+            )
+            return
+        }
+        selectedTypeForNew == PartnerType.DIAGNOSTIC_CENTER -> {
+            DiagnosticCenterPartnerRegistrationScreen(
                 lang = lang,
                 defaultCountry = defaultCountry,
                 repository = repository,

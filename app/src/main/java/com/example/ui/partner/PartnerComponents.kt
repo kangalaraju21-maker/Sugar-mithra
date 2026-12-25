@@ -62,7 +62,33 @@ import com.example.ui.theme.JakartaFont
 import com.example.ui.theme.NotoTeluguFont
 import com.example.utils.AppLanguage
 import com.example.utils.CountryMode
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.launch
+
+/**
+ * Reactively observes FirebaseAuth so the Admin Panel button appears immediately
+ * when the verified admin email signs in and stays completely hidden for all other users.
+ */
+@Composable
+fun rememberIsVerifiedAdmin(): Boolean {
+    var isAdmin by remember {
+        mutableStateOf(com.example.firebase.isCurrentUserVerifiedAdmin())
+    }
+    DisposableEffect(Unit) {
+        val auth = runCatching { Firebase.auth }.getOrNull()
+        val listener = FirebaseAuth.AuthStateListener {
+            isAdmin = com.example.firebase.isCurrentUserVerifiedAdmin()
+        }
+        auth?.addAuthStateListener(listener)
+        onDispose {
+            auth?.removeAuthStateListener(listener)
+        }
+    }
+    return isAdmin
+}
 
 /**
  * Multi-weight system font stack matching SahayamTypography across all 6 languages

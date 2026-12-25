@@ -62,7 +62,8 @@ enum class PartnerStatus(val rawValue: String) {
 
 fun isCurrentUserVerifiedAdmin(): Boolean {
     val user = runCatching { Firebase.auth.currentUser }.getOrNull() ?: return false
-    return user.isEmailVerified && user.email.equals(VELACARE_ADMIN_EMAIL, ignoreCase = true)
+    val email = user.email?.trim().orEmpty()
+    return user.isEmailVerified && email.isNotEmpty() && email.equals(VELACARE_ADMIN_EMAIL.trim(), ignoreCase = true)
 }
 
 fun partnerCurrencySymbol(countryCode: String): String = when (CountryMode.fromCode(countryCode)) {

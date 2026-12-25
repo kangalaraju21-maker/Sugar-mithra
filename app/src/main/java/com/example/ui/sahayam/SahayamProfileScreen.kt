@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CardGiftcard
@@ -123,6 +124,7 @@ fun SahayamProfileScreen(
     onOpenUpgrade: () -> Unit = {},
     onOpenReferral: () -> Unit = {},
     onOpenPartner: () -> Unit = {},
+    onOpenAdminPanel: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -429,6 +431,86 @@ fun SahayamProfileScreen(
                     tint = EmPalette.White,
                     modifier = Modifier.size(18.dp)
                 )
+            }
+        }
+
+        // Admin Panel CTA — strictly visible ONLY to the verified admin email
+        if (com.example.ui.partner.rememberIsVerifiedAdmin()) {
+            Surface(
+                onClick = onOpenAdminPanel,
+                shape = RoundedCornerShape(14.dp),
+                color = EmPalette.Orange,
+                border = BorderStroke(1.5.dp, EmPalette.Deep),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .testTag("profile_admin_panel_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AdminPanelSettings,
+                            contentDescription = "Admin Panel",
+                            tint = EmPalette.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = com.example.ui.partner.pt(
+                                    profileLang,
+                                    en = "Admin Panel",
+                                    te = "అడ్మిన్ ప్యానెల్",
+                                    hi = "एडमिन पैनल",
+                                    ta = "நிர்வாகப் பலகம்",
+                                    kn = "ಆಡ್ಮಿನ್ ಪ್ಯಾನೆಲ್",
+                                    es = "Panel Admin"
+                                ),
+                                style = com.example.ui.partner.partnerTextStyle(
+                                    lang = profileLang,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EmPalette.White,
+                                    lineHeight = 20.sp
+                                )
+                            )
+                            Text(
+                                text = com.example.ui.partner.pt(
+                                    profileLang,
+                                    en = "Manage users, partners, bookings & reports",
+                                    te = "యూజర్లు, పార్ట్‌నర్లు, బుకింగ్స్ & రిపోర్ట్స్",
+                                    hi = "यूज़र, पार्टनर, बुकिंग और रिपोर्ट प्रबंधित करें",
+                                    ta = "பயனர்கள், கூட்டாளர்கள் & புகார்களை நிர்வகிக்கவும்",
+                                    kn = "ಬಳಕೆದಾರರು, ಪಾಲುದಾರರು & ವರದಿಗಳನ್ನು ನಿರ್ವಹಿಸಿ",
+                                    es = "Gestionar usuarios, socios, reservas y reportes"
+                                ),
+                                style = com.example.ui.partner.partnerTextStyle(
+                                    lang = profileLang,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = EmPalette.White.copy(alpha = 0.92f),
+                                    lineHeight = 16.sp
+                                )
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = EmPalette.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
 

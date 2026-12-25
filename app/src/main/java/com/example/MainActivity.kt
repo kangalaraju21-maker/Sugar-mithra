@@ -122,6 +122,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
     var familyMembers by remember { mutableStateOf(userStore.loadFamilyMembers()) }
     var activeTab by remember { mutableStateOf(SahayamTab.HOME) }
     var overlay by remember { mutableStateOf(SahayamOverlay.NONE) }
+    var adminReturnOverlay by remember { mutableStateOf(SahayamOverlay.NONE) }
     var pendingRefillMedicine by remember { mutableStateOf<MedicineEntity?>(null) }
 
     val sugarLogs by viewModel.sugarLogs.collectAsStateWithLifecycle()
@@ -446,7 +447,10 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                     defaultCountry = countryMode,
                     defaultName = current.name,
                     defaultMobile = current.fullNumber,
-                    onOpenAdminPanel = { overlay = SahayamOverlay.PARTNER_ADMIN },
+                    onOpenAdminPanel = {
+                        adminReturnOverlay = SahayamOverlay.PARTNER_HUB
+                        overlay = SahayamOverlay.PARTNER_ADMIN
+                    },
                     onGoHome = {
                         overlay = SahayamOverlay.NONE
                         activeTab = SahayamTab.HOME
@@ -456,7 +460,7 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
 
                 SahayamOverlay.PARTNER_ADMIN -> AdminPanelScreen(
                     repository = remember(context) { com.example.firebase.AdminRepository(context) },
-                    onBack = { overlay = SahayamOverlay.PARTNER_HUB }
+                    onBack = { overlay = adminReturnOverlay }
                 )
 
                 SahayamOverlay.NONE -> Unit
@@ -580,6 +584,10 @@ private fun SahayamSixScreenApp(viewModel: SahayamViewModel) {
                             onOpenUpgrade = { overlay = SahayamOverlay.FAMILY_PLUS },
                             onOpenReferral = { overlay = SahayamOverlay.REFERRAL },
                             onOpenPartner = { overlay = SahayamOverlay.PARTNER_HUB },
+                            onOpenAdminPanel = {
+                                adminReturnOverlay = SahayamOverlay.NONE
+                                overlay = SahayamOverlay.PARTNER_ADMIN
+                            },
                             onOpenSettings = { overlay = SahayamOverlay.SETTINGS },
                             onLogout = {
                                 userStore.clearCurrentUser()
